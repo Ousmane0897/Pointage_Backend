@@ -4,6 +4,7 @@ import com.example.Pointage_Cleanic.entities.EmployeComplet;
 import com.example.Pointage_Cleanic.entities.audit.EntreeAudit;
 import com.example.Pointage_Cleanic.entities.evenements.EvenementConsomme;
 import com.example.Pointage_Cleanic.entities.evenements.EvenementDomaine;
+import com.example.Pointage_Cleanic.entities.parametres.Parametre;
 import com.example.Pointage_Cleanic.entities.pieces.LignePieceRegistre;
 import com.example.Pointage_Cleanic.entities.Pointage;
 import com.example.Pointage_Cleanic.entities.productionchimie.ControleQualite;
@@ -82,6 +83,7 @@ public final class IndexesAttendus {
     public static final String OUTBOX = "outbox";
     public static final String AUDIT = "audit";
     public static final String REGISTRE = "registre";
+    public static final String PARAMETRES = "parametres";
 
     private static final List<IndexAttendu> TOUS = construire();
 
@@ -215,6 +217,11 @@ public final class IndexesAttendus {
         l.add(unique(REGISTRE, LignePieceRegistre.class, "type_numero_unique", cles("type", 1, "numero", 1),
                 new Document("numero", new Document("$type", "string"))));
         l.add(simple(REGISTRE, LignePieceRegistre.class, "site_statut", cles("siteId", 1, "statut", 1)));
+
+        // ---- Paramètres datés (lot 1 / 1c, D7) : ChangeUnit 0110 -------------------------------
+        // Une seule version active par (clé, date d'effet) ; une version annulée libère sa date.
+        l.add(unique(PARAMETRES, Parametre.class, "cle_dateEffet_unique", cles("cle", 1, "dateEffet", 1),
+                new Document("annulee", false)));
 
         return List.copyOf(l);
     }

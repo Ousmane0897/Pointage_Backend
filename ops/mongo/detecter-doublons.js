@@ -39,6 +39,7 @@ const UNIQUES = [
   ['evenements_consommes', 'consommateur_evenement_unique', { consommateur: 1, evenementId: 1 }, null],
   ['registre_pieces', 'type_piece_unique', { type: 1, pieceId: 1 }, null],
   ['registre_pieces', 'type_numero_unique', { type: 1, numero: 1 }, { numero: { $type: 'string' } }],
+  ['parametres', 'cle_dateEffet_unique', { cle: 1, dateEffet: 1 }, { annulee: false }],
 ];
 
 let bloquants = 0;
