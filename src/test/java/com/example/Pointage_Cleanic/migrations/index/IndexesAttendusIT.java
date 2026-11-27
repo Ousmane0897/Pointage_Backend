@@ -89,7 +89,7 @@ class IndexesAttendusIT {
 
         assertThat(ecarts).isEmpty();
         // 83 en 1a ; 1b : + 4 de l'outbox (0107), + 3 de l'audit (0108), + 3 du registre (0109) ;
-        // 1c : + 1 des paramètres (0110).
-        assertThat(IndexesAttendus.tous()).hasSize(94);
+        // 1c : + 1 des paramètres (0110), + 2 des listes de choix (0111).
+        assertThat(IndexesAttendus.tous()).hasSize(96);
     }
 }

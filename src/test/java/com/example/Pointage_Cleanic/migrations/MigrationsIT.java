@@ -49,6 +49,7 @@ class MigrationsIT {
             "0009-periode-essai-suppression", "0010-parametres-paie-par-defaut",
             "0011-version-initiale-stock", "0012-pieces-bons-existants",
             "0013-pieces-inventaires-existants",
+            "0023-listes-choix-initiales",
             "0106-compteurs-pieces");
     private static final List<String> TOUJOURS = List.of(
             "0007-stock-entrepot-unique", "0008-affectations-sites-complement");

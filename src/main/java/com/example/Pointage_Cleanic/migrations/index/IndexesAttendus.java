@@ -4,6 +4,7 @@ import com.example.Pointage_Cleanic.entities.EmployeComplet;
 import com.example.Pointage_Cleanic.entities.audit.EntreeAudit;
 import com.example.Pointage_Cleanic.entities.evenements.EvenementConsomme;
 import com.example.Pointage_Cleanic.entities.evenements.EvenementDomaine;
+import com.example.Pointage_Cleanic.entities.parametres.ElementListe;
 import com.example.Pointage_Cleanic.entities.parametres.Parametre;
 import com.example.Pointage_Cleanic.entities.pieces.LignePieceRegistre;
 import com.example.Pointage_Cleanic.entities.Pointage;
@@ -84,6 +85,7 @@ public final class IndexesAttendus {
     public static final String AUDIT = "audit";
     public static final String REGISTRE = "registre";
     public static final String PARAMETRES = "parametres";
+    public static final String LISTES_CHOIX = "listes-choix";
 
     private static final List<IndexAttendu> TOUS = construire();
 
@@ -222,6 +224,10 @@ public final class IndexesAttendus {
         // Une seule version active par (clé, date d'effet) ; une version annulée libère sa date.
         l.add(unique(PARAMETRES, Parametre.class, "cle_dateEffet_unique", cles("cle", 1, "dateEffet", 1),
                 new Document("annulee", false)));
+
+        // ---- Listes de choix (lot 1 / 1c, D7) : ChangeUnit 0111 --------------------------------
+        l.add(unique(LISTES_CHOIX, ElementListe.class, "liste_code_unique", cles("liste", 1, "code", 1), null));
+        l.add(simple(LISTES_CHOIX, ElementListe.class, "liste_actif_ordre", cles("liste", 1, "actif", 1, "ordre", 1)));
 
         return List.copyOf(l);
     }
