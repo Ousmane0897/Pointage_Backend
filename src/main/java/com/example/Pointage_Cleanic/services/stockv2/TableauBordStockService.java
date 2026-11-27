@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.Period;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -27,21 +28,26 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class TableauBordStockService {
 
-    private static final int DEFAULT_MOIS_DORMANCE = 3;
     private static final DateTimeFormatter MOIS_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM");
 
     private final ProduitStockRepository produitRepository;
     private final CategorieStockRepository categorieRepository;
     private final StockBalanceService balanceService;
     private final MongoTemplate mongoTemplate;
+    private final SeuilsStock seuils;
 
+    /**
+     * @param moisDormance surcharge facultative ; absente, la durée de dormance est le paramètre
+     *                     {@code stock.tableauBord.dormance} en vigueur à la fin de la période (1c)
+     */
     public RapportTableauBordStockDto rapport(LocalDate dateDebut, LocalDate dateFin, String siteId,
                                               String categorieId, Integer moisDormance) {
         LocalDate fin = dateFin != null ? dateFin : LocalDate.now();
         LocalDate debut = dateDebut != null ? dateDebut : fin.minusMonths(5).withDayOfMonth(1);
         String site = (siteId == null || siteId.isBlank()) ? null : siteId;
-        int dormance = (moisDormance == null || moisDormance < 1) ? DEFAULT_MOIS_DORMANCE : moisDormance;
-        LocalDate seuilDormance = LocalDate.now().minusMonths(dormance);
+        Period dormance = (moisDormance == null || moisDormance < 1)
+                ? seuils.dormance(fin) : Period.ofMonths(moisDormance);
+        LocalDate seuilDormance = LocalDate.now().minus(dormance);
 
         List<ProduitStock> produits = produitRepository.findAll().stream()
                 .filter(p -> categorieId == null || categorieId.isBlank() || categorieId.equals(p.getCategorieId()))

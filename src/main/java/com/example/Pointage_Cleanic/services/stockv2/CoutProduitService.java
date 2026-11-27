@@ -43,6 +43,7 @@ public class CoutProduitService {
     private final ParametrageValorisationService parametrageService;
     private final ValorisationSupport valorisationSupport;
     private final MongoTemplate mongoTemplate;
+    private final SeuilsStock seuils;
 
     public PageResponse<CoutProduitDto> list(int page, int size, String q, TypeProduit typeProduit,
                                              String categorieId, MethodeValorisation methode, Boolean avecAlerte) {
@@ -63,10 +64,11 @@ public class CoutProduitService {
         List<ProduitStock> produits = mongoTemplate.find(query, ProduitStock.class);
         MethodeValorisation defaut = parametrageService.methodeDefaut();
         Map<String, String> categories = libellesCategories(produits);
+        double ecartAnormalPct = seuils.ecartCoutAnormalPct(null); // en vigueur aujourd'hui (1c)
 
         List<CoutProduitDto> all = new ArrayList<>(produits.size());
         for (ProduitStock p : produits) {
-            CoutProduitDto dto = toCoutProduit(p, defaut, categories);
+            CoutProduitDto dto = toCoutProduit(p, defaut, categories, ecartAnormalPct);
             if (methode != null && dto.getMethodeEffective() != methode) {
                 continue;
             }
@@ -103,7 +105,8 @@ public class CoutProduitService {
                 .build();
     }
 
-    private CoutProduitDto toCoutProduit(ProduitStock p, MethodeValorisation defaut, Map<String, String> categories) {
+    private CoutProduitDto toCoutProduit(ProduitStock p, MethodeValorisation defaut, Map<String, String> categories,
+                                         double ecartAnormalPct) {
         long coutCourant = p.getPrixUnitaire();
         MethodeValorisation effective = valorisationSupport.methodeEffective(p, defaut);
         double quantiteTotale = balanceService.quantiteTotale(p.getId());
@@ -122,7 +125,7 @@ public class CoutProduitService {
         }
         if (dernierCout != null && dernierCout != 0
                 && Math.abs(coutCourant - dernierCout) / (double) Math.abs(dernierCout) * 100.0
-                        > ValorisationSupport.ECART_COUT_ANORMAL) {
+                        > ecartAnormalPct) {
             alertes.add(AlerteCout.ECART_ANORMAL);
         }
 

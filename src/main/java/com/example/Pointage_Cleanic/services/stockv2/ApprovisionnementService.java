@@ -21,15 +21,15 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class ApprovisionnementService {
 
-    private static final int DEFAULT_N_MOIS = 3;
-
     private final ProduitStockRepository produitRepository;
     private final MouvementStockRepository mouvementRepository;
     private final StockBalanceService balanceService;
     private final MongoTemplate mongoTemplate;
+    private final SeuilsStock seuils;
 
+    /** {@code nMois} absent : paramètre {@code stock.appro.nbMoisConsommation} en vigueur aujourd'hui (1c). */
     public List<SuggestionApproDto> suggestions(Integer nMois, String siteId, String categorieId, String fournisseur) {
-        int horizon = (nMois == null || nMois < 1) ? DEFAULT_N_MOIS : nMois;
+        int horizon = (nMois == null || nMois < 1) ? seuils.nbMoisAppro(null) : nMois;
         String site = (siteId == null || siteId.isBlank()) ? null : siteId;
         LocalDate debut = LocalDate.now().minusMonths(horizon);
 

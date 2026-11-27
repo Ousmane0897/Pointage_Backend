@@ -23,8 +23,10 @@ import java.util.Map;
 public class MargesService {
 
     private final AnalyseSupport analyseSupport;
+    private final SeuilsStock seuils;
 
     public SyntheseMargesDto synthese(LocalDate dateDebut, LocalDate dateFin, String categorieId) {
+        double margeMini = seuils.margeMiniPct(dateFin); // en vigueur à la fin de la période (1c)
         AnalyseSupport.Perimetre perimetre = analyseSupport.sortiesEffectives(
                 dateDebut, dateFin, null, null, TypeSortie.VENTE_PRODUIT, categorieId);
         Map<String, ProduitStock> produits = perimetre.produits();
@@ -52,7 +54,7 @@ public class MargesService {
             long margeUnitaire = prixVente - coutRevient;
             double tauxMarge = prixVente == 0 ? 0.0 : margeUnitaire * 100.0 / prixVente;
             long margeGlobale = Math.round(margeUnitaire * quantiteVendue);
-            boolean rentable = margeUnitaire >= 0 && tauxMarge >= ValorisationSupport.MARGE_MINI;
+            boolean rentable = margeUnitaire >= 0 && tauxMarge >= margeMini;
 
             margeGlobaleTotale += margeGlobale;
             chiffreAffaires += Math.round(prixVente * quantiteVendue);

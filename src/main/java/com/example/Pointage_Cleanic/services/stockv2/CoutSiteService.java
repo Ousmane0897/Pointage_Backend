@@ -23,8 +23,10 @@ public class CoutSiteService {
 
     private final AnalyseSupport analyseSupport;
     private final ValorisationSupport valorisationSupport;
+    private final SeuilsStock seuils;
 
     public ComparatifCoutSitesDto comparatif(LocalDate dateDebut, LocalDate dateFin, String categorieId) {
+        double seuilSurconso = seuils.seuilDerivePct(dateFin); // en vigueur à la fin de la période (1c)
         AnalyseSupport.Perimetre perimetre =
                 analyseSupport.sortiesEffectives(dateDebut, dateFin, null, null, null, categorieId);
         Map<String, ProduitStock> produits = perimetre.produits();
@@ -50,7 +52,7 @@ public class CoutSiteService {
             Agg a = e.getValue();
             Double ecartPct = coutMoyenParSite == 0 ? null
                     : (a.coutTotal - coutMoyenParSite) * 100.0 / coutMoyenParSite;
-            boolean surconso = ecartPct != null && ecartPct > ValorisationSupport.SEUIL_DERIVE;
+            boolean surconso = ecartPct != null && ecartPct > seuilSurconso;
             if (surconso) {
                 nbSurconso++;
             }

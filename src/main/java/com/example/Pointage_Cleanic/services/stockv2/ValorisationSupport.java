@@ -22,11 +22,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class ValorisationSupport {
 
-    /** Seuils serveur, cohérents avec le frontend figé. */
-    public static final double SEUIL_DERIVE = 20.0;
-    public static final double SEUIL_DERIVE_CRITIQUE = 40.0;
-    public static final double MARGE_MINI = 15.0;
-    public static final double ECART_COUT_ANORMAL = 50.0;
+    // Seuils de dérive, de marge et d'écart de coût : paramètres datés depuis 1c (SeuilsStock).
 
     private final ParametrageValorisationService parametrageService;
     private final ProduitStockRepository produitRepository;
