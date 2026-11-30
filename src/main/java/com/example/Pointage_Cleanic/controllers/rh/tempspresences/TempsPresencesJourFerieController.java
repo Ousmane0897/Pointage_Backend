@@ -6,10 +6,12 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Référentiel RH des jours fériés (module 6.2 « Temps &amp; Présences »).
@@ -47,10 +49,15 @@ public class TempsPresencesJourFerieController {
         return ResponseEntity.ok(jourFerieService.modifier(id, dto));
     }
 
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> supprimer(@PathVariable String id) {
-        jourFerieService.supprimer(id);
-        return ResponseEntity.noContent().build();
+    /**
+     * Annule un férié (lot 1 / 1c, remplace le DELETE) : corps {@code {motif}}, 10 caractères au
+     * moins. Le férié reste en base, ignoré des calculs. Droit : RH / super-admin (garde serveur
+     * ici et dans le service).
+     */
+    @PostMapping("/{id}/annuler")
+    @PreAuthorize("@droits.peutUnParmi('rh.*')")
+    public ResponseEntity<JourFerieDto> annuler(@PathVariable String id, @RequestBody Map<String, String> corps) {
+        return ResponseEntity.ok(jourFerieService.annuler(id, corps == null ? null : corps.get("motif")));
     }
 
     /**

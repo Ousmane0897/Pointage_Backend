@@ -39,4 +39,10 @@ public class JourFerieDto {
     private LocalDateTime dateModification;
     private String modifieParId;
     private String modifieParNom;
+
+    /** Annulé (lot 1 / 1c) : affiché barré, ignoré des calculs. Renseigné serveur seulement. */
+    private boolean annule;
+    private String motifAnnulation;
+    private String annuleParNom;
+    private LocalDateTime annuleLe;
 }

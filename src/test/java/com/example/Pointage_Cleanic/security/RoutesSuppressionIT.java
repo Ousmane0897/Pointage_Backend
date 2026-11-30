@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *   <li>{@link #EN_SURSIS} : routes existantes, chacune avec la sous-branche qui la retirera.
  *       La liste ne peut que diminuer : une nouvelle route DELETE fait échouer ce test.</li>
  * </ul>
- * Les routes retirées en 1b (bons et inventaires de stock) sont vérifiées absentes.
+ * Les routes retirées en 1b (bons et inventaires de stock) et en 1c (jours fériés) sont vérifiées absentes.
  */
 class RoutesSuppressionIT extends SecuriteITBase {
 
@@ -47,8 +47,6 @@ class RoutesSuppressionIT extends SecuriteITBase {
             entry("DELETE /api/paie/grille-salariale/{id}", "1f"),
             // 1g — comptes
             entry("DELETE /api/superadmin/{id}", "1g"),
-            // 1c — paramètres datés
-            entry("DELETE /api/temps-presences/jours-feries/{id}", "1c"),
             // 1i — fichiers et pièces jointes
             entry("DELETE /api/employe-complet/{id}/contrat", "1i"),
             entry("DELETE /api/gestion-personnel/contrats/{id}/fichier", "1i"),
@@ -77,14 +75,16 @@ class RoutesSuppressionIT extends SecuriteITBase {
             entry("DELETE /api/stock/plafonds/{id}", "lot 3")
     );
 
-    /** Retirées en 1b : elles ne doivent pas réapparaître. */
-    private static final Set<String> RETIREES_EN_1B = Set.of(
+    /** Retirées en 1b et en 1c : elles ne doivent pas réapparaître. */
+    private static final Set<String> RETIREES = Set.of(
             "DELETE /api/stock/bons-entree/{id}",
             "DELETE /api/stock/bons-sortie/{id}",
             "DELETE /api/stock/inventaires/{id}",
             "POST /api/stock/bons-entree/{id}/suppression-definitive",
             "POST /api/stock/bons-sortie/{id}/suppression-definitive",
-            "POST /api/stock/inventaires/{id}/suppression-definitive"
+            "POST /api/stock/inventaires/{id}/suppression-definitive",
+            // Retirée en 1c : un jour férié s'annule (POST /{id}/annuler {motif}).
+            "DELETE /api/temps-presences/jours-feries/{id}"
     );
 
     @Autowired
@@ -109,7 +109,7 @@ class RoutesSuppressionIT extends SecuriteITBase {
         obsoletes.removeAll(delete);
         assertThat(obsoletes).as("routes en sursis déjà retirées : les enlever de la liste").isEmpty();
 
-        assertThat(routes).doesNotContainAnyElementsOf(RETIREES_EN_1B);
+        assertThat(routes).doesNotContainAnyElementsOf(RETIREES);
     }
 
     private Set<String> routes() {

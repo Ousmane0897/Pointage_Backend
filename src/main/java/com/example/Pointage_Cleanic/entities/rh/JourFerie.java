@@ -72,4 +72,30 @@ public class JourFerie {
     private LocalDateTime dateModification;
     private String modifieParId;
     private String modifieParNom;
+
+    /**
+     * Férié annulé (lot 1 / 1c) : il ne se supprime plus. Annulé, il sort de tous les calculs
+     * mais reste en base avec sa trace (qui, quand, pourquoi). Absent sur les documents
+     * antérieurs : {@code null} vaut « non annulé ».
+     */
+    private Boolean annule;
+
+    private Annulation annulation;
+
+    public boolean estAnnule() {
+        return Boolean.TRUE.equals(annule);
+    }
+
+    /** Trace d'une annulation : auteur (lu dans le JWT), instant, motif. */
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class Annulation {
+        private String par;
+        private String parNom;
+        private LocalDateTime le;
+        private String motif;
+    }
 }

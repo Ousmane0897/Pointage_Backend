@@ -64,8 +64,6 @@ class SuppressionsInterditesArchTest {
             entry(RACINE + ".services.rh.CategorieProfessionnelleService", "1f"),
             // 1g — comptes (suppression faite directement par le contrôleur)
             entry(RACINE + ".controllers.UtilisateurController", "1g"),
-            // 1c — paramètres datés
-            entry(RACINE + ".services.rh.JourFerieService", "1c"),
             // Modules métier, dans le lot de leur module (lot-1-conception.md §4, sous 1b) :
             // RH lot 6, Terrain lot 2, Stock lot 3, Production chimie lot 8
             entry(RACINE + ".services.rh.BesoinFormationService", "lot 6"),

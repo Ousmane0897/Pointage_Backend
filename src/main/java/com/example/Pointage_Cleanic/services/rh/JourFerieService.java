@@ -1,6 +1,10 @@
 package com.example.Pointage_Cleanic.services.rh;
 
 import com.example.Pointage_Cleanic.Dto.rh.JourFerieDto;
+import com.example.Pointage_Cleanic.Enum.audit.ActionAudit;
+import com.example.Pointage_Cleanic.configurations.ExecuteurTransactionnel;
+import com.example.Pointage_Cleanic.services.audit.JournalAudit;
+import java.util.Optional;
 import com.example.Pointage_Cleanic.entities.rh.JourFerie;
 import com.example.Pointage_Cleanic.exception.CongeAccesRefuseException;
 import com.example.Pointage_Cleanic.exception.JourFerieConflitException;
@@ -34,13 +38,19 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class JourFerieService {
 
+    /** Motif d'annulation : même minimum que les pièces et les paramètres. */
+    static final int MOTIF_MIN = 10;
+    static final String OBJET_AUDIT = "JOUR_FERIE";
+
     private final JourFerieRepository repository;
     private final CongeIdentiteService identite;
     private final CurrentUserProvider currentUserProvider;
+    private final ExecuteurTransactionnel executeur;
+    private final JournalAudit journal;
 
     // --- Lecture ------------------------------------------------------------
 
-    /** Fériés d'une année civile, triés par date croissante. */
+    /** Fériés d'une année civile, triés par date croissante, annulés compris (affichés barrés). */
     public List<JourFerieDto> getParAnnee(int annee) {
         return repository.findByDateBetween(LocalDate.of(annee, 1, 1), LocalDate.of(annee, 12, 31))
                 .stream()
@@ -68,6 +78,7 @@ public class JourFerieService {
             return Set.of();
         }
         return repository.findByDateBetween(debut, fin).stream()
+                .filter(f -> !f.estAnnule())
                 .map(JourFerie::getDate)
                 .filter(java.util.Objects::nonNull)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
@@ -75,9 +86,17 @@ public class JourFerieService {
 
     // --- Écriture -----------------------------------------------------------
 
+    /**
+     * Crée un férié. Un férié <b>annulé</b> à la même date est réactivé (même document, la date
+     * étant unique) : l'annulation reste dans le journal d'audit.
+     */
     public JourFerieDto creer(JourFerieDto dto) {
         exigerDroitEcriture();
-        if (repository.existsByDate(dto.getDate())) {
+        Optional<JourFerie> existant = repository.findByDate(dto.getDate());
+        if (existant.isPresent() && existant.get().estAnnule()) {
+            return reactiver(existant.get(), dto);
+        }
+        if (existant.isPresent()) {
             throw new JourFerieConflitException(
                     "Un jour férié est déjà enregistré au " + dto.getDate() + ".");
         }
@@ -96,6 +115,9 @@ public class JourFerieService {
         exigerDroitEcriture();
         JourFerie entity = repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Jour férié introuvable : " + id));
+        if (entity.estAnnule()) {
+            throw new JourFerieConflitException("Ce jour férié est annulé : recréez-le à sa date pour le réactiver.");
+        }
 
         // Le conflit ne se pose que si la date change réellement : réenregistrer un férié sans
         // toucher à sa date ne doit pas se heurter à son propre document.
@@ -111,12 +133,51 @@ public class JourFerieService {
         return toDto(repository.save(horodater(entity)));
     }
 
-    public void supprimer(String id) {
+    /**
+     * Annule un férié (lot 1 / 1c, remplace la suppression) : il sort des calculs et reste en
+     * base, avec l'auteur (JWT), l'instant et le motif, plus une ligne d'audit, dans une même
+     * transaction. Déjà annulé : 409.
+     */
+    public JourFerieDto annuler(String id, String motif) {
         exigerDroitEcriture();
-        if (!repository.existsById(id)) {
-            throw new ResourceNotFoundException("Jour férié introuvable : " + id);
+        String motifNettoye = motif == null ? "" : motif.strip();
+        if (motifNettoye.length() < MOTIF_MIN) {
+            throw new IllegalArgumentException(
+                    "Le motif d'annulation est obligatoire (" + MOTIF_MIN + " caractères au moins).");
         }
-        repository.deleteById(id);
+        String auteur = currentUserProvider.currentUserId();
+        String auteurNom = currentUserProvider.currentUserNom();
+        JourFerie annule = executeur.executer(() -> {
+            JourFerie f = repository.findById(id)
+                    .orElseThrow(() -> new ResourceNotFoundException("Jour férié introuvable : " + id));
+            if (f.estAnnule()) {
+                throw new JourFerieConflitException("Ce jour férié est déjà annulé.");
+            }
+            JourFerieDto avant = toDto(f);
+            f.setAnnule(true);
+            f.setAnnulation(JourFerie.Annulation.builder()
+                    .par(auteur).parNom(auteurNom).le(LocalDateTime.now()).motif(motifNettoye).build());
+            JourFerie sauve = repository.save(f);
+            journal.enregistrer(ActionAudit.ANNULATION, OBJET_AUDIT, sauve.getId(), sauve.getDate().toString(),
+                    avant, toDto(sauve), motifNettoye);
+            return sauve;
+        });
+        return toDto(annule);
+    }
+
+    private JourFerieDto reactiver(JourFerie f, JourFerieDto dto) {
+        return executeur.executer(() -> {
+            JourFerieDto avant = toDto(f);
+            f.setAnnule(false);
+            f.setAnnulation(null);
+            f.setLibelle(dto.getLibelle().trim());
+            f.setChome(dto.getChome() == null || dto.getChome());
+            f.setRecurrent(dto.getRecurrent() != null && dto.getRecurrent());
+            JourFerie sauve = repository.save(horodater(f));
+            journal.enregistrer(ActionAudit.REPRISE, OBJET_AUDIT, sauve.getId(), sauve.getDate().toString(),
+                    avant, toDto(sauve), "Férié recréé à la même date après son annulation");
+            return toDto(sauve);
+        });
     }
 
     /**
@@ -146,6 +207,7 @@ public class JourFerieService {
                 .findByDateBetween(LocalDate.of(anneeSource, 1, 1), LocalDate.of(anneeSource, 12, 31))
                 .stream()
                 .filter(f -> Boolean.TRUE.equals(f.getRecurrent()))
+                .filter(f -> !f.estAnnule())
                 .filter(f -> f.getDate() != null)
                 .filter(f -> !(f.getDate().getMonthValue() == 2 && f.getDate().getDayOfMonth() == 29))
                 .map(f -> JourFerie.builder()
@@ -190,6 +252,10 @@ public class JourFerieService {
                 .dateModification(e.getDateModification())
                 .modifieParId(e.getModifieParId())
                 .modifieParNom(e.getModifieParNom())
+                .annule(e.estAnnule())
+                .motifAnnulation(e.getAnnulation() == null ? null : e.getAnnulation().getMotif())
+                .annuleParNom(e.getAnnulation() == null ? null : e.getAnnulation().getParNom())
+                .annuleLe(e.getAnnulation() == null ? null : e.getAnnulation().getLe())
                 .build();
     }
 }
