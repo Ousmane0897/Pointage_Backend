@@ -84,7 +84,7 @@ class DemandeCongeServiceSoldeTest {
         // Le périmètre de lecture est testé à part (DemandeCongeServiceScopeTest) : ici on
         // se place en RH pour ne mesurer que le calcul du solde.
         when(identite.perimetreLecture()).thenReturn(PerimetreConges.tout());
-        when(parametresCongesService.baremeCourant()).thenReturn(bareme);
+        when(parametresCongesService.baremesPourCalcul(org.mockito.ArgumentMatchers.any())).thenReturn(BaremesParExercice.constant(bareme));
         employeEnBase(ENTREE);
     }
 
@@ -302,8 +302,8 @@ class DemandeCongeServiceSoldeTest {
 
     @Test
     void l_acquis_par_mois_est_surchargeable_par_configuration() {
-        when(parametresCongesService.baremeCourant()).thenReturn(
-                new BaremeConges(3, false, 0, 14, true, null, false, List.of(), false));
+        when(parametresCongesService.baremesPourCalcul(org.mockito.ArgumentMatchers.any())).thenReturn(BaremesParExercice.constant(
+                new BaremeConges(3, false, 0, 14, true, null, false, List.of(), false)));
         congesEnBase();
 
         SoldeCongeDto solde = service.getSolde(EMPLOYE);
@@ -385,7 +385,7 @@ class DemandeCongeServiceSoldeTest {
         assertThat(service.getSoldes()).hasSize(3);
 
         org.mockito.Mockito.verify(parametresCongesService, org.mockito.Mockito.times(1))
-                .baremeCourant();
+                .baremesPourCalcul(org.mockito.ArgumentMatchers.any());
     }
 
     private void mereAvecEnfants(LocalDate dateEntree, LocalDate... naissances) {

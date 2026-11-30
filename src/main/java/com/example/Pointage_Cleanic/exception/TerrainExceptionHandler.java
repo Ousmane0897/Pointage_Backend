@@ -60,6 +60,15 @@ public class TerrainExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(body(ex.getMessage(), HttpStatus.CONFLICT));
     }
 
+    /**
+     * Paramètres datés (lot 1 / 1c) : date passée 422, valeur invalide 422, doublon 409. Sans cette
+     * entrée, le repli {@code Exception} renverrait 500.
+     */
+    @ExceptionHandler(ParametreException.class)
+    public ResponseEntity<Map<String, Object>> handleParametre(ParametreException ex) {
+        return ResponseEntity.status(ex.getStatus()).body(body(ex.getMessage(), ex.getStatus()));
+    }
+
     /** Refus d'un @PreAuthorize : 403 (sans cette entrée, le repli Exception renverrait 500). */
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<Map<String, Object>> handleAccesRefuse(AccessDeniedException ex) {

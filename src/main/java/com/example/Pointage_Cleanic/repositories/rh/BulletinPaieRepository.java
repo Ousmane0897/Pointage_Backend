@@ -27,4 +27,7 @@ public interface BulletinPaieRepository extends MongoRepository<BulletinPaie, St
             int mois, int annee, List<StatutBulletin> statuts);
 
     List<BulletinPaie> findByPeriodeAnneeAndStatutIn(int annee, List<StatutBulletin> statuts);
+
+    /** Un bulletin du mois est-il validé (verrou de la période, lot 1 / 1c) ? */
+    boolean existsByPeriodeMoisAndPeriodeAnneeAndStatutIn(int mois, int annee, List<StatutBulletin> statuts);
 }

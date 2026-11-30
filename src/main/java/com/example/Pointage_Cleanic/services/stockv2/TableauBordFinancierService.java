@@ -42,10 +42,13 @@ public class TableauBordFinancierService {
     private final ValorisationSupport valorisationSupport;
     private final ProduitStockRepository produitRepository;
     private final MongoTemplate mongoTemplate;
+    private final SeuilsStock seuils;
 
     public RapportTableauBordFinancierDto rapport(LocalDate dateDebut, LocalDate dateFin,
                                                   String siteId, String categorieId) {
         String site = (siteId == null || siteId.isBlank()) ? null : siteId;
+        // Seuils de dérive en vigueur à la fin de la période analysée (paramètres datés, 1c).
+        Seuils s = new Seuils(seuils.seuilDerivePct(dateFin), seuils.seuilDeriveCritiquePct(dateFin));
 
         ValeurStockDto valeurStock = valeurStockService.valeur(site, categorieId, null);
         ComparatifCoutSitesDto coutSites = coutSiteService.comparatif(dateDebut, dateFin, categorieId);
@@ -54,8 +57,8 @@ public class TableauBordFinancierService {
         long valeurConsommeeMois = valeurConsommeeMoisCourant(site, categorieId);
 
         List<RapportTableauBordFinancierDto.Derive> derives = new ArrayList<>();
-        derives.addAll(derivesSites(coutSites));
-        derives.addAll(derivesProduits(categorieId));
+        derives.addAll(derivesSites(coutSites, s));
+        derives.addAll(derivesProduits(categorieId, s));
 
         RapportTableauBordFinancierDto.Kpis kpis = RapportTableauBordFinancierDto.Kpis.builder()
                 .valeurStock(valeurStock.getKpis().getValeurTotale())
@@ -142,13 +145,13 @@ public class TableauBordFinancierService {
         return evolution;
     }
 
-    private List<RapportTableauBordFinancierDto.Derive> derivesSites(ComparatifCoutSitesDto coutSites) {
+    private List<RapportTableauBordFinancierDto.Derive> derivesSites(ComparatifCoutSitesDto coutSites, Seuils s) {
         List<RapportTableauBordFinancierDto.Derive> derives = new ArrayList<>();
         for (ComparatifCoutSitesDto.LigneSite l : coutSites.getLignes()) {
             if (l.getEcartPct() == null) {
                 continue;
             }
-            GraviteDerive gravite = gravite(l.getEcartPct());
+            GraviteDerive gravite = gravite(l.getEcartPct(), s);
             if (gravite == null) {
                 continue;
             }
@@ -165,7 +168,7 @@ public class TableauBordFinancierService {
     }
 
     /** Dérives produit : coût courant vs coût précédent (historique). */
-    private List<RapportTableauBordFinancierDto.Derive> derivesProduits(String categorieId) {
+    private List<RapportTableauBordFinancierDto.Derive> derivesProduits(String categorieId, Seuils s) {
         List<ProduitStock> produits = produitRepository.findAll().stream()
                 .filter(p -> categorieId == null || categorieId.isBlank() || categorieId.equals(p.getCategorieId()))
                 .toList();
@@ -190,7 +193,7 @@ public class TableauBordFinancierService {
                 continue;
             }
             double ecartPct = (coutCourant - dernierCout) * 100.0 / Math.abs(dernierCout);
-            GraviteDerive gravite = gravite(ecartPct);
+            GraviteDerive gravite = gravite(ecartPct, s);
             if (gravite == null) {
                 continue;
             }
@@ -206,14 +209,17 @@ public class TableauBordFinancierService {
         return derives;
     }
 
-    private GraviteDerive gravite(double ecartPct) {
+    private static GraviteDerive gravite(double ecartPct, Seuils s) {
         double abs = Math.abs(ecartPct);
-        if (abs >= ValorisationSupport.SEUIL_DERIVE_CRITIQUE) {
+        if (abs >= s.critiquePct()) {
             return GraviteDerive.CRITIQUE;
         }
-        if (abs >= ValorisationSupport.SEUIL_DERIVE) {
+        if (abs >= s.alertePct()) {
             return GraviteDerive.ATTENTION;
         }
         return null;
+    }
+
+    private record Seuils(double alertePct, double critiquePct) {
     }
 }

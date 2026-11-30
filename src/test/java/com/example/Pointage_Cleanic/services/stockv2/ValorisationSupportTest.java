@@ -77,6 +77,6 @@ class ValorisationSupportTest {
     @Test
     void methode_effective_fixe_par_defaut_si_rien_defini() {
         ProduitStock p = ProduitStock.builder().build();
-        assertThat(support.methodeEffective(p, null)).isEqualTo(MethodeValorisation.FIXE);
+        assertThat(support.methodeEffective(p, (MethodeValorisation) null)).isEqualTo(MethodeValorisation.FIXE);
     }
 }

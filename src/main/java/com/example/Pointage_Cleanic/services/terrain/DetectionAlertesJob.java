@@ -46,8 +46,9 @@ public class DetectionAlertesJob {
     @Scheduled(fixedDelay = 300_000L, initialDelay = 60_000L)
     public void detecter() {
         try {
-            ParametresEscalade params = alerteService.getParametresEntity();
             LocalDateTime now = LocalDateTime.now();
+            // Délais en vigueur à la date de détection (paramètres datés, lot 1 / 1c).
+            ParametresEscalade params = alerteService.parametresA(now.toLocalDate());
 
             detecterRetardsEtAbsences(params, now);
             detecterDepartsPrematures(now);

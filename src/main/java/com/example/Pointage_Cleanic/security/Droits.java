@@ -77,6 +77,21 @@ public class Droits {
         return false;
     }
 
+    /**
+     * Lecture des paramètres d'un module (lot 1 / 1c) : l'identité de l'entreprise est lue par
+     * tout compte actif ; les autres modules, par un compte qui a au moins un drapeau du module.
+     */
+    public boolean peutLireParametres(String module) {
+        if ("entreprise".equals(module)) {
+            Contexte c = contexte();
+            return c != null && c.actif();
+        }
+        if (module == null) {
+            return estSuperAdmin(); // liste ou module inconnu : le super-admin reçoit 404, les autres 403
+        }
+        return peutUnParmi(module + ".*");
+    }
+
     private boolean evaluer(Contexte c, String drapeau) {
         if (drapeau == null || drapeau.isBlank()) {
             return false;

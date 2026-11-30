@@ -45,9 +45,9 @@ class ParametresPaieControllerTest {
 
     @Test
     void get_ok() throws Exception {
-        when(parametresPaieService.get()).thenReturn(build());
+        when(parametresPaieService.get(java.time.LocalDate.of(2026, 3, 1))).thenReturn(build());
 
-        mockMvc.perform(get("/api/paie/parametres"))
+        mockMvc.perform(get("/api/paie/parametres").param("date", "2026-03-01"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value("p-1"))
                 .andExpect(jsonPath("$.tauxIpresGeneralSalarie").value(0.056))
@@ -55,15 +55,14 @@ class ParametresPaieControllerTest {
     }
 
     @Test
-    void update_ok() throws Exception {
-        when(parametresPaieService.update(any(ParametresPaieDto.class), eq("u-1"), eq("Admin")))
-                .thenReturn(build());
+    void programmer_ok() throws Exception {
+        when(parametresPaieService.programmer(any(ParametresPaieDto.class), eq(java.time.LocalDate.of(2099, 1, 1)),
+                eq("Nouveau taux légal 2099"))).thenReturn(build());
 
         mockMvc.perform(put("/api/paie/parametres")
-                        .param("modifieParId", "u-1")
-                        .param("modifieParNom", "Admin")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(build())))
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "valeurs", build(), "dateEffet", "2099-01-01", "motif", "Nouveau taux légal 2099"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value("p-1"));
     }

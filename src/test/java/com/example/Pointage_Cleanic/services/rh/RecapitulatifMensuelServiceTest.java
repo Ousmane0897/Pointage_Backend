@@ -68,7 +68,7 @@ class RecapitulatifMensuelServiceTest {
         PlanningAffectationResolver planning = new PlanningAffectationResolver();
         PointageCentraliseService pointageCentralise = new PointageCentraliseService(
                 dossierEmployeRepository, pointageRepository, demandeCongeRepository,
-                planning, jourFerieService, clock, 15);
+                planning, jourFerieService, clock, com.example.Pointage_Cleanic.services.parametres.ParametresDeTest.defauts().service());
         return new RecapitulatifMensuelService(
                 dossierEmployeRepository, pointageRepository, demandeCongeRepository,
                 heureSupplementaireRepository,

@@ -3,62 +3,59 @@ package com.example.Pointage_Cleanic.services.stockv2;
 import com.example.Pointage_Cleanic.Dto.stockv2.ParametrageValorisationDto;
 import com.example.Pointage_Cleanic.Dto.stockv2.ParametrageValorisationPayload;
 import com.example.Pointage_Cleanic.Enum.stockv2.MethodeValorisation;
-import com.example.Pointage_Cleanic.entities.stockv2.ParametrageValorisation;
-import com.example.Pointage_Cleanic.repositories.stockv2.ParametrageValorisationRepository;
-import com.example.Pointage_Cleanic.services.terrain.CurrentUserProvider;
+import com.example.Pointage_Cleanic.services.parametres.DefinitionsParametres.Stock;
+import com.example.Pointage_Cleanic.services.parametres.ParametreService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
 
 /**
- * Paramétrage global de la valorisation (Stock v2 7.6). Singleton lu/écrit par id fixe.
- * Source de la méthode de valorisation par défaut (héritée par les produits sans override).
+ * Méthode de valorisation par défaut (Stock v2 7.6), héritée par les produits sans méthode
+ * propre. Paramètre daté {@code stock.valorisation.methodeDefaut} depuis le lot 1 / 1c (D7) ;
+ * l'ancien singleton {@code stockv2_parametrage_valorisation} est migré (ChangeUnit 0018).
+ *
+ * <p>Sans version saisie, la méthode est « non définie » ({@link #methodeDefaut} renvoie
+ * {@code null}, alerte {@code METHODE_NON_DEFINIE}) et FIXE s'applique : comportement d'avant 1c.
  */
 @Service
 @RequiredArgsConstructor
 public class ParametrageValorisationService {
 
-    private final ParametrageValorisationRepository repository;
-    private final CurrentUserProvider currentUser;
+    private final ParametreService parametres;
 
-    /** Renvoie le paramétrage, en créant un défaut {@code FIXE} à la volée s'il n'existe pas. */
-    public ParametrageValorisation charger() {
-        return repository.findById(ParametrageValorisation.SINGLETON_ID)
-                .orElseGet(() -> ParametrageValorisation.builder()
-                        .id(ParametrageValorisation.SINGLETON_ID)
-                        .methodeDefaut(MethodeValorisation.FIXE)
-                        .build());
-    }
-
-    /** Méthode globale par défaut (peut être null si jamais paramétrée). */
+    /** Méthode par défaut en vigueur aujourd'hui, ou {@code null} si jamais réglée. */
     public MethodeValorisation methodeDefaut() {
-        return repository.findById(ParametrageValorisation.SINGLETON_ID)
-                .map(ParametrageValorisation::getMethodeDefaut)
-                .orElse(null);
+        return methodeDefaut(parametres.aujourdhui());
     }
 
-    public ParametrageValorisationDto get() {
-        return toDto(charger());
+    /** Méthode par défaut en vigueur à {@code date}, ou {@code null} si aucune n'est réglée à cette date. */
+    public MethodeValorisation methodeDefaut(LocalDate date) {
+        Object v = parametres.valeurSaisieA(Stock.METHODE_VALORISATION, date);
+        return v == null ? null : MethodeValorisation.valueOf(v.toString());
     }
 
+    /** Paramétrage à {@code date} (aujourd'hui par défaut) : FIXE affiché si non réglé, comme avant 1c. */
+    public ParametrageValorisationDto get(LocalDate date) {
+        LocalDate jour = date != null ? date : parametres.aujourdhui();
+        MethodeValorisation m = methodeDefaut(jour);
+        return ParametrageValorisationDto.builder()
+                .methodeDefaut(m != null ? m : MethodeValorisation.FIXE)
+                .dateEffet(jour)
+                .prochaineDateEffet(parametres.prochaineDateEffet(List.of(Stock.METHODE_VALORISATION), jour))
+                .build();
+    }
+
+    /** Nouvelle version datée (aujourd'hui au plus tôt) avec motif ; super-admin seul (contrôleur). */
     public ParametrageValorisationDto update(ParametrageValorisationPayload payload) {
         if (payload == null || payload.getMethodeDefaut() == null) {
             throw new IllegalArgumentException("La méthode de valorisation par défaut est obligatoire");
         }
-        ParametrageValorisation parametrage = charger();
-        parametrage.setId(ParametrageValorisation.SINGLETON_ID);
-        parametrage.setMethodeDefaut(payload.getMethodeDefaut());
-        parametrage.setUpdatedAt(LocalDateTime.now());
-        parametrage.setUpdatedBy(currentUser.currentUserNom());
-        return toDto(repository.save(parametrage));
-    }
-
-    private ParametrageValorisationDto toDto(ParametrageValorisation entity) {
-        return ParametrageValorisationDto.builder()
-                .methodeDefaut(entity.getMethodeDefaut())
-                .updatedAt(entity.getUpdatedAt())
-                .updatedBy(entity.getUpdatedBy())
-                .build();
+        LocalDate dateEffet = payload.getDateEffet() != null ? payload.getDateEffet() : parametres.aujourdhui();
+        parametres.programmerLot(Map.of(Stock.METHODE_VALORISATION, payload.getMethodeDefaut().name()),
+                dateEffet, payload.getMotif());
+        return get(dateEffet);
     }
 }

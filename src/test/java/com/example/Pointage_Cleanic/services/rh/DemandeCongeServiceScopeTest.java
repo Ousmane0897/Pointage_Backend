@@ -60,7 +60,7 @@ class DemandeCongeServiceScopeTest {
     void setUp() {
         // Le barème n'est plus une valeur injectée par Spring mais un argument du calcul :
         // le stub suffit, plus de ReflectionTestUtils.
-        when(parametresCongesService.baremeCourant()).thenReturn(BaremeConges.defaut());
+        when(parametresCongesService.baremesPourCalcul(org.mockito.ArgumentMatchers.any())).thenReturn(BaremesParExercice.constant(BaremeConges.defaut()));
         service = new DemandeCongeService(demandeCongeRepository, dossierEmployeRepository,
                 new CongeMapper(), workflowService, identite, new CongeAcquisCalculator(),
                 parametresCongesService, jourFerieServiceVide(), Clock.systemUTC());

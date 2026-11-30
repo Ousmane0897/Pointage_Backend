@@ -57,7 +57,7 @@ class ValorisationControllerTest {
 
     @Test
     void get_parametrage_ok() throws Exception {
-        when(parametrageService.get()).thenReturn(
+        when(parametrageService.get(org.mockito.ArgumentMatchers.isNull())).thenReturn(
                 ParametrageValorisationDto.builder().methodeDefaut(MethodeValorisation.CUMP).build());
         mockMvc.perform(get("/api/stock/valorisation/parametrage"))
                 .andExpect(status().isOk())

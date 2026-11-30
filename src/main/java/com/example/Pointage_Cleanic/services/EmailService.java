@@ -17,19 +17,21 @@ public class EmailService {
     private final JavaMailSender mailSender;
 
     /**
-     * Expéditeur des messages : le compte SMTP configuré ({@code spring.mail.username}).
-     * La valeur d'initialisation sert de repli hors contexte Spring et en profil par défaut,
-     * où {@code spring.mail.username} n'est pas renseigné.
+     * Expéditeur des messages : le compte SMTP configuré ({@code spring.mail.username}, variable
+     * {@code MAIL_USERNAME}). Plus de repli sur une adresse écrite dans le code (lot 1 / 1c, D16) :
+     * non renseigné, l'expéditeur n'est pas posé et le serveur SMTP applique le sien.
      */
-    @Value("${spring.mail.username:cleanicsarl24@gmail.com}")
-    private String expediteur = "cleanicsarl24@gmail.com";
+    @Value("${spring.mail.username:}")
+    private String expediteur = "";
 
     public void sendSimpleEmail(String to, String subject, String text) {
         SimpleMailMessage message = new SimpleMailMessage();
         message.setTo(to);
         message.setSubject(subject);
         message.setText(text);
-        message.setFrom(expediteur);
+        if (aUnExpediteur()) {
+            message.setFrom(expediteur);
+        }
         mailSender.send(message);
     }
 
@@ -40,9 +42,15 @@ public class EmailService {
         helper.setText(html, true); // true = interpréter comme HTML
         helper.setTo(to);
         helper.setSubject(subject);
-        helper.setFrom(expediteur);
+        if (aUnExpediteur()) {
+            helper.setFrom(expediteur);
+        }
 
         mailSender.send(message);
     }
 
+
+    private boolean aUnExpediteur() {
+        return expediteur != null && !expediteur.isBlank();
+    }
 }

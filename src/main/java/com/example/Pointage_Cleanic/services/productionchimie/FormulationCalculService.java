@@ -33,16 +33,13 @@ public class FormulationCalculService {
 
     private static final BigDecimal CENT = BigDecimal.valueOf(100);
 
-    /** Tolérance par défaut si le paramétrage ne fournit rien (± 0,1 %). */
-    public static final BigDecimal TOLERANCE_TOTAL_DEFAUT_PCT = new BigDecimal("0.1");
-
     /**
      * Calcule la synthèse dérivée d'une formule.
      *
      * @param ingredients      lignes d'ingrédients (peut être null/vide)
      * @param quantiteRef      taille du lot de référence (peut être null ou ≤ 0)
      * @param mpById           matières premières référencées, indexées par id (concentration MA + drapeau « compter »)
-     * @param toleranceTotalPct tolérance de contrôle du total en % ; repli sur {@link #TOLERANCE_TOTAL_DEFAUT_PCT} si null
+     * @param toleranceTotalPct tolérance de contrôle du total en % (paramètre daté, obligatoire depuis 1c)
      * @return la synthèse (jamais persistée)
      */
     public SyntheseFormulation calculer(List<IngredientFormulation> ingredients,
@@ -51,7 +48,8 @@ public class FormulationCalculService {
                                         BigDecimal toleranceTotalPct) {
         List<IngredientFormulation> lignes = ingredients == null ? List.of() : ingredients;
         Map<String, MatierePremiere> mp = mpById == null ? Map.of() : mpById;
-        BigDecimal tolerance = toleranceTotalPct == null ? TOLERANCE_TOTAL_DEFAUT_PCT : toleranceTotalPct;
+        BigDecimal tolerance = java.util.Objects.requireNonNull(toleranceTotalPct,
+                "tolérance du contrôle du total (paramètre productionChimie.formulation.toleranceTotalPct)");
         List<String> warnings = new ArrayList<>();
 
         boolean lotValide = quantiteRef != null && quantiteRef > 0;

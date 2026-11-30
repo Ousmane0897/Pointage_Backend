@@ -18,7 +18,8 @@ import com.example.Pointage_Cleanic.exception.ResourceNotFoundException;
 import com.example.Pointage_Cleanic.repositories.UtilisateurRepository;
 import com.example.Pointage_Cleanic.repositories.terrain.AffectationAgentRepository;
 import com.example.Pointage_Cleanic.repositories.terrain.AlerteTerrainRepository;
-import com.example.Pointage_Cleanic.repositories.terrain.ParametresEscaladeRepository;
+import com.example.Pointage_Cleanic.services.parametres.DefinitionsParametres.Escalade;
+import com.example.Pointage_Cleanic.services.parametres.ParametreService;
 import com.example.Pointage_Cleanic.util.PageResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -32,7 +33,10 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -40,7 +44,7 @@ import java.util.stream.Collectors;
 public class AlerteService {
 
     private final AlerteTerrainRepository repository;
-    private final ParametresEscaladeRepository parametresRepository;
+    private final ParametreService parametres;
     private final AffectationAgentRepository affectationRepository;
     private final AlerteTerrainMapper mapper;
     private final CurrentUserProvider currentUser;
@@ -126,7 +130,7 @@ public class AlerteService {
     public AlerteTerrain creerAlerte(TypeAlerteTerrain type, String employeId, String employeMatricule,
                                      String employeNom, String siteId, String siteNom,
                                      String affectationId, String pointageId, LocalDateTime dateEvenement) {
-        ParametresEscalade params = getParametresEntity();
+        ParametresEscalade params = parametresA(parametres.aujourdhui());
         String destinataireId = premier(params.getSuperviseursIds());
         LocalDateTime now = LocalDateTime.now();
 
@@ -173,7 +177,7 @@ public class AlerteService {
     /** Escalade l'alerte au niveau supérieur (mutation en place, sans save). */
     public void escaladeAuNiveauSuivant(AlerteTerrain a, String motif) {
         NiveauEscalade suivant = niveauSuivant(a.getNiveauActuel());
-        ParametresEscalade params = getParametresEntity();
+        ParametresEscalade params = parametresA(parametres.aujourdhui());
         String destinataireId = destinatairePourNiveau(params, suivant);
         LocalDateTime now = LocalDateTime.now();
 
@@ -229,29 +233,73 @@ public class AlerteService {
                 .build();
     }
 
-    // ───────────────────────── Paramètres (singleton) ─────────────────────────
+    // ───────────────────────── Paramètres (datés, lot 1 / 1c) ─────────────────────────
 
-    public ParametresEscaladeDto getParametres() {
-        return mapper.toDto(getParametresEntity());
+    public static final List<String> CLES = List.of(Escalade.DELAI_RETARD, Escalade.DELAI_ABSENCE,
+            Escalade.DELAI_NIVEAU_1, Escalade.DELAI_NIVEAU_2, Escalade.DESTINATAIRES);
+
+    /** Paramètres en vigueur à {@code date} (aujourd'hui par défaut), avec la prochaine date programmée. */
+    public ParametresEscaladeDto getParametres(LocalDate date) {
+        LocalDate jour = date != null ? date : parametres.aujourdhui();
+        ParametresEscaladeDto dto = mapper.toDto(parametresA(jour));
+        dto.setDateEffet(jour);
+        dto.setProchaineDateEffet(parametres.prochaineDateEffet(CLES, jour));
+        return dto;
     }
 
-    public ParametresEscaladeDto updateParametres(ParametresEscaladeDto dto) {
-        ParametresEscalade entity = getParametresEntity();
-        mapper.updateEntityFromDto(dto, entity);
-        entity.setUpdatedAt(LocalDateTime.now());
-        entity.setUpdatedBy(currentUser.currentUserId());
-        return mapper.toDto(parametresRepository.save(entity));
+    /**
+     * Nouvelle version datée (aujourd'hui au plus tôt) des seuls champs renseignés, avec un motif ;
+     * les trois listes de destinataires forment une seule valeur (une liste absente garde la
+     * précédente). Réservée au super-admin par le contrôleur.
+     */
+    public ParametresEscaladeDto programmer(ParametresEscaladeDto dto) {
+        LocalDate dateEffet = dto.getDateEffet() != null ? dto.getDateEffet() : parametres.aujourdhui();
+        Map<String, Object> valeurs = new LinkedHashMap<>();
+        if (dto.getDelaiRetardMinutes() != null) valeurs.put(Escalade.DELAI_RETARD, dto.getDelaiRetardMinutes());
+        if (dto.getDelaiAbsenceMinutes() != null) valeurs.put(Escalade.DELAI_ABSENCE, dto.getDelaiAbsenceMinutes());
+        if (dto.getDelaiEscaladeNiveau1Minutes() != null) valeurs.put(Escalade.DELAI_NIVEAU_1, dto.getDelaiEscaladeNiveau1Minutes());
+        if (dto.getDelaiEscaladeNiveau2Minutes() != null) valeurs.put(Escalade.DELAI_NIVEAU_2, dto.getDelaiEscaladeNiveau2Minutes());
+        if (dto.getSuperviseursIds() != null || dto.getResponsablesOperationnelsIds() != null
+                || dto.getDirectionGeneraleIds() != null) {
+            ParametresEscalade actuels = parametresA(dateEffet);
+            valeurs.put(Escalade.DESTINATAIRES, destinataires(
+                    dto.getSuperviseursIds() != null ? dto.getSuperviseursIds() : actuels.getSuperviseursIds(),
+                    dto.getResponsablesOperationnelsIds() != null ? dto.getResponsablesOperationnelsIds()
+                            : actuels.getResponsablesOperationnelsIds(),
+                    dto.getDirectionGeneraleIds() != null ? dto.getDirectionGeneraleIds() : actuels.getDirectionGeneraleIds()));
+        }
+        parametres.programmerLot(valeurs, dateEffet, dto.getMotif());
+        return getParametres(dateEffet);
     }
 
-    public ParametresEscalade getParametresEntity() {
-        return parametresRepository.findAll().stream().findFirst()
-                .orElseGet(() -> parametresRepository.save(ParametresEscalade.builder()
-                        .delaiRetardMinutes(15)
-                        .delaiAbsenceMinutes(60)
-                        .delaiEscaladeNiveau1Minutes(30)
-                        .delaiEscaladeNiveau2Minutes(120)
-                        .updatedAt(LocalDateTime.now())
-                        .build()));
+    /** Paramètres d'escalade en vigueur à {@code date} (objet de calcul, non persisté). */
+    public ParametresEscalade parametresA(LocalDate date) {
+        Map<?, ?> dest = parametres.objetA(Escalade.DESTINATAIRES, date, Map.class);
+        return ParametresEscalade.builder()
+                .delaiRetardMinutes((int) parametres.entierA(Escalade.DELAI_RETARD, date))
+                .delaiAbsenceMinutes((int) parametres.entierA(Escalade.DELAI_ABSENCE, date))
+                .delaiEscaladeNiveau1Minutes((int) parametres.entierA(Escalade.DELAI_NIVEAU_1, date))
+                .delaiEscaladeNiveau2Minutes((int) parametres.entierA(Escalade.DELAI_NIVEAU_2, date))
+                .superviseursIds(ids(dest, "superviseursIds"))
+                .responsablesOperationnelsIds(ids(dest, "responsablesOperationnelsIds"))
+                .directionGeneraleIds(ids(dest, "directionGeneraleIds"))
+                .build();
+    }
+
+    /** Valeur du paramètre {@code terrain.escalade.destinataires}. */
+    public static Map<String, Object> destinataires(List<String> superviseurs, List<String> responsables,
+                                                    List<String> direction) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("superviseursIds", superviseurs == null ? List.of() : List.copyOf(superviseurs));
+        m.put("responsablesOperationnelsIds", responsables == null ? List.of() : List.copyOf(responsables));
+        m.put("directionGeneraleIds", direction == null ? List.of() : List.copyOf(direction));
+        return m;
+    }
+
+    private static List<String> ids(Map<?, ?> dest, String niveau) {
+        Object v = dest == null ? null : dest.get(niveau);
+        return v instanceof List<?> l ? l.stream().map(String::valueOf).collect(Collectors.toList())
+                : new ArrayList<>();
     }
 
     // ───────────────────────── Helpers ─────────────────────────

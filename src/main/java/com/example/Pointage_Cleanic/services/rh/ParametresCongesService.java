@@ -2,228 +2,144 @@ package com.example.Pointage_Cleanic.services.rh;
 
 import com.example.Pointage_Cleanic.Dto.rh.PalierAncienneteCongeDto;
 import com.example.Pointage_Cleanic.Dto.rh.ParametresCongesDto;
-import com.example.Pointage_Cleanic.entities.rh.PalierAncienneteConge;
-import com.example.Pointage_Cleanic.entities.rh.ParametresConges;
-import com.example.Pointage_Cleanic.exception.CongeAccesRefuseException;
-import com.example.Pointage_Cleanic.repositories.rh.ParametresCongesRepository;
-import com.example.Pointage_Cleanic.services.terrain.CurrentUserProvider;
+import com.example.Pointage_Cleanic.services.parametres.DefinitionsParametres.Conges;
+import com.example.Pointage_Cleanic.services.parametres.ParametreService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
-import java.util.ArrayList;
+import java.time.LocalDate;
 import java.util.Comparator;
-import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 
 /**
- * Barème des droits à congés — document singleton, get-or-create paresseux.
+ * Barème des droits à congés, lu dans les <b>paramètres datés</b> depuis le lot 1 / 1c (D7) :
+ * l'ancien singleton {@code parametres_conges}, écrasé sans date d'effet, est migré (ChangeUnit
+ * 0015) puis archivé, et la propriété {@code app.conges.jours-acquis-par-mois} avec lui.
  *
- * <p>Le patron est celui de {@code ParametresProductionChimieService} et <b>non</b> celui de
- * {@code ParametresPaieService} : ce dernier lève un 404 quand sa migration de paramètres par défaut n'a pas tourné,
- * ce qui rendrait le <i>calcul du solde</i> impossible sur une base neuve. Ici, le barème
- * légal est semé à la première lecture.
+ * <ul>
+ *   <li>lecture : {@link #baremeA(LocalDate)} ; pour un solde, {@link #baremesPourCalcul} donne le
+ *       barème de chaque exercice (celui en vigueur au 31/12, ou aujourd'hui pour l'exercice en
+ *       cours) ;</li>
+ *   <li>saisie : une nouvelle version datée (aujourd'hui au plus tôt) des seuls champs renseignés,
+ *       avec un motif, réservée au super-admin par le contrôleur ({@code parametres.seuils} en 1g).</li>
+ * </ul>
+ * Le plafond de la majoration enfants « sans plafond » est stocké {@value #SANS_PLAFOND}.
  */
 @Service
 @RequiredArgsConstructor
 public class ParametresCongesService {
 
-    private final ParametresCongesRepository repository;
-    private final CongeIdentiteService identite;
-    private final CurrentUserProvider currentUserProvider;
+    /** Valeur stockée pour « aucun plafond » de la majoration enfants. */
+    public static final long SANS_PLAFOND = -1L;
 
-    /**
-     * Valeur de <b>semis</b> du taux mensuel, et rien d'autre : une fois le document créé,
-     * c'est lui qui fait foi et cette propriété n'est plus relue. C'est la raison pour
-     * laquelle {@link CongeAcquisCalculator} ne la porte plus.
-     */
-    @Value("${app.conges.jours-acquis-par-mois:2}")
-    private int joursAcquisParMoisSemis;
+    public static final List<String> CLES = List.of(Conges.JOURS_ACQUIS_PAR_MOIS, Conges.SUPPLEMENT_ENFANTS_ACTIF,
+            Conges.JOURS_PAR_ENFANT, Conges.AGE_MAX_ENFANT, Conges.RESERVER_AUX_MERES, Conges.PLAFOND_JOURS_ENFANTS,
+            Conges.SUPPLEMENT_ANCIENNETE_ACTIF, Conges.PALIERS_ANCIENNETE, Conges.PRORATISER_SUPPLEMENTS);
+
+    private final ParametreService parametres;
+
+    /** Barème en vigueur à {@code date} (aujourd'hui par défaut), avec la prochaine date programmée. */
+    public ParametresCongesDto getParametres(LocalDate date) {
+        LocalDate jour = date != null ? date : parametres.aujourdhui();
+        ParametresCongesDto dto = toDto(baremeA(jour));
+        dto.setDateEffet(jour);
+        dto.setProchaineDateEffet(parametres.prochaineDateEffet(CLES, jour));
+        return dto;
+    }
 
     public ParametresCongesDto getParametres() {
-        return toDto(getOrCreate());
+        return getParametres(null);
     }
 
     /**
-     * Modification du barème, réservée à la RH et au super-admin.
-     *
-     * <p>⚠ La garde est posée <b>ici</b> et non par une annotation : le projet n'active pas
-     * {@code @EnableMethodSecurity}, et {@code SecurityConfig} se limite à
-     * {@code .anyRequest().authenticated()} — un {@code @PreAuthorize} serait ignoré en
-     * silence. C'est aussi la façon dont tout le module congés porte ses habilitations.
-     *
-     * <p>Le patch est <b>champ par champ</b> : un {@code null} laisse la valeur en base
-     * inchangée. Sans cela, un client partiel effacerait les paliers d'ancienneté.
+     * Nouvelle version des champs renseignés (les autres ne changent pas), à {@code dateEffet}
+     * (aujourd'hui par défaut), avec un motif. Tout ou rien.
      */
-    public ParametresCongesDto updateParametres(ParametresCongesDto dto) {
-        if (!identite.estRh() && !identite.estSuperAdmin()) {
-            throw new CongeAccesRefuseException(
-                    "Seuls les profils RH et super-administrateur peuvent modifier le barème de congés.");
-        }
-        validerPatch(dto);
-
-        ParametresConges entity = getOrCreate();
-        if (dto.getJoursAcquisParMois() != null) entity.setJoursAcquisParMois(dto.getJoursAcquisParMois());
-        if (dto.getSupplementEnfantsActif() != null) entity.setSupplementEnfantsActif(dto.getSupplementEnfantsActif());
-        if (dto.getJoursParEnfant() != null) entity.setJoursParEnfant(dto.getJoursParEnfant());
-        if (dto.getAgeMaxEnfant() != null) entity.setAgeMaxEnfant(dto.getAgeMaxEnfant());
-        if (dto.getReserverAuxMeres() != null) entity.setReserverAuxMeres(dto.getReserverAuxMeres());
-        if (dto.getSupplementAncienneteActif() != null) {
-            entity.setSupplementAncienneteActif(dto.getSupplementAncienneteActif());
-        }
-        if (dto.getProratiserSupplements() != null) {
-            entity.setProratiserSupplements(dto.getProratiserSupplements());
+    public ParametresCongesDto programmer(ParametresCongesDto dto) {
+        Map<String, Object> valeurs = new LinkedHashMap<>();
+        mettre(valeurs, Conges.JOURS_ACQUIS_PAR_MOIS, dto.getJoursAcquisParMois());
+        mettre(valeurs, Conges.SUPPLEMENT_ENFANTS_ACTIF, dto.getSupplementEnfantsActif());
+        mettre(valeurs, Conges.JOURS_PAR_ENFANT, dto.getJoursParEnfant());
+        mettre(valeurs, Conges.AGE_MAX_ENFANT, dto.getAgeMaxEnfant());
+        mettre(valeurs, Conges.RESERVER_AUX_MERES, dto.getReserverAuxMeres());
+        mettre(valeurs, Conges.SUPPLEMENT_ANCIENNETE_ACTIF, dto.getSupplementAncienneteActif());
+        mettre(valeurs, Conges.PRORATISER_SUPPLEMENTS, dto.getProratiserSupplements());
+        if (dto.getPlafondJoursEnfants() != null) {
+            // Un plafond négatif retire le plafond (sentinelle historique de ce PUT).
+            valeurs.put(Conges.PLAFOND_JOURS_ENFANTS,
+                    dto.getPlafondJoursEnfants() < 0 ? SANS_PLAFOND : dto.getPlafondJoursEnfants().longValue());
         }
         if (dto.getPaliersAnciennete() != null) {
-            entity.setPaliersAnciennete(trierPaliers(dto.getPaliersAnciennete()));
+            valeurs.put(Conges.PALIERS_ANCIENNETE, paliersEnValeur(dto.getPaliersAnciennete()));
         }
-        // Le plafond est le seul champ effaçable : « null = inchangé » interdirait de le
-        // retirer une fois posé. Un plafond de 0 signifierait « aucun jour », ce qui n'est
-        // pas la même chose — d'où la sentinelle négative plutôt qu'un 0.
-        if (dto.getPlafondJoursEnfants() != null) {
-            entity.setPlafondJoursEnfants(
-                    dto.getPlafondJoursEnfants() < 0 ? null : dto.getPlafondJoursEnfants());
+        LocalDate dateEffet = dto.getDateEffet() != null ? dto.getDateEffet() : parametres.aujourdhui();
+        parametres.programmerLot(valeurs, dateEffet, dto.getMotif());
+        return getParametres(dateEffet);
+    }
+
+    /** Barèmes exercice par exercice pour un calcul de solde à la date {@code aujourdhui}. */
+    public BaremesParExercice baremesPourCalcul(LocalDate aujourdhui) {
+        return new BaremesParExercice(aujourdhui, this::baremeA);
+    }
+
+    /** Snapshot immuable du barème en vigueur à {@code date}. */
+    public BaremeConges baremeA(LocalDate date) {
+        long plafond = parametres.entierA(Conges.PLAFOND_JOURS_ENFANTS, date);
+        List<BaremeConges.Palier> paliers = parametres.listeA(Conges.PALIERS_ANCIENNETE, date, PalierAncienneteCongeDto.class)
+                .stream()
+                .map(p -> new BaremeConges.Palier(p.getAnneesAnciennete(), p.getJoursSupplementaires()))
+                .sorted(Comparator.comparingInt(BaremeConges.Palier::anneesAnciennete))
+                .toList();
+        return new BaremeConges(
+                (int) parametres.entierA(Conges.JOURS_ACQUIS_PAR_MOIS, date),
+                parametres.booleenA(Conges.SUPPLEMENT_ENFANTS_ACTIF, date),
+                (int) parametres.entierA(Conges.JOURS_PAR_ENFANT, date),
+                (int) parametres.entierA(Conges.AGE_MAX_ENFANT, date),
+                parametres.booleenA(Conges.RESERVER_AUX_MERES, date),
+                plafond < 0 ? null : (int) plafond,
+                parametres.booleenA(Conges.SUPPLEMENT_ANCIENNETE_ACTIF, date),
+                paliers,
+                parametres.booleenA(Conges.PRORATISER_SUPPLEMENTS, date));
+    }
+
+    /** Paliers {@code {anneesAnciennete, joursSupplementaires}} triés, pour une valeur de paramètre. */
+    public static List<Map<String, Object>> paliersEnValeur(List<PalierAncienneteCongeDto> paliers) {
+        return paliers.stream()
+                .sorted(Comparator.comparing(PalierAncienneteCongeDto::getAnneesAnciennete,
+                        Comparator.nullsFirst(Comparator.naturalOrder())))
+                .map(p -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("anneesAnciennete", p.getAnneesAnciennete());
+                    m.put("joursSupplementaires", p.getJoursSupplementaires());
+                    return m;
+                })
+                .toList();
+    }
+
+    private static void mettre(Map<String, Object> valeurs, String cle, Object valeur) {
+        if (valeur != null) {
+            valeurs.put(cle, valeur);
         }
-
-        entity.setDateModification(LocalDateTime.now());
-        entity.setModifieParId(currentUserProvider.currentUserId());
-        entity.setModifieParNom(currentUserProvider.currentUserNom());
-        return toDto(repository.save(entity));
     }
 
-    /**
-     * Snapshot immuable du barème pour le calcul des droits.
-     *
-     * <p>⚠ <b>Une seule fois par méthode publique appelante</b> — c'est la même discipline que
-     * {@code PerimetreConges} : {@code getSoldes()} calcule N soldes, une lecture par employé
-     * serait N requêtes Mongo pour une valeur identique.
-     */
-    public BaremeConges baremeCourant() {
-        return toBareme(getOrCreate());
-    }
-
-    /** Entité singleton, semée au barème légal si absente. */
-    public ParametresConges getOrCreate() {
-        return repository.findFirstByOrderByIdAsc().orElseGet(() -> repository.save(defauts()));
-    }
-
-    private ParametresConges defauts() {
-        BaremeConges legal = BaremeConges.defaut();
-        return ParametresConges.builder()
-                .joursAcquisParMois(joursAcquisParMoisSemis)
-                .supplementEnfantsActif(legal.supplementEnfantsActif())
-                .joursParEnfant(legal.joursParEnfant())
-                .ageMaxEnfant(legal.ageMaxEnfant())
-                .reserverAuxMeres(legal.reserverAuxMeres())
-                .plafondJoursEnfants(legal.plafondJoursEnfants())
-                .supplementAncienneteActif(legal.supplementAncienneteActif())
-                .paliersAnciennete(legal.paliersAnciennete().stream()
-                        .map(p -> PalierAncienneteConge.builder()
+    private static ParametresCongesDto toDto(BaremeConges b) {
+        return ParametresCongesDto.builder()
+                .joursAcquisParMois(b.joursAcquisParMois())
+                .supplementEnfantsActif(b.supplementEnfantsActif())
+                .joursParEnfant(b.joursParEnfant())
+                .ageMaxEnfant(b.ageMaxEnfant())
+                .reserverAuxMeres(b.reserverAuxMeres())
+                .plafondJoursEnfants(b.plafondJoursEnfants())
+                .supplementAncienneteActif(b.supplementAncienneteActif())
+                .paliersAnciennete(b.paliersAnciennete().stream()
+                        .map(p -> PalierAncienneteCongeDto.builder()
                                 .anneesAnciennete(p.anneesAnciennete())
                                 .joursSupplementaires(p.joursSupplementaires())
                                 .build())
                         .toList())
-                .proratiserSupplements(legal.proratiserSupplements())
-                .dateModification(LocalDateTime.now())
-                .modifieParNom("system")
-                .build();
-    }
-
-    private void validerPatch(ParametresCongesDto dto) {
-        if (dto.getAgeMaxEnfant() != null && dto.getAgeMaxEnfant() > 30) {
-            throw new IllegalArgumentException("ageMaxEnfant doit être compris entre 0 et 30");
-        }
-        List<PalierAncienneteCongeDto> paliers = dto.getPaliersAnciennete();
-        if (paliers == null) {
-            return;
-        }
-        Set<Integer> vues = new HashSet<>();
-        for (PalierAncienneteCongeDto p : paliers) {
-            if (p == null || p.getAnneesAnciennete() == null || p.getJoursSupplementaires() == null) {
-                throw new IllegalArgumentException(
-                        "Chaque palier doit porter une ancienneté et un nombre de jours");
-            }
-            if (!vues.add(p.getAnneesAnciennete())) {
-                throw new IllegalArgumentException(
-                        "Deux paliers ne peuvent pas partager la même ancienneté : "
-                                + p.getAnneesAnciennete() + " ans");
-            }
-        }
-    }
-
-    /**
-     * Tri croissant appliqué serveur. Le calcul retient le {@code max} et ne dépend donc pas
-     * de l'ordre ; c'est l'affichage du barème qui y gagne, quel que soit le client.
-     */
-    private List<PalierAncienneteConge> trierPaliers(List<PalierAncienneteCongeDto> paliers) {
-        List<PalierAncienneteConge> tries = new ArrayList<>(paliers.stream()
-                .map(p -> PalierAncienneteConge.builder()
-                        .anneesAnciennete(p.getAnneesAnciennete())
-                        .joursSupplementaires(p.getJoursSupplementaires())
-                        .build())
-                .toList());
-        tries.sort(Comparator.comparingInt(PalierAncienneteConge::getAnneesAnciennete));
-        return tries;
-    }
-
-    /**
-     * Conversion vers le snapshot de calcul. Chaque champ nul retombe sur le barème légal :
-     * un document semé par une version antérieure ne doit jamais produire un droit à zéro
-     * par simple absence de champ.
-     */
-    private BaremeConges toBareme(ParametresConges e) {
-        BaremeConges legal = BaremeConges.defaut();
-        List<BaremeConges.Palier> paliers = e.getPaliersAnciennete() == null
-                ? legal.paliersAnciennete()
-                : e.getPaliersAnciennete().stream()
-                        .filter(p -> p != null && p.getAnneesAnciennete() != null
-                                && p.getJoursSupplementaires() != null)
-                        .map(p -> new BaremeConges.Palier(p.getAnneesAnciennete(), p.getJoursSupplementaires()))
-                        .toList();
-
-        return new BaremeConges(
-                valeur(e.getJoursAcquisParMois(), legal.joursAcquisParMois()),
-                valeur(e.getSupplementEnfantsActif(), legal.supplementEnfantsActif()),
-                valeur(e.getJoursParEnfant(), legal.joursParEnfant()),
-                valeur(e.getAgeMaxEnfant(), legal.ageMaxEnfant()),
-                valeur(e.getReserverAuxMeres(), legal.reserverAuxMeres()),
-                e.getPlafondJoursEnfants(),
-                valeur(e.getSupplementAncienneteActif(), legal.supplementAncienneteActif()),
-                paliers,
-                valeur(e.getProratiserSupplements(), legal.proratiserSupplements()));
-    }
-
-    private static int valeur(Integer v, int defaut) {
-        return v == null ? defaut : v;
-    }
-
-    private static boolean valeur(Boolean v, boolean defaut) {
-        return v == null ? defaut : v;
-    }
-
-    private ParametresCongesDto toDto(ParametresConges e) {
-        return ParametresCongesDto.builder()
-                .id(e.getId())
-                .joursAcquisParMois(e.getJoursAcquisParMois())
-                .supplementEnfantsActif(e.getSupplementEnfantsActif())
-                .joursParEnfant(e.getJoursParEnfant())
-                .ageMaxEnfant(e.getAgeMaxEnfant())
-                .reserverAuxMeres(e.getReserverAuxMeres())
-                .plafondJoursEnfants(e.getPlafondJoursEnfants())
-                .supplementAncienneteActif(e.getSupplementAncienneteActif())
-                .paliersAnciennete(e.getPaliersAnciennete() == null ? List.of()
-                        : e.getPaliersAnciennete().stream()
-                                .map(p -> PalierAncienneteCongeDto.builder()
-                                        .anneesAnciennete(p.getAnneesAnciennete())
-                                        .joursSupplementaires(p.getJoursSupplementaires())
-                                        .build())
-                                .toList())
-                .proratiserSupplements(e.getProratiserSupplements())
-                .dateModification(e.getDateModification())
-                .modifieParId(e.getModifieParId())
-                .modifieParNom(e.getModifieParNom())
+                .proratiserSupplements(b.proratiserSupplements())
                 .build();
     }
 }

@@ -7,6 +7,8 @@ import com.example.Pointage_Cleanic.Dto.rh.MonProfilCongeDto;
 import com.example.Pointage_Cleanic.Dto.rh.ParametresCongesDto;
 import com.example.Pointage_Cleanic.Dto.rh.SoldeCongeDto;
 import com.example.Pointage_Cleanic.Enum.rh.NiveauValidationConge;
+import com.example.Pointage_Cleanic.security.DroitsExpr;
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.example.Pointage_Cleanic.services.rh.CongeIdentiteService;
 import com.example.Pointage_Cleanic.services.rh.CongeWorkflowService;
 import com.example.Pointage_Cleanic.services.rh.DemandeCongeService;
@@ -45,25 +47,27 @@ public class TempsPresencesCongeController {
     // --- Barème des droits ---
 
     /**
-     * Barème courant. <b>Ouvert à tout compte authentifié</b> : les écrans de solde
-     * l'utilisent pour composer la note qui explique d'où sortent les jours acquis, y
-     * compris chez un employé qui ne voit que le sien.
+     * Barème en vigueur à {@code date} (aujourd'hui par défaut), avec la prochaine date d'effet
+     * programmée. <b>Ouvert à tout compte authentifié</b> : les écrans de solde l'utilisent pour
+     * composer la note qui explique d'où sortent les jours acquis, y compris chez un employé qui
+     * ne voit que le sien.
      */
     @GetMapping("/parametres")
-    public ResponseEntity<ParametresCongesDto> getParametres() {
-        return ResponseEntity.ok(parametresCongesService.getParametres());
+    public ResponseEntity<ParametresCongesDto> getParametres(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return ResponseEntity.ok(parametresCongesService.getParametres(date));
     }
 
     /**
-     * Modification du barème — réservée à {@code RH} / {@code SUPERADMIN}, 403 sinon.
-     * La garde est portée par le service (le projet n'active pas {@code @EnableMethodSecurity}).
-     *
-     * <p>Patch : tout champ absent laisse la valeur en base inchangée.
+     * Nouvelle version datée du barème (paramètres datés, lot 1 / 1c) : champs renseignés
+     * seulement, {@code dateEffet} (aujourd'hui au plus tôt) et {@code motif} obligatoire.
+     * Réservée au super-admin en attendant le droit {@code parametres.seuils} (1g).
      */
+    @PreAuthorize(DroitsExpr.PARAMETRES_SAISIE)
     @PutMapping("/parametres")
     public ResponseEntity<ParametresCongesDto> updateParametres(
             @Valid @RequestBody ParametresCongesDto dto) {
-        return ResponseEntity.ok(parametresCongesService.updateParametres(dto));
+        return ResponseEntity.ok(parametresCongesService.programmer(dto));
     }
 
     // --- Identité de l'appelant ---

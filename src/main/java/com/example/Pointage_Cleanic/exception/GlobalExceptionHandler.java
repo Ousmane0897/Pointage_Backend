@@ -159,6 +159,15 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
     }
 
+    /** Paramètres datés et listes de choix (lot 1 / 1c) : code et statut portés par l'exception. */
+    @ExceptionHandler(ParametreException.class)
+    public ResponseEntity<Map<String, Object>> handleParametre(ParametreException ex) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("error", ex.getCode());
+        body.put("message", ex.getMessage());
+        return ResponseEntity.status(ex.getStatus()).body(body);
+    }
+
     /** Transition d'état refusée sur un objet du socle (lot 1 / 1b). */
     @ExceptionHandler(TransitionInterditeException.class)
     public ResponseEntity<Map<String, Object>> handleTransitionInterdite(TransitionInterditeException ex) {

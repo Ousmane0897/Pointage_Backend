@@ -106,7 +106,7 @@ class PointageCentraliseServiceTest {
         when(jourFerieService.datesFeriees(any(), any())).thenReturn(feries);
         service = new PointageCentraliseService(
                 dossierEmployeRepository, pointageRepository, demandeCongeRepository,
-                new PlanningAffectationResolver(), jourFerieService, clock, 15);
+                new PlanningAffectationResolver(), jourFerieService, clock, com.example.Pointage_Cleanic.services.parametres.ParametresDeTest.defauts().service());
     }
 
     private static AffectationSite affectation(String site, String debut, String fin, String jours) {

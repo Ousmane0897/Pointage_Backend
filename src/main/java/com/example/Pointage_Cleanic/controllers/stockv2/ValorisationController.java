@@ -22,6 +22,7 @@ import com.example.Pointage_Cleanic.services.stockv2.CoutMouvementService;
 import com.example.Pointage_Cleanic.services.stockv2.CoutProduitService;
 import com.example.Pointage_Cleanic.services.stockv2.CoutSiteService;
 import com.example.Pointage_Cleanic.services.stockv2.MargesService;
+import com.example.Pointage_Cleanic.security.DroitsExpr;
 import com.example.Pointage_Cleanic.services.stockv2.ParametrageValorisationService;
 import com.example.Pointage_Cleanic.services.stockv2.TableauBordFinancierService;
 import com.example.Pointage_Cleanic.services.stockv2.ValeurStockService;
@@ -63,11 +64,13 @@ public class ValorisationController {
 
     @PreAuthorize("@droits.peutUnParmi('stock.*')")
     @GetMapping("/parametrage")
-    public ResponseEntity<ParametrageValorisationDto> getParametrage() {
-        return ResponseEntity.ok(parametrageService.get());
+    public ResponseEntity<ParametrageValorisationDto> getParametrage(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return ResponseEntity.ok(parametrageService.get(date));
     }
 
-    @PreAuthorize("@droits.peut('stock.coutUnitaire')")
+    /** Nouvelle version datée de la méthode par défaut (dateEffet, motif) : super-admin seul depuis 1c. */
+    @PreAuthorize(DroitsExpr.PARAMETRES_SAISIE)
     @PutMapping("/parametrage")
     public ResponseEntity<ParametrageValorisationDto> updateParametrage(
             @RequestBody ParametrageValorisationPayload payload) {

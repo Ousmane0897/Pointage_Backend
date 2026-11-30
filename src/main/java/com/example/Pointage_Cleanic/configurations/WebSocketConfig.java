@@ -23,6 +23,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     /** Valide le JWT au CONNECT et pose le principal de la session (lot 0 sécurité, C6). */
     private final JwtChannelInterceptor jwtChannelInterceptor;
+    private final OriginesAutorisees originesAutorisees;
 
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
@@ -39,7 +40,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) { // l’URL /ws est simplement le endpoint WebSocket que tu exposes côté backend pour permettre à Angular (ou tout autre client) de se connecter au broker
         registry.addEndpoint("/ws")
-                .setAllowedOriginPatterns(OriginesAutorisees.MOTIFS.toArray(String[]::new)) // même liste que le CORS HTTP
+                .setAllowedOriginPatterns(originesAutorisees.motifs().toArray(String[]::new)) // même liste que le CORS HTTP
                 .withSockJS();
     }
 

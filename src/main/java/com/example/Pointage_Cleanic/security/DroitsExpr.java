@@ -16,6 +16,13 @@ public final class DroitsExpr {
     public static final String REFERENTIEL =
             "@droits.peutUnParmi('rh.*', 'terrain.*', 'stock.*', 'productionChimie.*', 'dashboard')";
 
+    /**
+     * Saisie des paramètres datés et des listes de choix (lot 1 / 1c). Le droit cible est
+     * {@code parametres.seuils} (niveau SAISIE, D7/D9), déclaré au catalogue et branché en 1g ;
+     * en attendant (Q2 non tranchée), la saisie est réservée au super-admin.
+     */
+    public static final String PARAMETRES_SAISIE = "@droits.estSuperAdmin()";
+
     /** Vues superviseur des pointages kiosque (aujourd'hui, historique, exports). */
     public static final String POINTAGES_SUPERVISION =
             "@droits.peutUnParmi('terrain.pointage', 'rh.pointageCentralise', 'dashboard')";

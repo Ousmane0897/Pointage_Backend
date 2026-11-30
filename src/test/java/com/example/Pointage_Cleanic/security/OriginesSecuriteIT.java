@@ -11,7 +11,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** C6 — origines : même liste pour le CORS HTTP et le point d'entrée WebSocket. */
 class OriginesSecuriteIT extends SecuriteITBase {
 
-    private static final String FRONT = "https://pointic-cleanic.com";
+    /** Origine locale : sans APP_CORS_ORIGINES (tests), seules les origines locales sont admises. */
+    private static final String FRONT = "http://localhost:4200";
     private static final String PIRATE = "https://site-pirate.example";
 
     @Test

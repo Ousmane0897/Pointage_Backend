@@ -16,7 +16,6 @@ import com.example.Pointage_Cleanic.config.AuthentificationTest;
 import com.example.Pointage_Cleanic.config.MongoTestContainer;
 import com.example.Pointage_Cleanic.entities.stockv2.HistoriquePointCout;
 import com.example.Pointage_Cleanic.entities.stockv2.MouvementStock;
-import com.example.Pointage_Cleanic.entities.stockv2.ParametrageValorisation;
 import com.example.Pointage_Cleanic.entities.stockv2.ProduitStock;
 import com.example.Pointage_Cleanic.entities.stockv2.StockParSite;
 import com.example.Pointage_Cleanic.entities.terrain.SiteClient;
@@ -43,6 +42,7 @@ class ValorisationServiceIT extends MongoTestContainer {
 
     @Autowired private BonEntreeService bonEntreeService;
     @Autowired private ParametrageValorisationService parametrageService;
+    @Autowired private com.example.Pointage_Cleanic.services.parametres.ParametreService parametres;
     @Autowired private CoutProduitService coutProduitService;
     @Autowired private CoutMouvementService coutMouvementService;
     @Autowired private ProduitStockRepository produitRepository;
@@ -56,7 +56,10 @@ class ValorisationServiceIT extends MongoTestContainer {
         mongoTemplate.remove(new Query(), StockParSite.class);
         mongoTemplate.remove(new Query(), ProduitStock.class);
         mongoTemplate.remove(new Query(), HistoriquePointCout.class);
-        mongoTemplate.remove(new Query(), ParametrageValorisation.class);
+        mongoTemplate.remove(Query.query(org.springframework.data.mongodb.core.query.Criteria.where("cle")
+                .is(com.example.Pointage_Cleanic.services.parametres.DefinitionsParametres.Stock.METHODE_VALORISATION)),
+                com.example.Pointage_Cleanic.entities.parametres.Parametre.class);
+        parametres.invalider(com.example.Pointage_Cleanic.services.parametres.DefinitionsParametres.Stock.METHODE_VALORISATION);
         mongoTemplate.remove(new Query(), SiteClient.class);
         mongoTemplate.save(SiteClient.builder().id(SITE_A).code("A").nom("Dakar").ville("Dakar").actif(true).build());
 
@@ -146,11 +149,13 @@ class ValorisationServiceIT extends MongoTestContainer {
 
     @Test
     void parametrage_defaut_fixe_puis_mise_a_jour() {
-        ParametrageValorisationDto defaut = parametrageService.get();
+        ParametrageValorisationDto defaut = parametrageService.get(null);
         assertThat(defaut.getMethodeDefaut()).isEqualTo(MethodeValorisation.FIXE);
+        assertThat(parametrageService.methodeDefaut()).isNull(); // non définie, comme avant 1c
 
-        ParametrageValorisationDto maj = parametrageService.update(
-                ParametrageValorisationPayload.builder().methodeDefaut(MethodeValorisation.CUMP).build());
+        // Lot 1 / 1c : une nouvelle version datée (aujourd'hui), avec motif.
+        ParametrageValorisationDto maj = parametrageService.update(ParametrageValorisationPayload.builder()
+                .methodeDefaut(MethodeValorisation.CUMP).motif("Passage au CUMP décidé par la Direction").build());
         assertThat(maj.getMethodeDefaut()).isEqualTo(MethodeValorisation.CUMP);
         assertThat(parametrageService.methodeDefaut()).isEqualTo(MethodeValorisation.CUMP);
     }

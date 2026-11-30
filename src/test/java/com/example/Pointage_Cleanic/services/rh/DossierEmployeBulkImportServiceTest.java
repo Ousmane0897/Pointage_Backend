@@ -59,8 +59,8 @@ class DossierEmployeBulkImportServiceTest {
     void setUp() {
         service = new DossierEmployeService(repository, mapper, mongoTemplate,
                 Clock.fixed(LocalDate.of(2026, 9, 4).atStartOfDay(ZoneId.of("Africa/Dakar"))
-                        .toInstant(), ZoneId.of("Africa/Dakar")));
-        ReflectionTestUtils.setField(service, "bulkMaxSize", 1000);
+                        .toInstant(), ZoneId.of("Africa/Dakar")),
+                com.example.Pointage_Cleanic.services.parametres.ParametresDeTest.defauts().service());
 
         // Mapper mock : copie les champs du DTO vers l'entité (suffisant pour valider le flux).
         when(mapper.toEntity(any(com.example.Pointage_Cleanic.Dto.rh.DossierEmployeDto.class)))
@@ -273,7 +273,11 @@ class DossierEmployeBulkImportServiceTest {
     /** Cas 9 : batch de 1001 → IllegalArgumentException (mappée en 400 par le handler global). */
     @Test
     void import_batch_trop_grand_leve_illegal_argument() {
-        ReflectionTestUtils.setField(service, "bulkMaxSize", 5);
+        // Lot 1 / 1c : la limite est le paramètre daté rh.import.bulkMaxSize.
+        service = new DossierEmployeService(repository, mapper, mongoTemplate,
+                Clock.fixed(LocalDate.of(2026, 9, 4).atStartOfDay(ZoneId.of("Africa/Dakar")).toInstant(),
+                        ZoneId.of("Africa/Dakar")),
+                com.example.Pointage_Cleanic.services.parametres.ParametresDeTest.defauts().fixer("rh.import.bulkMaxSize", 5).service());
         List<DossierEmployeBulkLigneDto> lignes = new ArrayList<>();
         for (int i = 0; i < 6; i++) lignes.add(ligneValide("M" + i));
         DossierEmployeBulkImportRequest req =

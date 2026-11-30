@@ -14,4 +14,9 @@ import lombok.NoArgsConstructor;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class ParametrageValorisationPayload {
     private MethodeValorisation methodeDefaut;
+    /** Date d'effet de la nouvelle version (aujourd'hui au plus tôt ; aujourd'hui si absente), lot 1 / 1c. */
+    @com.fasterxml.jackson.annotation.JsonFormat(pattern = "yyyy-MM-dd")
+    private java.time.LocalDate dateEffet;
+    /** Motif obligatoire (10 caractères au moins). */
+    private String motif;
 }

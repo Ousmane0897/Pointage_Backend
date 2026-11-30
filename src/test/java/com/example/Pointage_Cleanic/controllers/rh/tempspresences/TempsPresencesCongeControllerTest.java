@@ -117,7 +117,7 @@ class TempsPresencesCongeControllerTest {
     void le_bareme_est_lisible_par_tout_compte_authentifie() throws Exception {
         // Les écrans de solde en ont besoin pour composer leur note explicative, y compris
         // chez un employé qui ne voit que le sien.
-        when(parametresCongesService.getParametres()).thenReturn(
+        when(parametresCongesService.getParametres(org.mockito.ArgumentMatchers.isNull())).thenReturn(
                 ParametresCongesDto.builder().joursAcquisParMois(2).joursParEnfant(1)
                         .ageMaxEnfant(14).reserverAuxMeres(true).build());
 
@@ -129,7 +129,7 @@ class TempsPresencesCongeControllerTest {
 
     @Test
     void modifier_le_bareme_delegue_au_service() throws Exception {
-        when(parametresCongesService.updateParametres(any())).thenReturn(
+        when(parametresCongesService.programmer(any())).thenReturn(
                 ParametresCongesDto.builder().joursParEnfant(2).build());
 
         mockMvc.perform(put("/api/temps-presences/conges/parametres")
@@ -140,16 +140,8 @@ class TempsPresencesCongeControllerTest {
                 .andExpect(jsonPath("$.joursParEnfant").value(2));
     }
 
-    @Test
-    void modifier_le_bareme_sans_habilitation_renvoie_403() throws Exception {
-        when(parametresCongesService.updateParametres(any()))
-                .thenThrow(new CongeAccesRefuseException("Seuls les profils RH et super-administrateur."));
-
-        mockMvc.perform(put("/api/temps-presences/conges/parametres")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"joursParEnfant\":2}"))
-                .andExpect(status().isForbidden());
-    }
+ // Le refus (403) d'un compte qui n'est pas super-admin est porté par @PreAuthorize depuis
+    // 1c : testé avec la chaîne de sécurité réelle (ParametresCongesIT), pas dans ce slice.
 
     // ─── Listes ───────────────────────────────────────────────────────────────
 

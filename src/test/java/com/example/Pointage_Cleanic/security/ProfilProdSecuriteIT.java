@@ -24,6 +24,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "GOOGLE_MAPS_API_KEY=factice",
         "MONGO_APP_USERNAME=factice",
         "MONGO_APP_PASSWORD=factice",
+        "APP_CORS_ORIGINES=https://app.exemple.test",
+        "APP_FRONTEND_BASE_URL=https://app.exemple.test",
         "spring.mail.host=localhost",
         "spring.mail.port=25"
 })

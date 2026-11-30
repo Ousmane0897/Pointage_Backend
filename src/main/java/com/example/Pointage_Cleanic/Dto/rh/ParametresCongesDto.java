@@ -5,6 +5,9 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import lombok.*;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
+
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -38,7 +41,8 @@ public class ParametresCongesDto {
 
     private Boolean reserverAuxMeres;
 
-    @Min(value = 0, message = "plafondJoursEnfants doit être >= 0")
+    /** Négatif en écriture = retirer le plafond (sentinelle envoyée par l'écran quand le champ est vide). */
+    @Min(value = -1, message = "plafondJoursEnfants doit être >= 0 (ou -1 pour retirer le plafond)")
     private Integer plafondJoursEnfants;
 
     private Boolean supplementAncienneteActif;
@@ -51,4 +55,20 @@ public class ParametresCongesDto {
     private LocalDateTime dateModification;
     private String modifieParId;
     private String modifieParNom;
+
+    // --- Paramètres datés (lot 1 / 1c, D7) ---
+
+    /**
+     * En lecture : date à laquelle ce barème est en vigueur. En écriture ({@code PUT}) : date
+     * d'effet de la nouvelle version (aujourd'hui au plus tôt ; aujourd'hui si absente).
+     */
+    @JsonFormat(pattern = "yyyy-MM-dd")
+    private LocalDate dateEffet;
+
+    /** En écriture : motif obligatoire (10 caractères au moins). */
+    private String motif;
+
+    /** En lecture : prochaine date d'effet programmée après {@link #dateEffet}, ou {@code null}. */
+    @JsonFormat(pattern = "yyyy-MM-dd")
+    private LocalDate prochaineDateEffet;
 }

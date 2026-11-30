@@ -5,6 +5,7 @@ import com.example.Pointage_Cleanic.entities.User;
 import com.example.Pointage_Cleanic.repositories.ResetPasswordTokenRepository;
 import com.example.Pointage_Cleanic.repositories.UserRepository;
 import com.example.Pointage_Cleanic.repositories.UtilisateurRepository;
+import com.example.Pointage_Cleanic.services.parametres.IdentiteEntreprise;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -44,6 +45,7 @@ public class ResetPasswordService {
     private final UtilisateurRepository utilisateurRepo;
     private final EmailService emailService;
     private final PasswordEncoder passwordEncoder;
+    private final IdentiteEntreprise identite;
 
     private static String normaliser(String email) {
         return email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
@@ -146,7 +148,10 @@ public class ResetPasswordService {
         tokenRepo.deleteByExpirationBefore(LocalDateTime.now());
     }
 
-    private static String corpsMail(String code) {
+    /** Corps du message ; identité de l'entreprise lue dans les paramètres (D16). */
+    String corpsMail(String code) {
+        String raison = identite.raisonSociale();
+        String titre = raison.isEmpty() ? "" : " – " + raison;
         return """
 <html>
 <body style="font-family:Arial, sans-serif; padding:20px; background:#f5f7fa;">
@@ -154,10 +159,10 @@ public class ResetPasswordService {
 <table width="100%%" style="max-width:600px; margin:auto; background:white; padding:30px; border-radius:10px; box-shadow:0 4px 12px rgba(0,0,0,0.08);">
 <tr><td>
 
-<h2 style="color:#1B74E4; margin-bottom:10px;">🔐 Sécurité de votre compte – Cleanic Sénégal</h2>
+<h2 style="color:#1B74E4; margin-bottom:10px;">🔐 Sécurité de votre compte%s</h2>
 
 <p style="font-size:15px; color:#333;">
-Nous avons reçu une demande de réinitialisation de mot de passe pour votre compte <b>PointIC</b>.
+Nous avons reçu une demande de réinitialisation de mot de passe pour votre compte <b>%s</b>.
 Veuillez utiliser le code ci-dessous pour continuer :
 </p>
 
@@ -171,25 +176,14 @@ Veuillez utiliser le code ci-dessous pour continuer :
 
 <br>
 
-<p style="font-size:14px; color:#333;">Cordialement,</p>
-<p style="font-size:15px; font-weight:bold; color:#1B74E4;">
-L’équipe Technique Cleanic Sénégal
-</p>
-
-<hr style="border:none; border-top:1px solid #ddd; margin-top:30px;">
-
-<p style="font-size:12px; color:#777; text-align:center;">
-Cleanic Sénégal • Solutions Digitales<br>
-Dakar, Sénégal<br>
-📧 support@cleanicsenegal.com<br>
-🌐 <a href="https://cleanicsenegal.com" style="color:#1B74E4;">cleanicsenegal.com</a>
-</p>
+%s
 
 </td></tr>
 </table>
 
 </body>
 </html>
-""".formatted(code);
+""".formatted(IdentiteEntreprise.echapper(titre), IdentiteEntreprise.echapper(identite.nomApplication()),
+                code, identite.finMailHtml());
     }
 }
