@@ -41,7 +41,8 @@ public class ParametresCongesDto {
 
     private Boolean reserverAuxMeres;
 
-    @Min(value = 0, message = "plafondJoursEnfants doit être >= 0")
+    /** Négatif en écriture = retirer le plafond (sentinelle envoyée par l'écran quand le champ est vide). */
+    @Min(value = -1, message = "plafondJoursEnfants doit être >= 0 (ou -1 pour retirer le plafond)")
     private Integer plafondJoursEnfants;
 
     private Boolean supplementAncienneteActif;

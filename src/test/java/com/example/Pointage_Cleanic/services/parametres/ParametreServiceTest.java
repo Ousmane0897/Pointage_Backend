@@ -229,4 +229,40 @@ class ParametreServiceTest {
                 .containsEntry(METHODE.cle(), "FIXE").doesNotContainKey(TAUX_PAIE.cle());
         assertThat(Optional.ofNullable(valeurs.get("rien"))).isEmpty();
     }
+
+    @Test
+    void lot_seules_les_valeurs_qui_changent_rien_ne_change_422() {
+        versionMigree(SEUIL.cle(), 20.0, LocalDate.of(2000, 1, 1));
+        LocalDate effet = AUJOURDHUI.plusDays(3);
+
+        assertThat(service.programmerLot(java.util.Map.of(SEUIL.cle(), 20, DORMANCE.cle(), "P3M"), effet,
+                "Revue des seuils du trimestre")).extracting(com.example.Pointage_Cleanic.Dto.parametres.VersionParametreDto::cle).containsExactly(DORMANCE.cle());
+
+        assertThatThrownBy(() -> service.programmerLot(java.util.Map.of(SEUIL.cle(), 20.0), effet,
+                "Revue des seuils du trimestre"))
+                .isInstanceOfSatisfying(ParametreException.class,
+                        e -> assertThat(e.getCode()).isEqualTo(ParametreException.PARAMETRE_INVALIDE));
+    }
+
+    @Test
+    void autre_valeur_deja_programmee_a_la_meme_date_409() {
+        LocalDate effet = AUJOURDHUI.plusDays(3);
+        service.programmer(SEUIL.cle(), 30, effet, "Alignement sur le budget");
+
+        assertThatThrownBy(() -> service.programmer(SEUIL.cle(), 35, effet, "Seconde valeur même date"))
+                .isInstanceOfSatisfying(ParametreException.class, e -> {
+                    assertThat(e.getCode()).isEqualTo(ParametreException.DOUBLON);
+                    assertThat(e.getStatus().value()).isEqualTo(409);
+                });
+    }
+
+    @Test
+    void comparaison_des_valeurs_relues() {
+        assertThat(ParametreService.memeValeur(2L, 2)).isTrue();
+        assertThat(ParametreService.memeValeur(2.0, 2L)).isTrue();
+        assertThat(ParametreService.memeValeur(java.util.List.of(java.util.Map.of("a", 1)),
+                java.util.List.of(java.util.Map.of("a", 1L)))).isTrue();
+        assertThat(ParametreService.memeValeur("P6M", "P90D")).isFalse();
+        assertThat(ParametreService.memeValeur(null, 0)).isFalse();
+    }
 }

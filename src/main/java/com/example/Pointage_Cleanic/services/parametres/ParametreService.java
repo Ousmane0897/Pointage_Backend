@@ -188,6 +188,11 @@ public class ParametreService {
     /**
      * Plusieurs clés à la même date et pour le même motif, dans une seule transaction (écrans de
      * module : barème des congés, escalade…). Tout ou rien.
+     *
+     * <p>Une clé dont la valeur ne change pas à cette date (même valeur que la version déjà en
+     * place) est ignorée : un écran de module renvoie toutes ses valeurs, seules celles qui
+     * changent deviennent des versions. Une autre valeur déjà programmée pour la clé à la même
+     * date : 409 {@code DOUBLON} (l'annuler d'abord). Rien ne change : 422.
      */
     public List<VersionParametreDto> programmerLot(Map<String, Object> valeurs, LocalDate dateEffet, String motif) {
         if (valeurs == null || valeurs.isEmpty()) {
@@ -198,14 +203,26 @@ public class ParametreService {
         for (Map.Entry<String, Object> e : valeurs.entrySet()) {
             DefinitionParametre d = catalogue.definition(e.getKey());
             controlerDateEffet(d, dateEffet);
+            Object valeur = ValeursParametres.normaliser(d, e.getValue());
+            Parametre enPlace = versionA(d.cle(), dateEffet);
+            if (enPlace != null && memeValeur(enPlace.getValeur(), valeur)) {
+                continue; // inchangée à cette date
+            }
+            if (enPlace != null && dateEffet.equals(enPlace.getDateEffet())) {
+                throw ParametreException.doublon("Une autre valeur de « " + d.libelle() + " » est déjà programmée au "
+                        + dateEffet + " : annulez-la dans « Seuils et listes » ou choisissez une autre date.");
+            }
             aEcrire.add(Parametre.builder()
                     .cle(d.cle())
-                    .valeur(ValeursParametres.normaliser(d, e.getValue()))
+                    .valeur(valeur)
                     .dateEffet(dateEffet)
                     .motif(motifNettoye)
                     .origine(OrigineVersion.SAISIE)
                     .annulee(false)
                     .build());
+        }
+        if (aEcrire.isEmpty()) {
+            throw ParametreException.invalide("Aucune valeur ne change au " + dateEffet + " : rien à programmer.");
         }
         String auteur = utilisateur.currentUserId();
         String auteurNom = utilisateur.currentUserNom();
@@ -318,6 +335,32 @@ public class ParametreService {
     }
 
     // ------------------------------------------------------------------ interne
+
+    /**
+     * Égalité de deux valeurs normalisées ou relues en base : nombres comparés par valeur (un
+     * entier relu peut revenir en {@code Integer} ou {@code Long}), listes et objets récursivement.
+     */
+    static boolean memeValeur(Object a, Object b) {
+        if (a instanceof Number x && b instanceof Number y) {
+            return Double.compare(x.doubleValue(), y.doubleValue()) == 0;
+        }
+        if (a instanceof Map<?, ?> x && b instanceof Map<?, ?> y) {
+            return x.size() == y.size() && x.entrySet().stream()
+                    .allMatch(e -> y.containsKey(e.getKey()) && memeValeur(e.getValue(), y.get(e.getKey())));
+        }
+        if (a instanceof List<?> x && b instanceof List<?> y) {
+            if (x.size() != y.size()) {
+                return false;
+            }
+            for (int i = 0; i < x.size(); i++) {
+                if (!memeValeur(x.get(i), y.get(i))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return java.util.Objects.equals(a, b);
+    }
 
     private Parametre versionA(String cle, LocalDate date) {
         Parametre trouvee = null;

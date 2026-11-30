@@ -140,4 +140,19 @@ class ParametresCongesIT extends SecuriteITBase {
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.error").value("PARAMETRE_INVALIDE"));
     }
+
+    /** L'écran envoie -1 quand le plafond « enfants » est vide : accepté (sans plafond). */
+    @Test
+    void plafond_vide_envoye_par_l_ecran_accepte() throws Exception {
+        migration.executer();
+        LocalDate dans2Jours = parametres.aujourdhui().plusDays(2);
+        String corps = objectMapper.writeValueAsString(Map.of("joursAcquisParMois", 4,
+                "plafondJoursEnfants", -1, "dateEffet", dans2Jours.toString(), "motif", "Accord d'entreprise 2027"));
+
+        mockMvc.perform(avec(put("/api/temps-presences/conges/parametres"), jetonSuperAdmin())
+                        .contentType(MediaType.APPLICATION_JSON).content(corps))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.joursAcquisParMois").value(4));
+        assertThat(service.baremeA(dans2Jours).plafondJoursEnfants()).isNull();
+    }
 }
