@@ -48,7 +48,7 @@ class MigrationsIT {
             "0005-dossiers-date-code-agent", "0006-contrats-alternance-vers-prestation",
             "0009-periode-essai-suppression", "0010-parametres-paie-par-defaut",
             "0011-version-initiale-stock", "0012-pieces-bons-existants",
-            "0013-pieces-inventaires-existants",
+            "0013-pieces-inventaires-existants", "0014-parametres-paie",
             "0020-seuils-stock", "0023-listes-choix-initiales",
             "0106-compteurs-pieces");
     private static final List<String> TOUJOURS = List.of(
@@ -116,7 +116,11 @@ class MigrationsIT {
         demarrer(nom);
         PONCTUELLES.forEach(id -> assertThat(executions(db, id)).as(id).isEqualTo(1));
         TOUJOURS.forEach(id -> assertThat(executions(db, id)).as(id).isEqualTo(1));
-        assertThat(db.getCollection("parametres_paie").countDocuments()).isEqualTo(1);
+        // 0010 sème le singleton, 0014 (1c) le reprend en paramètres datés puis l'archive.
+        assertThat(db.getCollection("parametres_paie").countDocuments()).isZero();
+        assertThat(db.getCollection("archive_parametres_paie").countDocuments()).isEqualTo(1);
+        assertThat(db.getCollection("parametres").countDocuments(
+                new org.bson.Document("cle", new org.bson.Document("$regex", "^rh\\.paie\\.")))).isEqualTo(12);
         assertThat(db.getCollection("sites_clients").countDocuments())
                 .as("aucun site fictif hors profil demo").isZero();
         assertThat(db.getCollection("formations").countDocuments()).isZero();

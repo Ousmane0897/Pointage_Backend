@@ -1,8 +1,11 @@
 package com.example.Pointage_Cleanic.services.parametres;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
+import static com.example.Pointage_Cleanic.Enum.parametres.TypeParametre.BAREME;
 import static com.example.Pointage_Cleanic.Enum.parametres.TypeParametre.DECIMAL;
 import static com.example.Pointage_Cleanic.Enum.parametres.TypeParametre.DUREE;
 import static com.example.Pointage_Cleanic.Enum.parametres.TypeParametre.ENTIER;
@@ -34,13 +37,115 @@ public final class DefinitionsParametres {
         }
     }
 
+    /** Clés de la paie (ex-singleton {@code parametres_paie}) : date d'effet au 1er d'un mois. */
+    public static final class Paie {
+        public static final String TAUX_IPRES_GENERAL_SALARIE = "rh.paie.tauxIpresGeneralSalarie";
+        public static final String TAUX_IPRES_GENERAL_EMPLOYEUR = "rh.paie.tauxIpresGeneralEmployeur";
+        public static final String PLAFOND_IPRES_GENERAL = "rh.paie.plafondIpresGeneral";
+        public static final String TAUX_IPRES_COMPLEMENTAIRE_SALARIE = "rh.paie.tauxIpresComplementaireSalarie";
+        public static final String TAUX_IPRES_COMPLEMENTAIRE_EMPLOYEUR = "rh.paie.tauxIpresComplementaireEmployeur";
+        public static final String PLAFOND_IPRES_COMPLEMENTAIRE = "rh.paie.plafondIpresComplementaire";
+        public static final String TAUX_CSS_PF_EMPLOYEUR = "rh.paie.tauxCssPrestationsFamilialesEmployeur";
+        public static final String PLAFOND_CSS = "rh.paie.plafondCss";
+        public static final String TAUX_AT_MP_DEFAUT = "rh.paie.tauxAtMpDefaut";
+        public static final String MONTANT_TRIMF_MENSUEL = "rh.paie.montantTrimfMensuel";
+        public static final String JOURS_OUVRABLES_STANDARD = "rh.paie.joursOuvrablesStandardMois";
+        public static final String BAREME_IR = "rh.paie.baremeIr";
+
+        private Paie() {
+        }
+    }
+
     private DefinitionsParametres() {
     }
 
     public static List<DefinitionParametre> toutes() {
         List<DefinitionParametre> l = new ArrayList<>();
+        paie(l);
         stock(l);
         return List.copyOf(l);
+    }
+
+    /**
+     * Paie (CDC §5.7) : défauts = ceux de la migration 0010 (taux sénégalais en vigueur). Lue à la
+     * période du bulletin (le 1er du mois de paie) : un bulletin recalculé garde les taux de son mois.
+     */
+    private static void paie(List<DefinitionParametre> l) {
+        String periode = "période du bulletin (1er du mois de paie)";
+        taux(l, Paie.TAUX_IPRES_GENERAL_SALARIE, "IPRES régime général : taux salarial", 0.056, periode);
+        taux(l, Paie.TAUX_IPRES_GENERAL_EMPLOYEUR, "IPRES régime général : taux employeur", 0.084, periode);
+        montant(l, Paie.PLAFOND_IPRES_GENERAL, "IPRES régime général : plafond mensuel", 432_000L, periode);
+        taux(l, Paie.TAUX_IPRES_COMPLEMENTAIRE_SALARIE, "IPRES régime complémentaire (cadres) : taux salarial", 0.024, periode);
+        taux(l, Paie.TAUX_IPRES_COMPLEMENTAIRE_EMPLOYEUR, "IPRES régime complémentaire (cadres) : taux employeur", 0.036, periode);
+        montant(l, Paie.PLAFOND_IPRES_COMPLEMENTAIRE, "IPRES régime complémentaire : plafond mensuel", 1_296_000L, periode);
+        taux(l, Paie.TAUX_CSS_PF_EMPLOYEUR, "CSS prestations familiales : taux employeur", 0.07, periode);
+        montant(l, Paie.PLAFOND_CSS, "CSS : plafond mensuel", 63_000L, periode);
+        taux(l, Paie.TAUX_AT_MP_DEFAUT, "CSS accidents du travail : taux par défaut (la grille peut le préciser)", 0.01, periode);
+        montant(l, Paie.MONTANT_TRIMF_MENSUEL, "TRIMF : montant mensuel", 900L, periode);
+        l.add(DefinitionParametre.de(Paie.JOURS_OUVRABLES_STANDARD, "rh", ENTIER)
+                .libelle("Jours ouvrables standard d'un mois de paie").unite("jours").bornes(1.0, 31.0)
+                .defaut(22L).lueA(periode).premierDuMois().construire());
+        l.add(DefinitionParametre.de(Paie.BAREME_IR, "rh", BAREME)
+                .libelle("Barème de l'impôt sur le revenu (tranches annuelles)")
+                .defaut(List.of(
+                        tranche(0L, 630_000L, 0.0),
+                        tranche(630_001L, 1_500_000L, 0.20),
+                        tranche(1_500_001L, 4_000_000L, 0.30),
+                        tranche(4_000_001L, 8_000_000L, 0.35),
+                        tranche(8_000_001L, 13_500_000L, 0.37),
+                        tranche(13_500_001L, null, 0.40)))
+                .lueA(periode).premierDuMois().saisieDansModule(null)
+                .controle(DefinitionsParametres::controlerBaremeIr).construire());
+    }
+
+    private static void taux(List<DefinitionParametre> l, String cle, String libelle, double defaut, String lueA) {
+        l.add(DefinitionParametre.de(cle, "rh", DECIMAL).libelle(libelle).unite("taux (0 à 1)")
+                .bornes(0.0, 1.0).defaut(defaut).lueA(lueA).premierDuMois().construire());
+    }
+
+    private static void montant(List<DefinitionParametre> l, String cle, String libelle, long defaut, String lueA) {
+        l.add(DefinitionParametre.de(cle, "rh", ENTIER).libelle(libelle).unite("F")
+                .bornes(0.0, null).defaut(defaut).lueA(lueA).premierDuMois().construire());
+    }
+
+    private static Map<String, Object> tranche(Long min, Long max, double taux) {
+        Map<String, Object> t = new LinkedHashMap<>();
+        t.put("borneMin", min);
+        t.put("borneMax", max);
+        t.put("taux", taux);
+        return t;
+    }
+
+    /** Tranches ordonnées, bornes cohérentes, taux entre 0 et 1, dernière tranche ouverte permise. */
+    static void controlerBaremeIr(Object valeur) {
+        List<?> tranches = (List<?>) valeur;
+        if (tranches.isEmpty()) {
+            throw new IllegalArgumentException("le barème doit avoir au moins une tranche");
+        }
+        long precedente = -1;
+        for (int i = 0; i < tranches.size(); i++) {
+            Map<?, ?> t = (Map<?, ?>) tranches.get(i);
+            if (!(t.get("borneMin") instanceof Number min) || !(t.get("taux") instanceof Number taux)) {
+                throw new IllegalArgumentException("tranche " + (i + 1) + " : borneMin et taux sont obligatoires");
+            }
+            if (taux.doubleValue() < 0 || taux.doubleValue() > 1) {
+                throw new IllegalArgumentException("tranche " + (i + 1) + " : taux entre 0 et 1");
+            }
+            if (min.longValue() <= precedente) {
+                throw new IllegalArgumentException("tranche " + (i + 1) + " : les tranches doivent se suivre");
+            }
+            Object max = t.get("borneMax");
+            if (max == null) {
+                if (i != tranches.size() - 1) {
+                    throw new IllegalArgumentException("seule la dernière tranche peut être sans borne haute");
+                }
+                precedente = Long.MAX_VALUE;
+            } else if (max instanceof Number n && n.longValue() >= min.longValue()) {
+                precedente = n.longValue();
+            } else {
+                throw new IllegalArgumentException("tranche " + (i + 1) + " : borneMax doit suivre borneMin");
+            }
+        }
     }
 
     private static void stock(List<DefinitionParametre> l) {

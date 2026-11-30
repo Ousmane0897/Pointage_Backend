@@ -5,6 +5,9 @@ import com.example.Pointage_Cleanic.entities.rh.TrancheIr;
 import com.example.Pointage_Cleanic.repositories.rh.ParametresPaieRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
@@ -16,9 +19,15 @@ import java.util.List;
 public class ParametresPaieParDefautMigration {
 
     private final ParametresPaieRepository parametresPaieRepository;
+    private final MongoTemplate mongoTemplate;
 
     public void executer() {
-        if (parametresPaieRepository.count() > 0) {
+        // Depuis 1c (ChangeUnit 0014), les paramètres de paie sont des paramètres datés et le
+        // singleton est archivé : ne jamais le recréer (rejeu sur une base déjà migrée). La 0014
+        // écrit les clés rh.paie.* avant d'archiver ; une simple lecture suffit (listCollections
+        // est interdit dans la transaction de cette ChangeUnit).
+        if (parametresPaieRepository.count() > 0
+                || mongoTemplate.exists(Query.query(Criteria.where("cle").regex("^rh\\.paie\\.")), "parametres")) {
             return;
         }
 

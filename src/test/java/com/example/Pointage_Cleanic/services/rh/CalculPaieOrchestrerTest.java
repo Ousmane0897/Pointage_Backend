@@ -59,7 +59,8 @@ class CalculPaieOrchestrerTest {
                         .rib("SN0123456789").banque("CBAO")
                         .build()));
 
-        when(parametresPaieService.loadEntity()).thenReturn(ParametresPaie.builder()
+        // Lot 1 / 1c : les taux sont lus sur la période du bulletin (avril 2026).
+        when(parametresPaieService.pourPeriode(java.time.YearMonth.of(2026, 4))).thenReturn(ParametresPaie.builder()
                 .tauxIpresGeneralSalarie(0.056).tauxIpresGeneralEmployeur(0.084)
                 .plafondIpresGeneral(432_000L)
                 .tauxIpresComplementaireSalarie(0.024).tauxIpresComplementaireEmployeur(0.036)

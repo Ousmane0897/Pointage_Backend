@@ -192,7 +192,9 @@ public class CalculPaieService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Catégorie introuvable : " + categorieCode));
 
-        ParametresPaie params = parametresPaieService.loadEntity();
+        // Taux en vigueur sur la période du bulletin (paramètres datés, lot 1 / 1c, CDC §5.7) :
+        // un bulletin recalculé plus tard garde les taux de son mois.
+        ParametresPaie params = parametresPaieService.pourPeriode(YearMonth.of(annee, mois));
 
         RecapitulatifMensuelService.LigneRecapDto recap = recapitulatifMensuelService
                 .getRecapitulatif(mois, annee, "").stream()
