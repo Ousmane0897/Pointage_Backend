@@ -45,8 +45,8 @@ public class ValorisationSupport {
     }
 
     /** Méthode effective en résolvant la méthode globale courante. */
-    public MethodeValorisation methodeEffective(ProduitStock produit) {
-        return methodeEffective(produit, parametrageService.methodeDefaut());
+    public MethodeValorisation methodeEffective(ProduitStock produit, LocalDate date) {
+        return methodeEffective(produit, parametrageService.methodeDefaut(date));
     }
 
     /**
@@ -85,9 +85,12 @@ public class ValorisationSupport {
      * Écrit dans la transaction de validation du bon (lot 1 / 1a) : annulé avec elle en cas d'échec.
      */
     public RecalcResult appliquerEntree(ProduitStock produit, double stockActuel, double q,
-                                        long prixAchat, String mvtReference, LocalDate date) {
+                                        long prixAchat, String mvtReference, LocalDate date,
+                                        LocalDate dateCreationPiece) {
         long ancienCout = produit.getPrixUnitaire();
-        MethodeValorisation methode = methodeEffective(produit);
+        // Méthode par défaut en vigueur à la date de création du bon (paramètres datés, lot 1 / 1c).
+        MethodeValorisation methode = methodeEffective(produit,
+                dateCreationPiece != null ? dateCreationPiece : (date != null ? date : LocalDate.now()));
         long nouveauCout = recalculerCout(methode, ancienCout, stockActuel, q, prixAchat);
 
         if (methode == MethodeValorisation.FIXE || nouveauCout == ancienCout) {

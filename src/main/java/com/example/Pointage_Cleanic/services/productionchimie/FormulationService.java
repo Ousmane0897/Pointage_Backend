@@ -29,6 +29,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -314,7 +315,7 @@ public class FormulationService {
         FicheFormulationDto dto = mapper.toDto(entity);
         Map<String, MatierePremiere> mpById = chargerMatieres(entity.getIngredients());
         dto.setSynthese(calculService.calculer(
-                entity.getIngredients(), entity.getQuantiteRef(), mpById, toleranceCourante()));
+                entity.getIngredients(), entity.getQuantiteRef(), mpById, toleranceA(entity)));
         return dto;
     }
 
@@ -338,10 +339,14 @@ public class FormulationService {
         return map;
     }
 
-    /** Tolérance courante du contrôle du total, lue depuis le paramétrage global éditable (défaut ± 0,1 %). */
-    private BigDecimal toleranceCourante() {
-        Double pct = parametresService.getOrCreate().getToleranceTotalPct();
-        return pct == null ? null : BigDecimal.valueOf(pct);
+    /**
+     * Tolérance du contrôle du total en vigueur à la date de la version courante de la formule
+     * (dernière modification, sinon création ; paramètres datés, lot 1 / 1c).
+     */
+    private BigDecimal toleranceA(FicheFormulation entity) {
+        LocalDateTime version = entity.getUpdatedAt() != null ? entity.getUpdatedAt() : entity.getCreatedAt();
+        LocalDate date = version != null ? version.toLocalDate() : LocalDate.now();
+        return BigDecimal.valueOf(parametresService.toleranceA(date));
     }
 
     /** Règle Fonction B : au plus une ligne « ingrédient de complément (qsp) » par formule. */

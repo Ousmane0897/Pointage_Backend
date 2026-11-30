@@ -77,7 +77,8 @@ public class MouvementBonGenerator {
             ProduitStock produit = produits.get(ligne.getProduitId());
             if (produit != null) {
                 valorisationSupport.appliquerEntree(produit, stockAvant, ligne.getQuantite(),
-                        ligne.getPrixUnitaire(), mvt.getReference(), bon.getDate());
+                        ligne.getPrixUnitaire(), mvt.getReference(), bon.getDate(),
+                        bon.getCreatedAt() != null ? bon.getCreatedAt().toLocalDate() : null);
             }
 
             mouvementRepository.save(mvt);

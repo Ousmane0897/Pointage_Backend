@@ -24,6 +24,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class FormulationCalculServiceTest {
 
+    /** Tolérance par défaut du paramètre daté productionChimie.formulation.toleranceTotalPct (lot 1 / 1c). */
+    private static final BigDecimal TOLERANCE = new BigDecimal("0.1");
+
     private final FormulationCalculService service = new FormulationCalculService();
 
     // ─── Helpers ────────────────────────────────────────────────────────────
@@ -76,7 +79,7 @@ class FormulationCalculServiceTest {
 
     @Test
     void jeu_de_reference_detergent_v5() {
-        SyntheseFormulation s = service.calculer(lignesReference(), 1000.0, mpReference(), null);
+        SyntheseFormulation s = service.calculer(lignesReference(), 1000.0, mpReference(), TOLERANCE);
 
         assertThat(s.getMaTotaleKg()).isEqualByComparingTo("111.16");
         assertThat(s.getMaPct()).isEqualByComparingTo("11.116"); // affiché 11,12 %
@@ -99,7 +102,7 @@ class FormulationCalculServiceTest {
         mp.put("SLES", mp("SLES", "SLES", 70.0, true));
         mp.put("SOUDE", mp("SOUDE", "Soude", 100.0, true));
 
-        SyntheseFormulation s = service.calculer(lignes, 1000.0, mp, null);
+        SyntheseFormulation s = service.calculer(lignes, 1000.0, mp, TOLERANCE);
 
         assertThat(s.getMaTotaleKg()).isEqualByComparingTo("56"); // soude q.s. exclue
         assertThat(s.getTotalSaisiKg()).isEqualByComparingTo("80"); // q.s. exclue du total
@@ -113,7 +116,7 @@ class FormulationCalculServiceTest {
         Map<String, MatierePremiere> mp = new HashMap<>();
         mp.put("SLES", mp("SLES", "SLES", 70.0, true));
 
-        SyntheseFormulation s = service.calculer(lignes, 1000.0, mp, null);
+        SyntheseFormulation s = service.calculer(lignes, 1000.0, mp, TOLERANCE);
 
         assertThat(s.getEauQspKg()).isNull();
         assertThat(s.getNbLignesComplement()).isZero();
@@ -127,7 +130,7 @@ class FormulationCalculServiceTest {
         lignes.add(ligne("EAU2", null, true, false));
         Map<String, MatierePremiere> mp = new HashMap<>();
 
-        SyntheseFormulation s = service.calculer(lignes, 1000.0, mp, null);
+        SyntheseFormulation s = service.calculer(lignes, 1000.0, mp, TOLERANCE);
 
         assertThat(s.getNbLignesComplement()).isEqualTo(2);
         assertThat(s.getEauQspKg()).isNull(); // ambigu → non calculé
@@ -142,7 +145,7 @@ class FormulationCalculServiceTest {
         lignes.add(ligne("EAU", null, true, false));
         Map<String, MatierePremiere> mp = new HashMap<>();
 
-        SyntheseFormulation s = service.calculer(lignes, 1000.0, mp, null);
+        SyntheseFormulation s = service.calculer(lignes, 1000.0, mp, TOLERANCE);
 
         assertThat(s.getEauQspKg()).isNull(); // pas de quantité négative
         assertThat(s.getWarnings()).anyMatch(w -> w.toLowerCase().contains("dépassent"));
@@ -155,13 +158,13 @@ class FormulationCalculServiceTest {
         Map<String, MatierePremiere> mp = new HashMap<>();
         mp.put("SLES", mp("SLES", "SLES", 70.0, true));
 
-        SyntheseFormulation sNull = service.calculer(lignes, null, mp, null);
+        SyntheseFormulation sNull = service.calculer(lignes, null, mp, TOLERANCE);
         assertThat(sNull.getMaPct()).isNull();
         assertThat(sNull.getEcartTolerancePct()).isNull();
         assertThat(sNull.getMaTotaleKg()).isEqualByComparingTo("56"); // MA(kg) reste calculable
         assertThat(sNull.getWarnings()).anyMatch(w -> w.toLowerCase().contains("lot"));
 
-        SyntheseFormulation sZero = service.calculer(lignes, 0.0, mp, null);
+        SyntheseFormulation sZero = service.calculer(lignes, 0.0, mp, TOLERANCE);
         assertThat(sZero.getMaPct()).isNull();
     }
 
@@ -174,7 +177,7 @@ class FormulationCalculServiceTest {
         mp.put("SLES", mp("SLES", "SLES", 70.0, true));
         mp.put("X", mp("X", "Inconnue", null, true));
 
-        SyntheseFormulation s = service.calculer(lignes, 1000.0, mp, null);
+        SyntheseFormulation s = service.calculer(lignes, 1000.0, mp, TOLERANCE);
 
         assertThat(s.getMaTotaleKg()).isEqualByComparingTo("56"); // X compte pour 0
         assertThat(s.getWarnings()).anyMatch(w -> w.contains("Inconnue"));
@@ -187,7 +190,7 @@ class FormulationCalculServiceTest {
         Map<String, MatierePremiere> mp = new HashMap<>();
 
         // tolérance par défaut 0,1 % → conforme (0,1 ≤ 0,1)
-        assertThat(service.calculer(lignes, 1000.0, mp, null).isTotalConforme()).isTrue();
+        assertThat(service.calculer(lignes, 1000.0, mp, TOLERANCE).isTotalConforme()).isTrue();
         // tolérance stricte 0,05 % → non conforme
         assertThat(service.calculer(lignes, 1000.0, mp, new BigDecimal("0.05")).isTotalConforme()).isFalse();
     }

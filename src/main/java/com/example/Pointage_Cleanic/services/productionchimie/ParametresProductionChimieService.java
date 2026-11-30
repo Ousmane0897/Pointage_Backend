@@ -1,65 +1,49 @@
 package com.example.Pointage_Cleanic.services.productionchimie;
 
 import com.example.Pointage_Cleanic.Dto.productionchimie.ParametresProductionChimieDto;
-import com.example.Pointage_Cleanic.entities.productionchimie.ParametresProductionChimie;
-import com.example.Pointage_Cleanic.repositories.productionchimie.ParametresProductionChimieRepository;
+import com.example.Pointage_Cleanic.services.parametres.DefinitionsParametres.ProductionChimie;
+import com.example.Pointage_Cleanic.services.parametres.ParametreService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
-import java.util.Optional;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
 
 /**
- * Paramétrage global du module Production Chimie (document singleton).
- * Get-or-create paresseux avec valeur par défaut, comme le paramétrage d'escalade terrain.
+ * Paramétrage du module Production Chimie, lu dans les <b>paramètres datés</b> depuis le lot 1 /
+ * 1c (D7) : l'ancien singleton {@code production_chimie_parametres} est migré (ChangeUnit 0017)
+ * puis archivé. Aujourd'hui : la tolérance du contrôle du total d'une formule (défaut ± 0,1 %).
  */
 @Service
 @RequiredArgsConstructor
 public class ParametresProductionChimieService {
 
-    /** Tolérance de contrôle du total par défaut (± 0,1 %). */
-    public static final double TOLERANCE_TOTAL_DEFAUT_PCT = 0.1;
+    private final ParametreService parametres;
 
-    private final ParametresProductionChimieRepository repository;
-
-    public ParametresProductionChimieDto getParametres() {
-        return toDto(getOrCreate());
+    /** Tolérance (± %) en vigueur à {@code date}. */
+    public double toleranceA(LocalDate date) {
+        return parametres.decimalA(ProductionChimie.TOLERANCE_TOTAL_PCT, date);
     }
 
-    public ParametresProductionChimieDto updateParametres(ParametresProductionChimieDto dto) {
-        ParametresProductionChimie entity = getOrCreate();
-        if (dto.getToleranceTotalPct() != null) {
-            entity.setToleranceTotalPct(dto.getToleranceTotalPct());
-        }
-        entity.setUpdatedAt(LocalDateTime.now());
-        entity.setUpdatedBy(currentUser());
-        return toDto(repository.save(entity));
-    }
-
-    /** Entité singleton, créée avec la tolérance par défaut si absente. */
-    public ParametresProductionChimie getOrCreate() {
-        return repository.findAll().stream().findFirst()
-                .orElseGet(() -> repository.save(ParametresProductionChimie.builder()
-                        .toleranceTotalPct(TOLERANCE_TOTAL_DEFAUT_PCT)
-                        .updatedAt(LocalDateTime.now())
-                        .updatedBy("system")
-                        .build()));
-    }
-
-    private ParametresProductionChimieDto toDto(ParametresProductionChimie e) {
+    /** Paramètres en vigueur à {@code date} (aujourd'hui par défaut), avec la prochaine date programmée. */
+    public ParametresProductionChimieDto getParametres(LocalDate date) {
+        LocalDate jour = date != null ? date : parametres.aujourdhui();
         return ParametresProductionChimieDto.builder()
-                .id(e.getId())
-                .toleranceTotalPct(e.getToleranceTotalPct())
-                .updatedAt(e.getUpdatedAt())
-                .updatedBy(e.getUpdatedBy())
+                .toleranceTotalPct(toleranceA(jour))
+                .dateEffet(jour)
+                .prochaineDateEffet(parametres.prochaineDateEffet(List.of(ProductionChimie.TOLERANCE_TOTAL_PCT), jour))
                 .build();
     }
 
-    private String currentUser() {
-        return Optional.ofNullable(SecurityContextHolder.getContext().getAuthentication())
-                .map(a -> a.getName())
-                .filter(name -> !"anonymousUser".equals(name))
-                .orElse("system");
+    /** Nouvelle version datée (aujourd'hui au plus tôt) avec motif ; super-admin seul (contrôleur). */
+    public ParametresProductionChimieDto programmer(ParametresProductionChimieDto dto) {
+        LocalDate dateEffet = dto.getDateEffet() != null ? dto.getDateEffet() : parametres.aujourdhui();
+        if (dto.getToleranceTotalPct() == null) {
+            throw new IllegalArgumentException("La tolérance du contrôle du total est obligatoire.");
+        }
+        parametres.programmerLot(Map.of(ProductionChimie.TOLERANCE_TOTAL_PCT, dto.getToleranceTotalPct()),
+                dateEffet, dto.getMotif());
+        return getParametres(dateEffet);
     }
 }

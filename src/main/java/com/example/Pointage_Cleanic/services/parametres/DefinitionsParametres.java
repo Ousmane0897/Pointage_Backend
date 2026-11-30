@@ -10,6 +10,7 @@ import static com.example.Pointage_Cleanic.Enum.parametres.TypeParametre.BOOLEEN
 import static com.example.Pointage_Cleanic.Enum.parametres.TypeParametre.DECIMAL;
 import static com.example.Pointage_Cleanic.Enum.parametres.TypeParametre.DUREE;
 import static com.example.Pointage_Cleanic.Enum.parametres.TypeParametre.ENTIER;
+import static com.example.Pointage_Cleanic.Enum.parametres.TypeParametre.ENUM;
 import static com.example.Pointage_Cleanic.Enum.parametres.TypeParametre.JSON;
 
 /**
@@ -34,6 +35,8 @@ public final class DefinitionsParametres {
         public static final String PLAFOND_ALERTE_PCT = "stock.plafonds.seuilAlertePct";
         public static final String PLAFOND_DEPASSEMENT_PCT = "stock.plafonds.seuilDepassementPct";
         public static final String SURCONSOMMATION_PCT = "stock.analyse.seuilSurconsommationPct";
+        /** Méthode de valorisation par défaut des produits sans méthode propre (ex-singleton). */
+        public static final String METHODE_VALORISATION = "stock.valorisation.methodeDefaut";
 
         private Stock() {
         }
@@ -74,6 +77,14 @@ public final class DefinitionsParametres {
         }
     }
 
+    /** Clés de la production chimie (ex-singleton {@code production_chimie_parametres}). */
+    public static final class ProductionChimie {
+        public static final String TOLERANCE_TOTAL_PCT = "productionChimie.formulation.toleranceTotalPct";
+
+        private ProductionChimie() {
+        }
+    }
+
     /** Clés de l'escalade des alertes Terrain (ex-singleton {@code terrain_parametres_escalade}). */
     public static final class Escalade {
         public static final String DELAI_RETARD = "terrain.escalade.delaiRetardMinutes";
@@ -94,8 +105,16 @@ public final class DefinitionsParametres {
         paie(l);
         conges(l);
         escalade(l);
+        productionChimie(l);
         stock(l);
         return List.copyOf(l);
+    }
+
+    /** Production chimie : tolérance du contrôle du total d'une formule (± %, défaut 0,1). */
+    private static void productionChimie(List<DefinitionParametre> l) {
+        l.add(DefinitionParametre.de(ProductionChimie.TOLERANCE_TOTAL_PCT, "productionChimie", DECIMAL)
+                .libelle("Formulation : tolérance du contrôle du total (± %)").unite("%").bornes(0.0, 100.0)
+                .defaut(0.1).lueA("date de la version courante de la formulation").construire());
     }
 
     /**
@@ -309,5 +328,12 @@ public final class DefinitionsParametres {
         l.add(DefinitionParametre.de(Stock.SURCONSOMMATION_PCT, "stock", DECIMAL)
                 .libelle("Comparatif mensuel : seuil de surconsommation proposé")
                 .unite("%").bornes(0.0, 1000.0).defaut(30.0).lueA("date du jour").construire());
+        // Sans version saisie, la méthode globale est « non définie » (alerte METHODE_NON_DEFINIE,
+        // comme avant 1c) et FIXE s'applique : la migration 0018 n'écrit une version que si le
+        // singleton portait une méthode.
+        l.add(DefinitionParametre.de(Stock.METHODE_VALORISATION, "stock", ENUM)
+                .libelle("Valorisation : méthode par défaut des produits sans méthode propre")
+                .permises("CUMP", "DERNIER_PRIX", "FIXE").defaut("FIXE")
+                .lueA("date de création du bon d'entrée").construire());
     }
 }

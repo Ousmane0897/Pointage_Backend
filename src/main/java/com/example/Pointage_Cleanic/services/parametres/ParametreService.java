@@ -89,6 +89,17 @@ public class ParametreService {
         return v != null ? v.getValeur() : d.valeurParDefaut();
     }
 
+    /**
+     * Valeur d'une version saisie (ou migrée) en vigueur à {@code date}, <b>sans</b> repli sur le
+     * défaut du catalogue : {@code null} si aucune version ne s'applique. Sert quand l'absence de
+     * réglage a un sens métier (méthode de valorisation « non définie »).
+     */
+    public Object valeurSaisieA(String cle, LocalDate date) {
+        catalogue.definition(cle);
+        Parametre v = versionA(cle, date);
+        return v == null ? null : v.getValeur();
+    }
+
     public long entierA(String cle, LocalDate date) {
         return nombre(cle, date).longValue();
     }

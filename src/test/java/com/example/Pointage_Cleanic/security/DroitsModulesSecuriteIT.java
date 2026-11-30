@@ -62,7 +62,7 @@ class DroitsModulesSecuriteIT extends SecuriteITBase {
                 a("GET", "/api/stock/analyse/comparatif?axe=SITE&dateDebut=2026-01&dateFin=2026-03&seuilPct=20", "{\"stock\":{\"comparatif\":true}}", "{\"stock\":{\"dons\":true}}"),
                 a("GET", "/api/stock/analyse/croise?axeLignes=PRODUIT&mesure=MONTANT&dateDebut=2026-01-01&dateFin=2026-01-31", "{\"stock\":{\"filtresCroises\":true}}", "{\"stock\":{\"comparatif\":true}}"),
                 a("GET", "/api/stock/valorisation/parametrage", "{\"stock\":{\"valeurStock\":true}}", "{\"terrain\":{\"planning\":true}}"),
-                a("PUT", "/api/stock/valorisation/parametrage", "{\"stock\":{\"coutUnitaire\":true}}", "{\"stock\":{\"valeurStock\":true}}"),
+                // PUT /api/stock/valorisation/parametrage : super-admin seul depuis 1c (SingletonsModulesIT).
                 a("GET", "/api/stock/valorisation/couts-produits", "{\"stock\":{\"coutUnitaire\":true}}", "{\"stock\":{\"marges\":true}}"),
                 a("GET", "/api/stock/valorisation/mouvements", "{\"stock\":{\"coutMouvements\":true}}", "{\"stock\":{\"marges\":true}}"),
                 a("GET", "/api/stock/valorisation/valeur-stock", "{\"stock\":{\"valeurStock\":true}}", "{\"stock\":{\"marges\":true}}"),
@@ -94,7 +94,7 @@ class DroitsModulesSecuriteIT extends SecuriteITBase {
                 a("DELETE", "/api/production-chimie/controle-qualite/grilles/inexistant", "{\"productionChimie\":{\"controleQualite\":true}}", "{\"productionChimie\":{\"lots\":true}}"),
                 a("DELETE", "/api/production-chimie/formats-conditionnement/inexistant", "{\"productionChimie\":{\"conditionnement\":true}}", "{\"productionChimie\":{\"lots\":true}}"),
                 a("GET", "/api/production-chimie/parametres", "{\"productionChimie\":{\"lots\":true}}", "{\"stock\":{\"catalogue\":true}}"),
-                a("PUT", "/api/production-chimie/parametres", "{\"productionChimie\":{\"formulations\":true}}", "{\"productionChimie\":{\"lots\":true}}"),
+                // PUT /api/production-chimie/parametres : super-admin seul depuis 1c (SingletonsModulesIT).
                 // --- Pointages kiosque (vues superviseur) ---,
                 a("GET", "/api/pointages/today", "{\"terrain\":{\"pointage\":true}}", "{\"terrain\":{\"planning\":true}}"),
                 a("GET", "/api/pointages/historique/search", "{\"rh\":{\"pointageCentralise\":true}}", "{\"rh\":{\"formations\":true}}"),
