@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import com.example.Pointage_Cleanic.services.parametres.IdentiteEntreprise;
 
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
@@ -42,6 +43,7 @@ public class CongeMailNotificationService {
 
     private final EmailService emailService;
     private final CongeDestinataireService destinataires;
+    private final IdentiteEntreprise identite;
 
     @Value("${app.frontend.base-url:}")
     private String frontendBaseUrl = "";
@@ -198,19 +200,7 @@ public class CongeMailNotificationService {
 
                 %s
 
-                <p style="font-size:14px; color:#333;">Cordialement,</p>
-                <p style="font-size:15px; font-weight:bold; color:#1B74E4;">
-                L'équipe Technique Cleanic Sénégal
-                </p>
-
-                <hr style="border:none; border-top:1px solid #ddd; margin-top:30px;">
-
-                <p style="font-size:12px; color:#777; text-align:center;">
-                Cleanic Sénégal • Solutions Digitales<br>
-                Dakar, Sénégal<br>
-                📧 support@cleanicsenegal.com<br>
-                🌐 <a href="https://cleanicsenegal.com" style="color:#1B74E4;">cleanicsenegal.com</a>
-                </p>
+                %s
 
                 </td></tr>
                 </table>
@@ -219,7 +209,7 @@ public class CongeMailNotificationService {
                 </body>
                 </html>
                 """.formatted(echapper(titre), echapper(introduction), bloqueComplement,
-                tableau.toString(), bouton);
+                tableau.toString(), bouton, identite.finMailHtml());
     }
 
     private Map<String, String> recapitulatif(DemandeConge d) {

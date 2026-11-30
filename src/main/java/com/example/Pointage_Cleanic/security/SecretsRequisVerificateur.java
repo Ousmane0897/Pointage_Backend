@@ -28,7 +28,11 @@ public class SecretsRequisVerificateur implements EnvironmentPostProcessor, Orde
             "GOOGLE_MAPS_API_KEY",
             // Compte applicatif MongoDB (replica set authentifié, lot 1 / 1a).
             "MONGO_APP_USERNAME",
-            "MONGO_APP_PASSWORD"
+            "MONGO_APP_PASSWORD",
+            // Valeurs propres au déploiement, sorties du code (lot 1 / 1c, D16) : origines du CORS
+            // et URL publique du front (liens des e-mails).
+            "APP_CORS_ORIGINES",
+            "APP_FRONTEND_BASE_URL"
     );
 
     @Override

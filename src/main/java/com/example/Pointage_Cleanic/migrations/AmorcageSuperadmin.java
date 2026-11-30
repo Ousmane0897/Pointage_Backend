@@ -28,7 +28,9 @@ public class AmorcageSuperadmin implements CommandLineRunner {
     private final LoginRepository loginRepository;
     private final PasswordEncoder passwordEncoder;
 
-    static final String SUPERADMIN_EMAIL = "diarra.niang@cleanicsenegal.com";
+    /** Adresse du compte, variable {@code SUPERADMIN_EMAIL} (plus écrite dans le code depuis 1c, D16). */
+    @Value("${SUPERADMIN_EMAIL:}")
+    private String superadminEmail;
 
     @Value("${SUPERADMIN_INITIAL_PASSWORD:}")
     private String superadminInitialPassword;
@@ -45,10 +47,16 @@ public class AmorcageSuperadmin implements CommandLineRunner {
      * <p>Le mot de passe initial vient de la variable d'environnement
      * {@code SUPERADMIN_INITIAL_PASSWORD} — jamais du code. Absente ou vide : aucun compte n'est
      * créé (le démarrage continue). Le compte doit changer son mot de passe à la première
-     * connexion ({@code mustChangePassword=true}).
+     * connexion ({@code mustChangePassword=true}). L'adresse vient de {@code SUPERADMIN_EMAIL} :
+     * absente, l'amorçage est sauté avec un avertissement.
      */
     void seedSuperadmin() {
-        if (loginRepository.findByEmail(SUPERADMIN_EMAIL).isPresent()) {
+        if (superadminEmail == null || superadminEmail.isBlank()) {
+            log.warn("Super-administrateur initial non vérifié : SUPERADMIN_EMAIL n'est pas défini.");
+            return;
+        }
+        String email = superadminEmail.trim().toLowerCase(java.util.Locale.ROOT);
+        if (loginRepository.findByEmail(email).isPresent()) {
             return;
         }
         if (superadminInitialPassword == null || superadminInitialPassword.isBlank()) {
@@ -56,7 +64,7 @@ public class AmorcageSuperadmin implements CommandLineRunner {
             return;
         }
         User user = new User();
-        user.setEmail(SUPERADMIN_EMAIL);
+        user.setEmail(email);
         user.setPassword(passwordEncoder.encode(superadminInitialPassword));
         user.setRole("SUPERADMIN");
         user.setMustChangePassword(true);

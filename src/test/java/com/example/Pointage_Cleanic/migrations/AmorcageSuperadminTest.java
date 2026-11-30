@@ -22,10 +22,27 @@ class AmorcageSuperadminTest {
     private final LoginRepository logins = mock(LoginRepository.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
     private final AmorcageSuperadmin loader = new AmorcageSuperadmin(logins, encoder);
+    private static final String EMAIL = "admin@exemple.test";
+
+    @org.junit.jupiter.api.BeforeEach
+    void adresse() {
+        ReflectionTestUtils.setField(loader, "superadminEmail", " Admin@Exemple.test ");
+    }
+
+    @Test
+    void sans_adresse_aucun_compte_ni_lecture() {
+        ReflectionTestUtils.setField(loader, "superadminEmail", "");
+        ReflectionTestUtils.setField(loader, "superadminInitialPassword", "valeur-factice");
+
+        loader.seedSuperadmin();
+
+        verify(logins, never()).findByEmail(any());
+        verify(logins, never()).save(any());
+    }
 
     @Test
     void sans_variable_aucun_compte_cree() {
-        when(logins.findByEmail(AmorcageSuperadmin.SUPERADMIN_EMAIL)).thenReturn(Optional.empty());
+        when(logins.findByEmail(EMAIL)).thenReturn(Optional.empty());
         ReflectionTestUtils.setField(loader, "superadminInitialPassword", "");
 
         loader.seedSuperadmin();
@@ -36,7 +53,7 @@ class AmorcageSuperadminTest {
 
     @Test
     void avec_variable_compte_cree_avec_changement_obligatoire() {
-        when(logins.findByEmail(AmorcageSuperadmin.SUPERADMIN_EMAIL)).thenReturn(Optional.empty());
+        when(logins.findByEmail(EMAIL)).thenReturn(Optional.empty());
         when(encoder.encode("valeur-factice")).thenReturn("HASH");
         ReflectionTestUtils.setField(loader, "superadminInitialPassword", "valeur-factice");
 
@@ -44,6 +61,7 @@ class AmorcageSuperadminTest {
 
         ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
         verify(logins).save(captor.capture());
+        assertThat(captor.getValue().getEmail()).isEqualTo(EMAIL);
         assertThat(captor.getValue().getPassword()).isEqualTo("HASH");
         assertThat(captor.getValue().getRole()).isEqualTo("SUPERADMIN");
         assertThat(captor.getValue().isMustChangePassword()).isTrue();
@@ -51,7 +69,7 @@ class AmorcageSuperadminTest {
 
     @Test
     void compte_existant_inchange() {
-        when(logins.findByEmail(AmorcageSuperadmin.SUPERADMIN_EMAIL)).thenReturn(Optional.of(new User()));
+        when(logins.findByEmail(EMAIL)).thenReturn(Optional.of(new User()));
         ReflectionTestUtils.setField(loader, "superadminInitialPassword", "valeur-factice");
 
         loader.seedSuperadmin();

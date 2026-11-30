@@ -16,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import com.example.Pointage_Cleanic.services.parametres.IdentiteEntreprise;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -57,6 +58,7 @@ public class BonMailNotificationService {
     private final EmailService emailService;
     private final UserRepository userRepository;
     private final UtilisateurRepository utilisateurRepository;
+    private final IdentiteEntreprise identite;
 
     /** URL publique du front, pour le lien « Ouvrir le bon ». Lien omis si vide. */
     @Value("${app.frontend.base-url:}")
@@ -178,7 +180,7 @@ public class BonMailNotificationService {
 
                 <p style="font-size:15px; color:#333;">
                 Bonjour,<br><br>
-                Un %s vient d'être créé dans PointIC. Il est à l'état <b>brouillon</b> et attend d'être traité.
+                Un %s vient d'être créé dans %s. Il est à l'état <b>brouillon</b> et attend d'être traité.
                 </p>
 
                 <table width="100%%" cellpadding="0" cellspacing="0" style="margin:20px 0; border-collapse:collapse;">
@@ -187,19 +189,7 @@ public class BonMailNotificationService {
 
                 %s
 
-                <p style="font-size:14px; color:#333;">Cordialement,</p>
-                <p style="font-size:15px; font-weight:bold; color:#1B74E4;">
-                L'équipe Technique Cleanic Sénégal
-                </p>
-
-                <hr style="border:none; border-top:1px solid #ddd; margin-top:30px;">
-
-                <p style="font-size:12px; color:#777; text-align:center;">
-                Cleanic Sénégal • Solutions Digitales<br>
-                Dakar, Sénégal<br>
-                📧 support@cleanicsenegal.com<br>
-                🌐 <a href="https://cleanicsenegal.com" style="color:#1B74E4;">cleanicsenegal.com</a>
-                </p>
+                %s
 
                 </td></tr>
                 </table>
@@ -207,7 +197,8 @@ public class BonMailNotificationService {
                 </table>
                 </body>
                 </html>
-                """.formatted(intitule, intitule, tableau.toString(), bouton);
+                """.formatted(intitule, intitule, echapper(identite.nomApplication()), tableau.toString(), bouton,
+                identite.finMailHtml());
     }
 
     /** Lien vers la fiche du bon, ou chaîne vide si l'URL du front n'est pas configurée. */

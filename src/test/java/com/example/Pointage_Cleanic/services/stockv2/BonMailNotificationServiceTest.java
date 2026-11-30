@@ -1,6 +1,10 @@
 package com.example.Pointage_Cleanic.services.stockv2;
 
 import com.example.Pointage_Cleanic.Enum.RoleAdmin;
+import org.mockito.Spy;
+import com.example.Pointage_Cleanic.services.parametres.ParametresDeTest;
+import com.example.Pointage_Cleanic.services.parametres.IdentiteEntreprise;
+import com.example.Pointage_Cleanic.services.parametres.DefinitionsParametres.Entreprise;
 import com.example.Pointage_Cleanic.Enum.stockv2.ActionWorkflow;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeDestinataire;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeEntree;
@@ -55,6 +59,15 @@ class BonMailNotificationServiceTest {
     private UserRepository userRepository;
     @Mock
     private UtilisateurRepository utilisateurRepository;
+
+    /** Identité de l'entreprise lue dans les paramètres (D16) : aucune valeur Cleanic dans le gabarit. */
+    @Spy
+    private IdentiteEntreprise identite = new IdentiteEntreprise(ParametresDeTest.defauts()
+            .fixer(Entreprise.RAISON_SOCIALE, "Société Exemple")
+            .fixer(Entreprise.SIGNATURE_EQUIPE, "L'équipe Exemple")
+            .fixer(Entreprise.EMAIL_SUPPORT, "support@exemple.test")
+            .fixer(Entreprise.SITE_WEB, "https://exemple.test")
+            .service());
 
     @InjectMocks
     private BonMailNotificationService service;
@@ -140,6 +153,20 @@ class BonMailNotificationServiceTest {
         verify(emailService, times(3)).sendHtmlEmail(destinataires.capture(), anyString(), anyString());
         assertThat(destinataires.getAllValues())
                 .containsExactlyInAnyOrder("boss@cleanic.sn", "ctrl1@cleanic.sn", "ctrl2@cleanic.sn");
+    }
+
+    @Test
+    void leGabaritPorteLIdentiteLueDansLesParametres() throws MessagingException {
+        when(userRepository.findByRoleIgnoreCase("SUPERADMIN")).thenReturn(List.of(superAdmin("boss@exemple.test")));
+        when(utilisateurRepository.findByRoleAndActiveTrue(RoleAdmin.CONTROLEUR_STOCK)).thenReturn(List.of());
+
+        service.notifierCreationSortie(bonSortie());
+
+        ArgumentCaptor<String> corps = ArgumentCaptor.forClass(String.class);
+        verify(emailService).sendHtmlEmail(anyString(), anyString(), corps.capture());
+        assertThat(corps.getValue())
+                .contains("L&#39;équipe Exemple", "support@exemple.test", "<a href=\"https://exemple.test\"", "dans PointIC")
+                .doesNotContainIgnoringCase("cleanic");
     }
 
     @Test

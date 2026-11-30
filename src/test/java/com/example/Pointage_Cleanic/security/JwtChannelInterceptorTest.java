@@ -79,6 +79,6 @@ class JwtChannelInterceptorTest {
 
     @Test
     void origines_websocket_sans_joker_global() {
-        assertThat(OriginesAutorisees.MOTIFS).doesNotContain("*").noneMatch(o -> o.contains("*.ngrok"));
+        assertThat(OriginesAutorisees.LOCALES).doesNotContain("*").noneMatch(o -> o.contains("*.ngrok"));
     }
 }

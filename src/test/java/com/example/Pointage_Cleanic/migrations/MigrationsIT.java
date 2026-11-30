@@ -51,7 +51,7 @@ class MigrationsIT {
             "0013-pieces-inventaires-existants", "0014-parametres-paie", "0015-parametres-conges",
             "0016-parametres-escalade", "0017-parametres-production-chimie",
             "0018-parametrage-valorisation", "0019-proprietes-application",
-            "0021-propositions-cdc",
+            "0021-propositions-cdc", "0022-valeurs-entreprise",
             "0020-seuils-stock", "0023-listes-choix-initiales",
             "0106-compteurs-pieces");
     private static final List<String> TOUJOURS = List.of(

@@ -32,6 +32,7 @@ public class SecurityConfig {
 
     private final UserDetailsService userDetailsService;
     private final JwtRequestFilter jwtFilter;
+    private final OriginesAutorisees originesAutorisees;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -42,7 +43,7 @@ public class SecurityConfig {
                     CorsConfiguration config = new CorsConfiguration();
 
                     // Origines du front : liste unique partagée avec le WebSocket (OriginesAutorisees).
-                    config.setAllowedOriginPatterns(OriginesAutorisees.MOTIFS);
+                    config.setAllowedOriginPatterns(originesAutorisees.motifs());
 
                     // Méthodes autorisées
                     config.setAllowedMethods(List.of(

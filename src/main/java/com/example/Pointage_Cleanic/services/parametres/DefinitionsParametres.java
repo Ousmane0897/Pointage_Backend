@@ -12,6 +12,7 @@ import static com.example.Pointage_Cleanic.Enum.parametres.TypeParametre.DUREE;
 import static com.example.Pointage_Cleanic.Enum.parametres.TypeParametre.ENTIER;
 import static com.example.Pointage_Cleanic.Enum.parametres.TypeParametre.ENUM;
 import static com.example.Pointage_Cleanic.Enum.parametres.TypeParametre.JSON;
+import static com.example.Pointage_Cleanic.Enum.parametres.TypeParametre.TEXTE;
 
 /**
  * Les entrées du catalogue des paramètres (lot 1 / 1c, D7), regroupées par module. Chaque
@@ -58,6 +59,26 @@ public final class DefinitionsParametres {
         public static final String BAREME_IR = "rh.paie.baremeIr";
 
         private Paie() {
+        }
+    }
+
+    /**
+     * Identité de l'entreprise (D16, ChangeUnit 0022) : plus aucune valeur propre à une entreprise
+     * dans le code. Les valeurs de départ sont écrites par {@code migrations.ValeursEntrepriseInitiales}.
+     */
+    public static final class Entreprise {
+        public static final String RAISON_SOCIALE = "entreprise.raisonSociale";
+        public static final String NOM_APPLICATION = "entreprise.nomApplication";
+        public static final String SIGNATURE_EQUIPE = "entreprise.signatureEquipe";
+        public static final String PIED_DE_PAGE_MAIL = "entreprise.piedDePageMail";
+        public static final String EMAIL_SUPPORT = "entreprise.emailSupport";
+        public static final String SITE_WEB = "entreprise.siteWeb";
+        public static final String VILLE = "entreprise.ville";
+        public static final String NINEA = "entreprise.ninea";
+        public static final String NUMERO_IPRES_EMPLOYEUR = "entreprise.numeroIpresEmployeur";
+        public static final String NUMERO_CSS_EMPLOYEUR = "entreprise.numeroCssEmployeur";
+
+        private Entreprise() {
         }
     }
 
@@ -111,6 +132,7 @@ public final class DefinitionsParametres {
 
     public static List<DefinitionParametre> toutes() {
         List<DefinitionParametre> l = new ArrayList<>();
+        entreprise(l);
         paie(l);
         conges(l);
         rhDivers(l);
@@ -118,6 +140,28 @@ public final class DefinitionsParametres {
         productionChimie(l);
         stock(l);
         return List.copyOf(l);
+    }
+
+    /**
+     * Identité de l'entreprise (D16) : défauts neutres (vides, sauf le nom du produit), lus à la
+     * date d'envoi d'un message. NINEA et numéros d'employeur IPRES / CSS réservés (CDC §5.7, Q15).
+     */
+    private static void entreprise(List<DefinitionParametre> l) {
+        texte(l, Entreprise.RAISON_SOCIALE, "Raison sociale", "");
+        texte(l, Entreprise.NOM_APPLICATION, "Nom de l'application (e-mails)", "PointIC");
+        texte(l, Entreprise.SIGNATURE_EQUIPE, "Signature des e-mails", "");
+        texte(l, Entreprise.PIED_DE_PAGE_MAIL, "Pied de page des e-mails (accroche)", "");
+        texte(l, Entreprise.EMAIL_SUPPORT, "Adresse e-mail du support", "");
+        texte(l, Entreprise.SITE_WEB, "Site web (https://…)", "");
+        texte(l, Entreprise.VILLE, "Ville, pays", "");
+        texte(l, Entreprise.NINEA, "NINEA", "");
+        texte(l, Entreprise.NUMERO_IPRES_EMPLOYEUR, "Numéro d'employeur IPRES", "");
+        texte(l, Entreprise.NUMERO_CSS_EMPLOYEUR, "Numéro d'employeur CSS", "");
+    }
+
+    private static void texte(List<DefinitionParametre> l, String cle, String libelle, String defaut) {
+        l.add(DefinitionParametre.de(cle, "entreprise", TEXTE).libelle(libelle).defaut(defaut)
+                .lueA("date d'envoi du message ou d'édition du document").construire());
     }
 
     /** Production chimie : tolérance du contrôle du total d'une formule (± %, défaut 0,1). */

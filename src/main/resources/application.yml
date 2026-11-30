@@ -58,6 +58,10 @@ app:
     # (« Ouvrir le bon » à la création d'un bon d'entrée / de sortie, « Ouvrir la demande »
     # pour les congés). Si vide, le mail part sans lien plutôt qu'avec un lien cassé.
     base-url: ${APP_FRONTEND_BASE_URL:http://localhost:4200}
+  cors:
+    # Origines navigateur autorisées (CORS HTTP et WebSocket), séparées par des virgules ;
+    # vide = origines locales seulement (OriginesAutorisees.LOCALES).
+    origines: ${APP_CORS_ORIGINES:}
   # Jours de congé acquis par mois : paramètre daté rh.conges.joursAcquisParMois depuis le lot 1 / 1c
   # (« Seuils et listes ») ; l'ancienne propriété app.conges.jours-acquis-par-mois n'est plus lue
   # (sa valeur, ou la variable CONGES_JOURS_ACQUIS_PAR_MOIS, est reprise par la ChangeUnit 0015).

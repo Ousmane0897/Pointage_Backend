@@ -26,7 +26,7 @@ import static org.mockito.ArgumentMatchers.*;
 class EmailServiceTest {
 
     /** Injecté depuis {@code spring.mail.username} en exécution réelle. */
-    private static final String EXPEDITEUR = "cleanicsarl24@gmail.com";
+    private static final String EXPEDITEUR = "expediteur@exemple.test";
 
     @Mock
     private JavaMailSender mailSender;
@@ -58,7 +58,7 @@ class EmailServiceTest {
         assertEquals("test@example.com", sentMessage.getTo()[0]);
         assertEquals("Sujet X", sentMessage.getSubject());
         assertEquals("Hello World", sentMessage.getText());
-        // Expéditeur = spring.mail.username, avec repli sur le compte Cleanic hors Spring.
+        // Expéditeur = spring.mail.username (plus de repli écrit dans le code, D16).
         assertEquals(EXPEDITEUR, sentMessage.getFrom());
     }
 
@@ -76,5 +76,16 @@ class EmailServiceTest {
 
         verify(mailSender).createMimeMessage();
         verify(mailSender).send(mimeMessage);
+    }
+
+    @Test
+    void sans_compte_smtp_configure_l_expediteur_n_est_pas_pose() {
+        ReflectionTestUtils.setField(emailService, "expediteur", "");
+        ArgumentCaptor<SimpleMailMessage> captor = ArgumentCaptor.forClass(SimpleMailMessage.class);
+
+        emailService.sendSimpleEmail("test@example.com", "Sujet", "Texte");
+
+        verify(mailSender).send(captor.capture());
+        assertEquals(null, captor.getValue().getFrom());
     }
 }

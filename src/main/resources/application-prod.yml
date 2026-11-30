@@ -23,10 +23,13 @@ app:
   frontend:
     # URL publique de l'application (celle que les utilisateurs ouvrent dans leur navigateur),
     # utilisée pour le lien « Ouvrir le bon » des e-mails de notification. À distinguer de
-    # l'API, servie depuis une origine séparée (api.pointic-cleanic.com).
-    # Valeur alignée sur les origines autorisées par le CORS de SecurityConfig ; surchargeable
-    # par la variable d'environnement APP_FRONTEND_BASE_URL.
-    base-url: ${APP_FRONTEND_BASE_URL:https://pointic-cleanic.com}
+    # l'API, servie depuis une origine séparée. Obligatoire, sans valeur par défaut depuis le
+    # lot 1 / 1c (D16) : variable APP_FRONTEND_BASE_URL (SecretsRequisVerificateur).
+    base-url: ${APP_FRONTEND_BASE_URL}
+  cors:
+    # Origines navigateur autorisées (CORS HTTP et WebSocket), séparées par des virgules.
+    # Obligatoire en production (SecretsRequisVerificateur), voir OriginesAutorisees.
+    origines: ${APP_CORS_ORIGINES}
   # Jours de congé acquis par mois : paramètre daté depuis le lot 1 / 1c ; la variable
   # CONGES_JOURS_ACQUIS_PAR_MOIS n'est plus lue qu'une fois, par la ChangeUnit 0015.
 

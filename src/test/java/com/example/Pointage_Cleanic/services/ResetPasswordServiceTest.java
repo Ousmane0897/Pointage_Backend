@@ -1,6 +1,10 @@
 package com.example.Pointage_Cleanic.services;
 
 import com.example.Pointage_Cleanic.entities.ResetPasswordToken;
+import org.mockito.Spy;
+import com.example.Pointage_Cleanic.services.parametres.ParametresDeTest;
+import com.example.Pointage_Cleanic.services.parametres.IdentiteEntreprise;
+import com.example.Pointage_Cleanic.services.parametres.DefinitionsParametres.Entreprise;
 import com.example.Pointage_Cleanic.entities.User;
 import com.example.Pointage_Cleanic.entities.Utilisateur;
 import com.example.Pointage_Cleanic.repositories.ResetPasswordTokenRepository;
@@ -41,6 +45,15 @@ class ResetPasswordServiceTest {
     @Mock private EmailService emailService;
     @Mock private PasswordEncoder passwordEncoder;
 
+    /** Identité de l'entreprise lue dans les paramètres (D16) : aucune valeur Cleanic dans le gabarit. */
+    @Spy
+    private IdentiteEntreprise identite = new IdentiteEntreprise(ParametresDeTest.defauts()
+            .fixer(Entreprise.RAISON_SOCIALE, "Société Exemple")
+            .fixer(Entreprise.SIGNATURE_EQUIPE, "L'équipe Exemple")
+            .fixer(Entreprise.EMAIL_SUPPORT, "support@exemple.test")
+            .fixer(Entreprise.SITE_WEB, "https://exemple.test")
+            .service());
+
     @InjectMocks
     private ResetPasswordService service;
 
@@ -79,6 +92,20 @@ class ResetPasswordServiceTest {
         assertThat(captor.getValue().getToken()).isEqualTo("HASH");
         assertThat(captor.getValue().getTentatives()).isZero();
         verify(emailService).sendHtmlEmail(eq(EMAIL), anyString(), anyString());
+    }
+
+    @Test
+    void mail_porte_la_raison_sociale_lue_dans_les_parametres() throws Exception {
+        when(userRepo.findByEmail(EMAIL)).thenReturn(Optional.of(new User()));
+        when(passwordEncoder.encode(anyString())).thenReturn("HASH");
+
+        service.sendResetPasswordEmail(EMAIL);
+
+        ArgumentCaptor<String> corps = ArgumentCaptor.forClass(String.class);
+        verify(emailService).sendHtmlEmail(eq(EMAIL), anyString(), corps.capture());
+        assertThat(corps.getValue())
+                .contains("Sécurité de votre compte – Société Exemple", "<b>PointIC</b>", "L&#39;équipe Exemple")
+                .doesNotContainIgnoringCase("cleanic");
     }
 
     @Test
