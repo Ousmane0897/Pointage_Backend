@@ -62,16 +62,10 @@ app:
   # (« Seuils et listes ») ; l'ancienne propriété app.conges.jours-acquis-par-mois n'est plus lue
   # (sa valeur, ou la variable CONGES_JOURS_ACQUIS_PAR_MOIS, est reprise par la ChangeUnit 0015).
 
-rh:
-  import:
-    bulk:
-      # Taille maximale d'un import bulk de dossiers employés (POST /api/dossier-employe/bulk).
-      max-size: 1000
-  pointage:
-    # Tolérance de retard (minutes) sur le pointage centralisé RH : un retard n'est marqué
-    # (statut RETARD + comptage dans resume.retards) que si retardBrut > ce seuil. 15 pile
-    # = non retard. Ajustable sans recompilation (env RH_POINTAGE_TOLERANCE_RETARD_MINUTES).
-    tolerance-retard-minutes: 15
+# Tolérance de retard du pointage centralisé et taille maximale de l'import des dossiers : paramètres
+# datés depuis le lot 1 / 1c (rh.pointage.toleranceRetardMinutes, rh.import.bulkMaxSize, « Seuils et
+# listes »). Les anciennes propriétés rh.pointage.tolerance-retard-minutes et rh.import.bulk.max-size
+# (ou leurs variables d'environnement) ne sont plus lues qu'une fois, par la ChangeUnit 0019.
 
 pointage:
   # Limite de débit du pointage public POST /api/pointages (PointageLimiteurDebit, fenêtre

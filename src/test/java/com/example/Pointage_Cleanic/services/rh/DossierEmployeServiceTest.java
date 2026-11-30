@@ -58,7 +58,8 @@ class DossierEmployeServiceTest {
         // système rendrait ces tests dépendants du jour d'exécution.
         service = new DossierEmployeService(repository, mapper, mongoTemplate,
                 Clock.fixed(LocalDate.of(2026, 9, 4).atStartOfDay(ZoneId.of("Africa/Dakar"))
-                        .toInstant(), ZoneId.of("Africa/Dakar")));
+                        .toInstant(), ZoneId.of("Africa/Dakar")),
+                com.example.Pointage_Cleanic.services.parametres.ParametresDeTest.defauts().service());
 
         // Mapper mock : copie les champs essentiels du DTO vers l'entité.
         when(mapper.toEntity(any(DossierEmployeDto.class))).thenAnswer(inv -> {

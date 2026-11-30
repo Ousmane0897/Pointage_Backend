@@ -11,11 +11,12 @@ import com.example.Pointage_Cleanic.entities.Pointage;
 import com.example.Pointage_Cleanic.repositories.rh.DemandeCongeRepository;
 import com.example.Pointage_Cleanic.repositories.rh.DossierEmployeRepository;
 import com.example.Pointage_Cleanic.repositories.PointageRepository;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import com.example.Pointage_Cleanic.services.parametres.DefinitionsParametres;
+import com.example.Pointage_Cleanic.services.parametres.ParametreService;
 import org.springframework.stereotype.Service;
 
 import java.text.Normalizer;
@@ -90,8 +91,11 @@ public class PointageCentraliseService {
     /** Horloge métier (Africa/Dakar) : jamais de {@code now()} en dur dans ce service. */
     private final Clock clock;
 
-    /** Seuil de tolérance de retard (minutes). Retard marqué seulement si retardBrut > seuil. */
-    private final int toleranceRetardMinutes;
+    /**
+     * Paramètres datés (lot 1 / 1c) : tolérance de retard {@code rh.pointage.toleranceRetardMinutes},
+     * lue à la date du pointage. Retard marqué seulement si retardBrut > seuil.
+     */
+    private final ParametreService parametres;
 
     public PointageCentraliseService(
             DossierEmployeRepository dossierEmployeRepository,
@@ -100,14 +104,14 @@ public class PointageCentraliseService {
             PlanningAffectationResolver planning,
             JourFerieService jourFerieService,
             Clock clock,
-            @Value("${rh.pointage.tolerance-retard-minutes:15}") int toleranceRetardMinutes) {
+            ParametreService parametres) {
         this.dossierEmployeRepository = dossierEmployeRepository;
         this.pointageRepository = pointageRepository;
         this.demandeCongeRepository = demandeCongeRepository;
         this.planning = planning;
         this.jourFerieService = jourFerieService;
         this.clock = clock;
-        this.toleranceRetardMinutes = toleranceRetardMinutes;
+        this.parametres = parametres;
     }
 
     public Page<PointageCentraliseDto> getPointages(
@@ -472,7 +476,8 @@ public class PointageCentraliseService {
                     .heureDepart(pointage.getHeureDepart())
                     .dureeMinutes(computeDureeMinutes(heureArrivee, pointage.getHeureDepart()))
                     .retardMinutes(retard)
-                    .statut(retard > toleranceRetardMinutes ? RETARD : PRESENT)
+                    .statut(retard > parametres.entierA(DefinitionsParametres.Rh.TOLERANCE_RETARD_MINUTES, date)
+                            ? RETARD : PRESENT)
                     .build();
         }
 

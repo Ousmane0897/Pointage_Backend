@@ -61,6 +61,15 @@ public final class DefinitionsParametres {
         }
     }
 
+    /** Clés RH reprises de {@code application.yml} (ChangeUnit 0019). */
+    public static final class Rh {
+        public static final String TOLERANCE_RETARD_MINUTES = "rh.pointage.toleranceRetardMinutes";
+        public static final String IMPORT_BULK_MAX = "rh.import.bulkMaxSize";
+
+        private Rh() {
+        }
+    }
+
     /** Clés du barème des congés (ex-singleton {@code parametres_conges}). */
     public static final class Conges {
         public static final String JOURS_ACQUIS_PAR_MOIS = "rh.conges.joursAcquisParMois";
@@ -104,6 +113,7 @@ public final class DefinitionsParametres {
         List<DefinitionParametre> l = new ArrayList<>();
         paie(l);
         conges(l);
+        rhDivers(l);
         escalade(l);
         productionChimie(l);
         stock(l);
@@ -152,6 +162,19 @@ public final class DefinitionsParametres {
                 throw new IllegalArgumentException(niveau + " doit être une liste d'identifiants");
             }
         }
+    }
+
+    /**
+     * Réglages RH autrefois dans {@code application.yml} : tolérance de retard du pointage centralisé
+     * (retard compté seulement au-delà, défaut 15) et taille maximale d'un import en masse (1000).
+     */
+    private static void rhDivers(List<DefinitionParametre> l) {
+        l.add(DefinitionParametre.de(Rh.TOLERANCE_RETARD_MINUTES, "rh", ENTIER)
+                .libelle("Pointage : tolérance de retard (retard compté au-delà)").unite("min").bornes(0.0, 240.0)
+                .defaut(15L).lueA("date du pointage").construire());
+        l.add(DefinitionParametre.de(Rh.IMPORT_BULK_MAX, "rh", ENTIER)
+                .libelle("Import des dossiers employés : nombre maximal de lignes par envoi").unite("lignes")
+                .bornes(1.0, 100_000.0).defaut(1000L).lueA("date de l'import").construire());
     }
 
     /**

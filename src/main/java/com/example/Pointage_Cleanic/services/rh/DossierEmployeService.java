@@ -26,7 +26,6 @@ import com.example.Pointage_Cleanic.util.EnfantEmployeUtils;
 import com.example.Pointage_Cleanic.util.SiteAffecteUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -36,6 +35,8 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.data.support.PageableExecutionUtils;
+import com.example.Pointage_Cleanic.services.parametres.DefinitionsParametres;
+import com.example.Pointage_Cleanic.services.parametres.ParametreService;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -73,8 +74,8 @@ public class DossierEmployeService {
      */
     private final Clock clock;
 
-    @Value("${rh.import.bulk.max-size:1000}")
-    private int bulkMaxSize;
+    /** Paramètres datés (lot 1 / 1c) : taille maximale d'un import en masse ({@code rh.import.bulkMaxSize}). */
+    private final ParametreService parametres;
 
     /** Borne de garde sur la taille du sous-document enfants. */
     private static final int MAX_ENFANTS = 20;
@@ -826,6 +827,7 @@ public class DossierEmployeService {
         if (request.employes() == null || request.employes().isEmpty()) {
             throw new IllegalArgumentException("Le batch d'import ne peut pas être vide");
         }
+        long bulkMaxSize = parametres.entierA(DefinitionsParametres.Rh.IMPORT_BULK_MAX, LocalDate.now(clock));
         if (request.employes().size() > bulkMaxSize) {
             throw new IllegalArgumentException(
                     "Taille du batch supérieure à la limite autorisée : "
