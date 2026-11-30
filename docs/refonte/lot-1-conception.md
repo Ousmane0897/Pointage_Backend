@@ -279,6 +279,18 @@ Des valeurs vivent aussi dans `application.yml` (`rh.pointage.tolerance-retard-m
 
 **Conséquences.** Les constantes migrent au rythme des lots. Le lot 1 livre le moteur, les 5 singletons, les 3 propriétés `application.yml` et les seuils Stock dupliqués avec le front ; les services lisent par `ParametreService` ; les getters de singletons disparaissent.
 
+**Écarts acceptés en 1c** (point d'étape et ajustements validés les 27 et 30/11/2026, détail dans `docs/refonte/1c-parametres.md` §8) :
+1. **Types `TEXTE` et `ENUM`** ajoutés aux types du catalogue : identité de l'entreprise (D16) et méthode de valorisation.
+2. **Champ `origine`** sur chaque version : `SAISIE`, `MIGRATION` ou `PROPOSITION_CDC`. Les valeurs de départ du CDC §13.4 portent `PROPOSITION_CDC` ; « Seuils et listes » les étiquette « proposée (CDC §13.4), à confirmer ». Une proposition annulée par la Direction n'est jamais recréée.
+3. **Exception de la paie** : une clé de paie prend effet le 1er d'un mois ; au plus tôt le 1er du mois en cours, et seulement si aucun bulletin de ce mois n'est validé (CDC §5.4, §5.7). Sinon 422 `DATE_EFFET_PASSEE`.
+4. **Motif d'au moins 10 caractères** pour programmer ou annuler une version, comme pour l'annulation d'une pièce (D4).
+5. **Dormance reprise à 6 mois** (`P6M`) et non à 3 : le « 3 mois côté serveur » n'était qu'un repli, le front envoyait toujours 6. La version future du CDC est `P90D`.
+6. **Écrans de module conservés et datés** (barème des congés, escalade Terrain, méthode globale de valorisation) en plus de « Seuils et listes » (CDC §13.4 : les paramètres métier restent aussi dans leur module). Leur enregistrement écrit une version datée, avec motif.
+7. **Index des listes dans une ChangeUnit `0111`**, distincte de `0110` (index des paramètres).
+8. **Barème des congés lu par exercice** : l'exercice N lit le barème en vigueur au `min(aujourd'hui, 31/12/N)`, et non à la date de création d'une pièce. Les exercices clos ne changent plus.
+9. **Saisie réservée au super-admin** jusqu'à 1g (Q2, Q4 ouvertes) : le droit `parametres.seuils` est déclaré, pas encore branché.
+10. **Jours fériés** : ils restent dans `rh_jours_feries`, avec une annulation tracée (motif, audit) qui remplace la suppression, au lieu d'un portage en liste de choix (décision du 27/11/2026).
+
 ### D8 — Référentiels uniques
 
 **Contexte.** Le CDC §3 « Référentiels partagés » fixe un propriétaire par donnée. Dans le code, la seule donnée partagée par identifiant est le site (`sites_clients`, via `back:services/stockv2/ReferentielSiteService.java`). Ailleurs (audit §1, « Données dupliquées ») :
@@ -555,6 +567,8 @@ Il n'existe ni annulation d'import (F015), ni export Word, ni filtrage des expor
 **Écarté.** `entrepriseId` dès maintenant : il faudrait le porter dans chaque requête, chaque index et chaque test, sans client second identifié ; collections préfixées par entreprise : opérationnellement pire que des bases séparées.
 
 **Conséquences.** Le coût d'hébergement est proportionnel au nombre d'entreprises. Il est acceptable tant qu'il n'y en a qu'une ou deux.
+
+**Fait en 1c (volet « valeurs en dur »).** Paramètres `entreprise.*` (raison sociale, nom de l'application, signature et pied de page des e-mails, support, site, ville ; NINEA et numéros d'employeur IPRES et CSS réservés, vides) ; valeurs Cleanic reprises par la seule ChangeUnit `0022`. Variables d'environnement : `APP_CORS_ORIGINES` et `APP_FRONTEND_BASE_URL` (obligatoires en production), `SUPERADMIN_EMAIL`. `AucuneValeurCleanicTest` le vérifie. Reste hors 1c : logo, préfixe téléphonique et en-têtes de PDF (aucun encore paramétrable dans le code), le nom de la base de dev (`cleanic`) et le fuseau `Africa/Dakar` (réglage technique, pas une valeur d'entreprise).
 
 ---
 
