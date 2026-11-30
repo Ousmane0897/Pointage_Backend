@@ -2,7 +2,7 @@
 
 Sous-branche `refonte/v3-1c-parametres`, dans les deux dépôts, créée le 27/11/2026 depuis `refonte/v3` (backend `cf14356`, front `9e6b55c`). Conception : `lot-1-conception.md` D7, volet « valeurs en dur » de D16, §4 « 1c ». Lignes F006, F021.
 
-> **Compte rendu final** (30/11/2026). Le compte rendu intermédiaire (point d'étape avant B3, §1 à §7) a été validé le 30/11 ; les étapes suivantes sont décrites aux §8 à §17. **Rien n'est poussé ni fusionné** : en attente de votre feu vert.
+> **Compte rendu final** (30/11/2026). Le compte rendu intermédiaire (point d'étape avant B3, §1 à §7) a été validé le 30/11 ; les étapes suivantes sont décrites aux §8 à §17. **Fusionnée le 30/11/2026** dans `refonte/v3` (`--no-ff`) et poussée : backend `5bb2aff`, front `c395052` ; CI `ci-refonte.yml` verte dans les deux dépôts sur `refonte/v3-1c-parametres` (backend : premier passage en échec, `429 Too Many Requests` de Maven Central à la résolution des dépendances, sans lien avec le code ; vert à la relance).
 
 ### Résumé en 10 lignes
 
@@ -305,7 +305,7 @@ Règle commune des PUT datés : seuls les champs dont la valeur change à la dat
 
 ## 17. Ce qui reste
 
-- **Votre feu vert** pour pousser `refonte/v3-1c-parametres` (deux dépôts), puis pour la fusion dans `refonte/v3` ; vérification de la CI `ci-refonte.yml` par vous dans GitHub Actions.
+- ~~Push, CI et fusion~~ : faits le 30/11/2026. Commits de fusion dans `refonte/v3` : backend `5bb2aff`, front `c395052`.
 - **Au basculement** (annexe 1c de `basculement-v3.md`) : poser `APP_CORS_ORIGINES`, `APP_FRONTEND_BASE_URL`, `SUPERADMIN_EMAIL` ; relever les trois variables reprises par les migrations ; décision de la Direction sur les 4 propositions.
 - **1g** : brancher `parametres.seuils` (et le niveau SAISIE) à la place de la garde super-admin.
 - Lots suivants : constantes de paie du front (`paie.constants.ts`) et de `SanctionService`, enums extensibles vers `listes_choix`, au rythme de leurs lots (D7, « Conséquences »).
