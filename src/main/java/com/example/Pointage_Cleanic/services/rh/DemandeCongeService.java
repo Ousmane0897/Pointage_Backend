@@ -108,7 +108,8 @@ public class DemandeCongeService {
         DossierEmploye employe = dossierEmployeRepository.findById(employeId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Dossier employé introuvable : " + employeId));
-        return buildSolde(employe, parametresCongesService.baremeCourant(), LocalDate.now(clock));
+        LocalDate aujourdhui = LocalDate.now(clock);
+        return buildSolde(employe, parametresCongesService.baremesPourCalcul(aujourdhui), aujourdhui);
     }
 
     /**
@@ -136,13 +137,14 @@ public class DemandeCongeService {
                     .collect(Collectors.toList());
         }
 
-        // ⚠ Barème et « aujourd'hui » résolus UNE SEULE FOIS, avant la boucle : même
+        // ⚠ Barèmes et « aujourd'hui » résolus UNE SEULE FOIS, avant la boucle : même
         // discipline que PerimetreConges. Les lire dans buildSolde ferait une requête Mongo
         // par employé, et un appel chevauchant minuit rendrait des soldes incohérents entre eux.
-        BaremeConges bareme = parametresCongesService.baremeCourant();
+        // Chaque exercice lit son barème une fois (paramètres datés, lot 1 / 1c).
         LocalDate aujourdhui = LocalDate.now(clock);
+        BaremesParExercice baremes = parametresCongesService.baremesPourCalcul(aujourdhui);
         return employes.stream()
-                .map(e -> buildSolde(e, bareme, aujourdhui))
+                .map(e -> buildSolde(e, baremes, aujourdhui))
                 .collect(Collectors.toList());
     }
 
@@ -237,7 +239,7 @@ public class DemandeCongeService {
      * <p>Le barème et « aujourd'hui » sont <b>reçus en argument</b> et jamais relus ici : cf.
      * {@link #getSoldes()}, qui appelle cette méthode en boucle.
      */
-    private SoldeCongeDto buildSolde(DossierEmploye employe, BaremeConges bareme, LocalDate aujourdhui) {
+    private SoldeCongeDto buildSolde(DossierEmploye employe, BaremesParExercice baremes, LocalDate aujourdhui) {
         int annee = aujourdhui.getYear();
         DroitsEmployeSnapshot droits = DroitsEmployeSnapshot.from(employe);
 
@@ -253,9 +255,9 @@ public class DemandeCongeService {
         // au premier niveau, sinon une demande en cours de validation disparaîtrait du solde.
         int enCours = joursParStatut(decomptees, annee, true);
 
-        DetailAcquis detail = acquisCalculator.acquis(annee, droits, aujourdhui, bareme);
+        DetailAcquis detail = acquisCalculator.acquis(annee, droits, aujourdhui, baremes.pour(annee));
         int acquis = detail.total();
-        int soldeAnterieur = soldeAnterieur(decomptees, annee, droits, aujourdhui, bareme);
+        int soldeAnterieur = soldeAnterieur(decomptees, annee, droits, aujourdhui, baremes);
 
         return SoldeCongeDto.builder()
                 .employeId(employe.getId())
@@ -296,18 +298,19 @@ public class DemandeCongeService {
      * <p><b>Chaque exercice clos est recalculé avec les droits de SON époque</b> : l'âge des
      * enfants et l'ancienneté sont réévalués au 31 décembre de l'année parcourue. Le snapshot
      * ne portant que des dates immuables, l'exercice 2022 rend le même résultat aujourd'hui et
-     * dans cinq ans — c'est ce qui rend le reliquat stable. (La seule chose qui puisse le faire
-     * bouger est une modification du barème lui-même, qui n'est pas versionné par date d'effet.)
+     * dans cinq ans — c'est ce qui rend le reliquat stable. Depuis le lot 1 / 1c, le barème est
+     * lui aussi daté : chaque exercice clos est calculé avec le barème en vigueur à son 31/12,
+     * et une évolution future ne fait plus bouger les reliquats passés.
      */
     private int soldeAnterieur(List<DemandeConge> decomptees, int anneeCourante,
                                DroitsEmployeSnapshot droits, LocalDate aujourdhui,
-                               BaremeConges bareme) {
+                               BaremesParExercice baremes) {
         if (droits.dateEntree() == null) {
             return 0;
         }
         int cumul = 0;
         for (int a = droits.dateEntree().getYear(); a < anneeCourante; a++) {
-            cumul += acquisCalculator.acquis(a, droits, aujourdhui, bareme).total()
+            cumul += acquisCalculator.acquis(a, droits, aujourdhui, baremes.pour(a)).total()
                     - joursParStatut(decomptees, a, false);
         }
         return Math.max(0, cumul);

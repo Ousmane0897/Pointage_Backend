@@ -59,7 +59,7 @@ class DemandeCongeServiceTest {
         // périmètre de lecture, le calcul des droits, le barème et l'horloge : @InjectMocks les
         // laisserait nulles et getSolde partirait en NPE.
         Clock clock = Clock.fixed(AUJOURDHUI.atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC);
-        when(parametresCongesService.baremeCourant()).thenReturn(bareme);
+        when(parametresCongesService.baremesPourCalcul(org.mockito.ArgumentMatchers.any())).thenReturn(BaremesParExercice.constant(bareme));
         service = new DemandeCongeService(demandeCongeRepository, dossierEmployeRepository,
                 new CongeMapper(), workflowService, identite, calculator,
                 parametresCongesService, jourFerieServiceVide(), clock);

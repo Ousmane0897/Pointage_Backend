@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 import static com.example.Pointage_Cleanic.Enum.parametres.TypeParametre.BAREME;
+import static com.example.Pointage_Cleanic.Enum.parametres.TypeParametre.BOOLEEN;
 import static com.example.Pointage_Cleanic.Enum.parametres.TypeParametre.DECIMAL;
 import static com.example.Pointage_Cleanic.Enum.parametres.TypeParametre.DUREE;
 import static com.example.Pointage_Cleanic.Enum.parametres.TypeParametre.ENTIER;
@@ -56,14 +57,91 @@ public final class DefinitionsParametres {
         }
     }
 
+    /** Clés du barème des congés (ex-singleton {@code parametres_conges}). */
+    public static final class Conges {
+        public static final String JOURS_ACQUIS_PAR_MOIS = "rh.conges.joursAcquisParMois";
+        public static final String SUPPLEMENT_ENFANTS_ACTIF = "rh.conges.supplementEnfantsActif";
+        public static final String JOURS_PAR_ENFANT = "rh.conges.joursParEnfant";
+        public static final String AGE_MAX_ENFANT = "rh.conges.ageMaxEnfant";
+        public static final String RESERVER_AUX_MERES = "rh.conges.reserverAuxMeres";
+        public static final String PLAFOND_JOURS_ENFANTS = "rh.conges.plafondJoursEnfants";
+        public static final String SUPPLEMENT_ANCIENNETE_ACTIF = "rh.conges.supplementAncienneteActif";
+        public static final String PALIERS_ANCIENNETE = "rh.conges.paliersAnciennete";
+        public static final String PRORATISER_SUPPLEMENTS = "rh.conges.proratiserSupplements";
+
+        private Conges() {
+        }
+    }
+
     private DefinitionsParametres() {
     }
 
     public static List<DefinitionParametre> toutes() {
         List<DefinitionParametre> l = new ArrayList<>();
         paie(l);
+        conges(l);
         stock(l);
         return List.copyOf(l);
+    }
+
+    /**
+     * Barème des congés (droit sénégalais, CDC §5.7 « Absences ») : défauts = barème légal
+     * ({@code BaremeConges.defaut()}). Un exercice lit le barème en vigueur à son 31 décembre.
+     */
+    private static void conges(List<DefinitionParametre> l) {
+        String exercice = "fin de l'exercice (31/12, aujourd'hui pour l'exercice en cours)";
+        String ecran = "/admin/rh/temps-et-presences/conges/parametres";
+        l.add(DefinitionParametre.de(Conges.JOURS_ACQUIS_PAR_MOIS, "rh", ENTIER)
+                .libelle("Congés : jours acquis par mois de service").unite("jours").bornes(0.0, 10.0)
+                .defaut(2L).lueA(exercice).construire());
+        l.add(DefinitionParametre.de(Conges.SUPPLEMENT_ENFANTS_ACTIF, "rh", BOOLEEN)
+                .libelle("Congés : majoration pour enfants à charge").defaut(true).lueA(exercice).construire());
+        l.add(DefinitionParametre.de(Conges.JOURS_PAR_ENFANT, "rh", ENTIER)
+                .libelle("Congés : jours par enfant éligible").unite("jours").bornes(0.0, 10.0)
+                .defaut(1L).lueA(exercice).construire());
+        l.add(DefinitionParametre.de(Conges.AGE_MAX_ENFANT, "rh", ENTIER)
+                .libelle("Congés : âge limite (exclu) d'un enfant éligible").unite("ans").bornes(0.0, 30.0)
+                .defaut(14L).lueA(exercice).construire());
+        l.add(DefinitionParametre.de(Conges.RESERVER_AUX_MERES, "rh", BOOLEEN)
+                .libelle("Congés : majoration enfants réservée aux mères").defaut(true).lueA(exercice).construire());
+        l.add(DefinitionParametre.de(Conges.PLAFOND_JOURS_ENFANTS, "rh", ENTIER)
+                .libelle("Congés : plafond de la majoration enfants (-1 = sans plafond)").unite("jours")
+                .bornes(-1.0, 60.0).defaut(-1L).lueA(exercice).construire());
+        l.add(DefinitionParametre.de(Conges.SUPPLEMENT_ANCIENNETE_ACTIF, "rh", BOOLEEN)
+                .libelle("Congés : majoration d'ancienneté").defaut(true).lueA(exercice).construire());
+        l.add(DefinitionParametre.de(Conges.PALIERS_ANCIENNETE, "rh", BAREME)
+                .libelle("Congés : paliers d'ancienneté (non cumulatifs)")
+                .defaut(List.of(palier(10, 1), palier(15, 2), palier(20, 3), palier(25, 6)))
+                .lueA(exercice).saisieDansModule(ecran)
+                .controle(DefinitionsParametres::controlerPaliers).construire());
+        l.add(DefinitionParametre.de(Conges.PRORATISER_SUPPLEMENTS, "rh", BOOLEEN)
+                .libelle("Congés : proratiser les majorations sur les mois de service").defaut(false)
+                .lueA(exercice).construire());
+    }
+
+    private static Map<String, Object> palier(int annees, int jours) {
+        Map<String, Object> p = new LinkedHashMap<>();
+        p.put("anneesAnciennete", annees);
+        p.put("joursSupplementaires", jours);
+        return p;
+    }
+
+    /** Ancienneté et jours renseignés, positifs, deux paliers ne partagent pas la même ancienneté. */
+    static void controlerPaliers(Object valeur) {
+        java.util.Set<Long> vues = new java.util.HashSet<>();
+        for (Object o : (List<?>) valeur) {
+            Map<?, ?> p = (Map<?, ?>) o;
+            if (!(p.get("anneesAnciennete") instanceof Number a) || !(p.get("joursSupplementaires") instanceof Number j)) {
+                throw new IllegalArgumentException("chaque palier porte une ancienneté et un nombre de jours");
+            }
+            if (a.longValue() < 0 || j.longValue() < 0) {
+                throw new IllegalArgumentException("ancienneté et jours sont positifs");
+            }
+            if (!vues.add(a.longValue())) {
+                throw new IllegalArgumentException("deux paliers ne peuvent pas partager l'ancienneté de "
+                        + a.longValue() + " ans");
+            }
+        }
     }
 
     /**

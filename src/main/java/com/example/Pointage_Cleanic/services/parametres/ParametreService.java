@@ -135,6 +135,26 @@ public class ParametreService {
         return m;
     }
 
+    /**
+     * Prochaine date d'effet programmée strictement après {@code apres}, parmi plusieurs clés (écrans
+     * de module : « nouvelle valeur au … »), ou {@code null}.
+     */
+    public LocalDate prochaineDateEffet(List<String> cles, LocalDate apres) {
+        LocalDate prochaine = null;
+        for (String cle : cles) {
+            catalogue.definition(cle);
+            for (Parametre p : versionsActives(cle)) {
+                if (p.getDateEffet().isAfter(apres)) {
+                    if (prochaine == null || p.getDateEffet().isBefore(prochaine)) {
+                        prochaine = p.getDateEffet();
+                    }
+                    break;
+                }
+            }
+        }
+        return prochaine;
+    }
+
     public List<VersionParametreDto> versions(String cle) {
         catalogue.definition(cle);
         List<Parametre> toutes = repository.findByCleOrderByDateEffetAsc(cle);
