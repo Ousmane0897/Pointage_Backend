@@ -79,7 +79,7 @@ class DroitsModulesSecuriteIT extends SecuriteITBase {
                 a("GET", "/api/terrain/pointages/historique", "{\"terrain\":{\"pointage\":true}}", "{\"stock\":{\"catalogue\":true}}"),
                 a("GET", "/api/terrain/alertes", "{\"terrain\":{\"planning\":true}}", null),
                 a("GET", "/api/terrain/alertes/parametres", "{\"terrain\":{\"alertes\":true}}", "{\"terrain\":{\"planning\":true}}"),
-                a("PUT", "/api/terrain/alertes/parametres", "{\"terrain\":{\"alertes\":true}}", "{\"terrain\":{\"planning\":true}}"),
+                // PUT /api/terrain/alertes/parametres : super-admin seul depuis 1c (ParametresEscaladeIT).
                 a("DELETE", "/api/terrain/interventions/inexistant", "{\"terrain\":{\"interventions\":true}}", "{\"terrain\":{\"planning\":true}}"),
                 a("DELETE", "/api/terrain/controles-terrain/grilles/inexistant", "{\"terrain\":{\"controleQualite\":true}}", "{\"terrain\":{\"planning\":true}}"),
                 a("POST", "/api/terrain/materiel", "{\"terrain\":{\"materiel\":true}}", "{\"terrain\":{\"planning\":true}}"),

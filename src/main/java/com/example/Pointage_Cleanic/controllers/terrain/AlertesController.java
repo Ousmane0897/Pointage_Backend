@@ -8,6 +8,7 @@ import com.example.Pointage_Cleanic.Dto.terrain.RecapitulatifQuotidien;
 import com.example.Pointage_Cleanic.Enum.terrain.NiveauEscalade;
 import com.example.Pointage_Cleanic.Enum.terrain.StatutAlerte;
 import com.example.Pointage_Cleanic.Enum.terrain.TypeAlerteTerrain;
+import com.example.Pointage_Cleanic.security.DroitsExpr;
 import com.example.Pointage_Cleanic.services.terrain.AlerteService;
 import com.example.Pointage_Cleanic.util.PageResponse;
 import lombok.RequiredArgsConstructor;
@@ -51,16 +52,22 @@ public class AlertesController {
         return service.recapQuotidien(date);
     }
 
+    /** Paramètres d'escalade en vigueur à {@code date} (aujourd'hui par défaut), avec la prochaine date programmée. */
     @PreAuthorize("@droits.peut('terrain.alertes')")
     @GetMapping("/parametres")
-    public ParametresEscaladeDto getParametres() {
-        return service.getParametres();
+    public ParametresEscaladeDto getParametres(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return service.getParametres(date);
     }
 
-    @PreAuthorize("@droits.peut('terrain.alertes')")
+    /**
+     * Nouvelle version datée (champs renseignés, {@code dateEffet}, {@code motif}) : paramètres
+     * datés, lot 1 / 1c. Réservée au super-admin en attendant le droit {@code parametres.seuils} (1g).
+     */
+    @PreAuthorize(DroitsExpr.PARAMETRES_SAISIE)
     @PutMapping("/parametres")
     public ParametresEscaladeDto updateParametres(@RequestBody ParametresEscaladeDto dto) {
-        return service.updateParametres(dto);
+        return service.programmer(dto);
     }
 
     @GetMapping("/{id}")

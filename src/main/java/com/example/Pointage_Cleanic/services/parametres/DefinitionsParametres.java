@@ -10,6 +10,7 @@ import static com.example.Pointage_Cleanic.Enum.parametres.TypeParametre.BOOLEEN
 import static com.example.Pointage_Cleanic.Enum.parametres.TypeParametre.DECIMAL;
 import static com.example.Pointage_Cleanic.Enum.parametres.TypeParametre.DUREE;
 import static com.example.Pointage_Cleanic.Enum.parametres.TypeParametre.ENTIER;
+import static com.example.Pointage_Cleanic.Enum.parametres.TypeParametre.JSON;
 
 /**
  * Les entrées du catalogue des paramètres (lot 1 / 1c, D7), regroupées par module. Chaque
@@ -73,6 +74,18 @@ public final class DefinitionsParametres {
         }
     }
 
+    /** Clés de l'escalade des alertes Terrain (ex-singleton {@code terrain_parametres_escalade}). */
+    public static final class Escalade {
+        public static final String DELAI_RETARD = "terrain.escalade.delaiRetardMinutes";
+        public static final String DELAI_ABSENCE = "terrain.escalade.delaiAbsenceMinutes";
+        public static final String DELAI_NIVEAU_1 = "terrain.escalade.delaiEscaladeNiveau1Minutes";
+        public static final String DELAI_NIVEAU_2 = "terrain.escalade.delaiEscaladeNiveau2Minutes";
+        public static final String DESTINATAIRES = "terrain.escalade.destinataires";
+
+        private Escalade() {
+        }
+    }
+
     private DefinitionsParametres() {
     }
 
@@ -80,8 +93,46 @@ public final class DefinitionsParametres {
         List<DefinitionParametre> l = new ArrayList<>();
         paie(l);
         conges(l);
+        escalade(l);
         stock(l);
         return List.copyOf(l);
+    }
+
+    /**
+     * Escalade des alertes Terrain : délais en minutes (défauts 15 / 60 / 30 / 120, ceux de
+     * l'ancien singleton) et destinataires par niveau. Lus à la date de détection.
+     */
+    private static void escalade(List<DefinitionParametre> l) {
+        String detection = "date de détection de l'alerte";
+        String ecran = "/admin/exploitation-v2/terrain/alertes/parametres";
+        minutes(l, Escalade.DELAI_RETARD, "Alerte de retard : délai après le début du créneau sans pointage", 15L, detection);
+        minutes(l, Escalade.DELAI_ABSENCE, "Alerte d'absence : délai après le début du créneau sans pointage", 60L, detection);
+        minutes(l, Escalade.DELAI_NIVEAU_1, "Escalade vers le responsable opérationnel après", 30L, detection);
+        minutes(l, Escalade.DELAI_NIVEAU_2, "Escalade vers la direction, après le niveau 1, au bout de", 120L, detection);
+        Map<String, Object> personne = new LinkedHashMap<>();
+        personne.put("superviseursIds", List.of());
+        personne.put("responsablesOperationnelsIds", List.of());
+        personne.put("directionGeneraleIds", List.of());
+        l.add(DefinitionParametre.de(Escalade.DESTINATAIRES, "terrain", JSON)
+                .libelle("Destinataires des alertes par niveau d'escalade")
+                .defaut(personne).lueA(detection).saisieDansModule(ecran)
+                .controle(DefinitionsParametres::controlerDestinataires).construire());
+    }
+
+    private static void minutes(List<DefinitionParametre> l, String cle, String libelle, long defaut, String lueA) {
+        l.add(DefinitionParametre.de(cle, "terrain", ENTIER).libelle(libelle).unite("min")
+                .bornes(1.0, 10_080.0).defaut(defaut).lueA(lueA).construire());
+    }
+
+    /** Trois listes d'identifiants de comptes (éventuellement vides). */
+    static void controlerDestinataires(Object valeur) {
+        Map<?, ?> m = (Map<?, ?>) valeur;
+        for (String niveau : List.of("superviseursIds", "responsablesOperationnelsIds", "directionGeneraleIds")) {
+            Object ids = m.get(niveau);
+            if (ids != null && !(ids instanceof List<?> liste && liste.stream().allMatch(String.class::isInstance))) {
+                throw new IllegalArgumentException(niveau + " doit être une liste d'identifiants");
+            }
+        }
     }
 
     /**

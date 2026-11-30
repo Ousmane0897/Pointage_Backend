@@ -6,11 +6,9 @@ import com.example.Pointage_Cleanic.entities.terrain.ContactClient;
 import com.example.Pointage_Cleanic.entities.terrain.CoordonneesGps;
 import com.example.Pointage_Cleanic.entities.terrain.CritereEvaluationTerrain;
 import com.example.Pointage_Cleanic.entities.terrain.GrilleEvaluationTerrain;
-import com.example.Pointage_Cleanic.entities.terrain.ParametresEscalade;
 import com.example.Pointage_Cleanic.entities.terrain.ProduitPhytosanitaire;
 import com.example.Pointage_Cleanic.entities.terrain.SiteClient;
 import com.example.Pointage_Cleanic.repositories.terrain.GrilleEvaluationTerrainRepository;
-import com.example.Pointage_Cleanic.repositories.terrain.ParametresEscaladeRepository;
 import com.example.Pointage_Cleanic.repositories.terrain.ProduitPhytoRepository;
 import com.example.Pointage_Cleanic.repositories.terrain.SiteClientRepository;
 import lombok.RequiredArgsConstructor;
@@ -23,12 +21,12 @@ import java.util.List;
 
 /**
  * Seed minimal du module Exploitation Terrain : 2 sites, 1 grille générique,
- * 1 produit phytosanitaire homologué, 1 paramétrage d'escalade.
+ * 1 produit phytosanitaire homologué.
  * Idempotent ({@code count() > 0} → on n'écrase rien).
  *
  * <p>Données de DÉMONSTRATION (sites fictifs) : profil {@code demo} seulement depuis le lot 1 / 1a
  * (décision D2 ; audit §4.3 « Seed de sites fictifs actif en production »). Les paramètres
- * d'escalade, eux, se créent aussi à la demande ({@code AlerteService.getParametresEntity}).
+ * d'escalade sont des paramètres datés depuis le lot 1 / 1c (défauts du catalogue, ChangeUnit 0016).
  */
 @Slf4j
 @Component
@@ -39,13 +37,11 @@ public class TerrainDemoSeed {
     private final SiteClientRepository siteRepository;
     private final GrilleEvaluationTerrainRepository grilleRepository;
     private final ProduitPhytoRepository produitPhytoRepository;
-    private final ParametresEscaladeRepository parametresEscaladeRepository;
 
     public void executer() {
         seedSites();
         seedGrilleGenerique();
         seedProduitPhyto();
-        seedParametresEscalade();
     }
 
     private void seedSites() {
@@ -139,19 +135,5 @@ public class TerrainDemoSeed {
                 .createdAt(LocalDateTime.now())
                 .build());
         log.info("Terrain : 1 produit phytosanitaire homologué créé");
-    }
-
-    private void seedParametresEscalade() {
-        if (parametresEscaladeRepository.count() > 0) {
-            return;
-        }
-        parametresEscaladeRepository.save(ParametresEscalade.builder()
-                .delaiRetardMinutes(15)
-                .delaiAbsenceMinutes(60)
-                .delaiEscaladeNiveau1Minutes(30)
-                .delaiEscaladeNiveau2Minutes(120)
-                .updatedAt(LocalDateTime.now())
-                .build());
-        log.info("Terrain : paramètres d'escalade par défaut créés");
     }
 }
