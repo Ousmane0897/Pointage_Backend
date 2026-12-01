@@ -1,6 +1,6 @@
 # Lot 1 V3 — Conception du socle
 
-Document de conception, rédigé le 23/11/2026 sur la branche `refonte/v3` (backend et frontend). **Aucun code n'a été modifié.** Conception validée le 23/11 avec corrections, intégrées dans la révision ci-dessous. **Révision validée le 24/11 ; la sous-branche 1a est lancée** (`refonte/v3-1a-socle-technique`, compte rendu dans `docs/refonte/1a-socle-technique.md`). **Correction du 24/11, au lancement de 1b : pas d'accès au VPS** (Q16, R.1) ; toute opération serveur est livrée comme procédure écrite pour l'administrateur du serveur (`docs/exploitation/`).
+Document de conception, rédigé le 23/11/2026 sur la branche `refonte/v3` (backend et frontend). **Aucun code n'a été modifié.** Conception validée le 23/11 avec corrections, intégrées dans la révision ci-dessous. **Révision validée le 24/11 ; la sous-branche 1a est lancée** (`refonte/v3-1a-socle-technique`, compte rendu dans `docs/refonte/1a-socle-technique.md`). **Correction du 24/11, au lancement de 1b : pas d'accès au VPS** (Q16, R.1) ; toute opération serveur est livrée comme procédure écrite pour l'administrateur du serveur (`docs/exploitation/`). **Réponses du 01/12 :** Q4 (commercialisation laissée de côté, D16 figée : une base par entreprise) et Q16 précisée (le serveur est administré par un **prestataire**, destinataire de toutes les procédures de `docs/exploitation/`).
 
 ## Révision du 23/11
 
@@ -10,6 +10,7 @@ Le CDC est désormais versionné (`docs/cdc/PointIC_CDC.pdf`, version texte `doc
 
 | Question | Réponse retenue | Source | Effet dans ce document |
 |---|---|---|---|
+| Q4 Commercialisation, multi-entreprises | **Commercialisation laissée de côté pour le moment.** D16 reste « une base par entreprise », sans autre travail multi-entreprises ; les valeurs propres à Cleanic restent des paramètres. | votre réponse du 01/12 | D16 figée telle quelle. 1c n'est plus bloquée par Q4. Aucun `entrepriseId`, aucun autre chantier multi-entreprises au lot 1. |
 | Q5 Magasins | Plusieurs magasins : central, atelier de production, stock déporté sur site si besoin ; transfert entre magasins par bon. Un seul stock dans PointIC, le magasin de l'Industrie en est une vue. | CDC §8.1 « Magasins », §8 intro | Nouveau référentiel `magasins` (D8). Un magasin n'est pas un site : un stock déporté est un magasin de type `DEPORTE` rattaché à un `siteId`. Bascule des soldes sur `magasinId` et bons de transfert : lot 3. |
 | Q6 Sites | `SiteClient` = le « local » du CDC : unité servie, porteuse d'un QR de pointage et d'un QR d'appréciation, effectif prévu par local et par jour, rattachée à un client (et à un contrat). Pas de niveau « agence » supplémentaire. | CDC §6.1 « QR code », §6.2 « Contrôles », §3 référentiels, votre correction | D8 : champ `type` retiré du site, `clientId` obligatoire. §3.2 : les libellés « Agence … » des affectations RH se rattachent à un local par le fichier de décisions, sans objet agence. |
 | Q7 Numérotation | Format `DEV-2026-0001` : type, exercice, compteur sur **4 chiffres minimum** (le compteur s'allonge au-delà de 9999). Exercice = année civile. Numérotation continue, par type et par exercice. | CDC §3 « Services communs », §14 « Intégrité comptable », votre correction | D4 réécrit. Codes de type repris du CDC (`DEV`, `FAC`, `BS`, `BE`, `OF`, `LOT`, `DD`, `BC`, `BCA`, `CHQ`). Les nouvelles séries partent de `0001` ; les références existantes restent telles quelles. 1b n'est plus bloquée. |
@@ -24,7 +25,7 @@ Le CDC est désormais versionné (`docs/cdc/PointIC_CDC.pdf`, version texte `doc
 | Q-B Emplacement | Documentation de refonte dans le backend ; l'audit est déplacé dans `docs/audit/` du backend. | votre réponse | Fait : `docs/audit/etat-des-lieux-v3.md` et `checklist-v3.csv`, retirés du dépôt front. §0.1 mis à jour. |
 | Q-C Migrations | Mongock, avec le spike d'un jour, repli sur l'exécuteur maison. | votre réponse | D2 confirmé tel quel. |
 | Q-D Pile technique | On garde Angular 19, Spring Boot et MongoDB, en service aujourd'hui, et non React, Node.js et PostgreSQL cités au CDC §14. Décision prise ; WOORTECH corrigera le CDC. | votre réponse du 23/11, confirmée le 24/11 | Tout le document reste valable. 1a n'est plus bloquée par aucune question. |
-| Q16 Accès au serveur, stockage hors serveur | **Pas d'accès au VPS**, contrainte permanente (elle corrige la réponse « accès SSH : oui » donnée plus tôt le 24/11). Aucun stockage hors du serveur principal n'est prévu. | votre consigne du 24/11, au lancement de 1b | Toute opération serveur (sauvegarde, détection des doublons, copie anonymisée, mise en service, fermeture du port Mongo) est livrée sous forme de **procédure écrite dans `docs/exploitation/`**, destinée à l'administrateur du serveur, avec les résultats attendus à vous renvoyer. **Aucun critère d'acceptation ni aucune étape de développement ne dépend d'un accès au serveur** ; les migrations se testent sur des jeux de données construits dans les tests. 1a : procédure de mise en service à jouer par l'administrateur au **basculement final de la V3** (`docs/exploitation/basculement-v3.md`). D15 / 1l : sauvegarde et archive sur le serveur seulement ; **écart avec le CDC §14** (« copie hors du serveur principal »), signalé comme risque, non bloquant. §3.7 : la copie anonymisée devient une procédure facultative de l'administrateur. |
+| Q16 Accès au serveur, stockage hors serveur | **Pas d'accès au VPS**, contrainte permanente (elle corrige la réponse « accès SSH : oui » donnée plus tôt le 24/11). Aucun stockage hors du serveur principal n'est prévu. | votre consigne du 24/11, au lancement de 1b | Toute opération serveur (sauvegarde, détection des doublons, copie anonymisée, mise en service, fermeture du port Mongo) est livrée sous forme de **procédure écrite dans `docs/exploitation/`**, destinée à l'administrateur du serveur, avec les résultats attendus à vous renvoyer. **Aucun critère d'acceptation ni aucune étape de développement ne dépend d'un accès au serveur** ; les migrations se testent sur des jeux de données construits dans les tests. 1a : procédure de mise en service à jouer par l'administrateur au **basculement final de la V3** (`docs/exploitation/basculement-v3.md`). D15 / 1l : sauvegarde et archive sur le serveur seulement ; **écart avec le CDC §14** (« copie hors du serveur principal »), signalé comme risque, non bloquant. §3.7 : la copie anonymisée devient une procédure facultative de l'administrateur. **Précision du 01/12 : le serveur est administré par un prestataire.** Toutes les procédures de `docs/exploitation/` lui sont destinées ; vous les lui transmettez et nous renvoyez ses résultats. |
 
 ### R.2 Autres corrections
 
@@ -44,7 +45,7 @@ Le CDC est désormais versionné (`docs/cdc/PointIC_CDC.pdf`, version texte `doc
 
 ### R.4 Questions restantes
 
-Pour la Direction : **Q1, Q2, Q3, Q4, Q8 (reste), Q10**. Plus aucune pour vous : Q16 est tranchée le 24/11 (R.1). **Contrainte permanente : pas d'accès au VPS.** Toute opération serveur est une procédure écrite pour l'administrateur du serveur (`docs/exploitation/`), avec les résultats attendus à renvoyer ; aucun critère d'acceptation ni aucune étape de développement n'en dépend. Voir §5.
+Pour la Direction : **Q1, Q2, Q3, Q8 (reste), Q10** (Q4 tranchée le 01/12 : commercialisation laissée de côté, D16 figée). Plus aucune pour vous : Q16 est tranchée le 24/11 et précisée le 01/12 (R.1). **Contrainte permanente : pas d'accès au VPS.** Toute opération serveur est une procédure écrite (`docs/exploitation/`) pour le **prestataire qui administre le serveur** : vous la lui transmettez, avec les résultats attendus, et nous renvoyez ses résultats ; aucun critère d'acceptation ni aucune étape de développement n'en dépend. Voir §5.
 
 ## 0. Cadre
 
@@ -288,7 +289,7 @@ Des valeurs vivent aussi dans `application.yml` (`rh.pointage.tolerance-retard-m
 6. **Écrans de module conservés et datés** (barème des congés, escalade Terrain, méthode globale de valorisation) en plus de « Seuils et listes » (CDC §13.4 : les paramètres métier restent aussi dans leur module). Leur enregistrement écrit une version datée, avec motif.
 7. **Index des listes dans une ChangeUnit `0111`**, distincte de `0110` (index des paramètres).
 8. **Barème des congés lu par exercice** : l'exercice N lit le barème en vigueur au `min(aujourd'hui, 31/12/N)`, et non à la date de création d'une pièce. Les exercices clos ne changent plus.
-9. **Saisie réservée au super-admin** jusqu'à 1g (Q2, Q4 ouvertes) : le droit `parametres.seuils` est déclaré, pas encore branché.
+9. **Saisie réservée au super-admin** jusqu'à 1g (Q2 ouverte ; Q4 tranchée le 01/12) : le droit `parametres.seuils` est déclaré, pas encore branché.
 10. **Jours fériés** : ils restent dans `rh_jours_feries`, avec une annulation tracée (motif, audit) qui remplace la suppression, au lieu d'un portage en liste de choix (décision du 27/11/2026).
 
 ### D8 — Référentiels uniques
@@ -556,7 +557,7 @@ Il n'existe ni annulation d'import (F015), ni export Word, ni filtrage des expor
 
 ### D16 — Multi-entreprises
 
-**Contexte.** Aucun `tenantId` (F021). Valeurs Cleanic en dur : e-mail HTML de `ResetPasswordService`, grille « Grille générique Cleanic » de `DataLoader`, CORS dans `back:security/OriginesAutorisees.java`, expéditeur de `EmailService`. Le CDC §14 exige des « données cloisonnées par entreprise, pour la commercialisation future de PointIC », et le CDC §5.7 un paramétrage par entreprise (identité, NINEA, numéros IPRES et CSS de l'employeur, organisation…) « de sorte qu'un nouveau client démarre sans développement ». La propriété du logiciel et le calendrier de revente restent en attente (Q4).
+**Contexte.** Aucun `tenantId` (F021). Valeurs Cleanic en dur : e-mail HTML de `ResetPasswordService`, grille « Grille générique Cleanic » de `DataLoader`, CORS dans `back:security/OriginesAutorisees.java`, expéditeur de `EmailService`. Le CDC §14 exige des « données cloisonnées par entreprise, pour la commercialisation future de PointIC », et le CDC §5.7 un paramétrage par entreprise (identité, NINEA, numéros IPRES et CSS de l'employeur, organisation…) « de sorte qu'un nouveau client démarre sans développement ». Q4 est tranchée le 01/12 : la commercialisation est laissée de côté pour le moment ; la décision ci-dessous est figée, sans autre travail multi-entreprises.
 
 **Décision (coût minimal aujourd'hui, porte ouverte).**
 - **Une base par entreprise, donc un déploiement par entreprise.** C'est le cloisonnement le plus fort demandé par le CDC §14. Aucun champ `entrepriseId` au lot 1.
@@ -568,7 +569,7 @@ Il n'existe ni annulation d'import (F015), ni export Word, ni filtrage des expor
 
 **Conséquences.** Le coût d'hébergement est proportionnel au nombre d'entreprises. Il est acceptable tant qu'il n'y en a qu'une ou deux.
 
-**Fait en 1c (volet « valeurs en dur »).** Paramètres `entreprise.*` (raison sociale, nom de l'application, signature et pied de page des e-mails, support, site, ville ; NINEA et numéros d'employeur IPRES et CSS réservés, vides) ; valeurs Cleanic reprises par la seule ChangeUnit `0022`. Variables d'environnement : `APP_CORS_ORIGINES` et `APP_FRONTEND_BASE_URL` (obligatoires en production), `SUPERADMIN_EMAIL`. `AucuneValeurCleanicTest` le vérifie. Reste hors 1c : logo, préfixe téléphonique et en-têtes de PDF (aucun encore paramétrable dans le code), le nom de la base de dev (`cleanic`) et le fuseau `Africa/Dakar` (réglage technique, pas une valeur d'entreprise).
+**Fait en 1c (volet « valeurs en dur »).** Paramètres `entreprise.*` (raison sociale, nom de l'application, signature et pied de page des e-mails, support, site, ville ; NINEA et numéros d'employeur IPRES et CSS réservés, vides) ; valeurs Cleanic reprises par la seule ChangeUnit `0022`. Variables d'environnement : `APP_CORS_ORIGINES` et `APP_FRONTEND_BASE_URL` (obligatoires en production), `SUPERADMIN_EMAIL`. `AucuneValeurCleanicTest` le vérifie. Reste hors 1c : logo, préfixe téléphonique et en-têtes de PDF (aucun encore paramétrable dans le code ; côté front, `bulletin-pdf.service.ts`, `production-fiche-pdf.service.ts` et `production-etiquette-pdf.service.ts` écrivent encore raison sociale, NINEA et adresse en dur, à lire dans les paramètres `entreprise.*`), le nom de la base de dev (`cleanic`) et le fuseau `Africa/Dakar` (réglage technique, pas une valeur d'entreprise).
 
 ---
 
@@ -828,7 +829,7 @@ Chaque sous-branche est créée depuis `refonte/v3` et fusionnée dans `refonte/
   - écran « Seuils et listes » avec spec de composant ;
   - `AucuneValeurCleanicTest` : aucune chaîne « Cleanic » dans `back:` hors paramètres par défaut et seeds `demo`.
 - **Taille** : M.
-- **Bloquée par** : Q2 (administrateur du paramétrage), Q4 (multi-entreprises, pour figer D16).
+- **Bloquée par** : Q2 (administrateur du paramétrage). Q4 tranchée le 01/12 : D16 figée (une base par entreprise).
 
 ### 1g — Comptes, profils, droits à 5 niveaux, masquage, journal des connexions
 
@@ -1009,19 +1010,18 @@ Chaque sous-branche est créée depuis `refonte/v3` et fusionnée dans `refonte/
 | Q1 | Le SUPERADMIN actuel (`diarra.niang@…`) reçoit-il le profil DIRECTION, le profil ADMIN, ou les deux ? Qui d'autre a le profil DIRECTION ? | Profil « Direction Générale » : tout en lecture, validation finale, tous les droits sensibles (§13) | Rien : le profil transitoire `MIGRE-SUPERADMIN` garde l'existant ; la réponse règle l'attribution finale (1g, 1h) |
 | Q2 | Qui administre Paramètres et accès (profil ADMIN) : la Directrice Générale seule, ou un administrateur qu'elle désigne ? | « réservé à la Direction (ou à un administrateur qu'elle désigne) » (§13.1) ; question ouverte au §16 | 1c, 1g |
 | Q3 | Quelle passerelle SMS, avec quel budget mensuel, quel nom d'expéditeur et quel engagement de délivrabilité ? SMS seul, ou SMS et WhatsApp ? | « passerelle SMS d'un opérateur sénégalais (WhatsApp en option, à trancher) » (§14) ; « coût des SMS à prévoir au budget » (§14) ; question ouverte au §16 | 1k et 1m **en production** seulement (le fournisseur factice suffit au développement et à la recette en test) ; double authentification en production |
-| Q4 | Propriété du logiciel et calendrier de commercialisation : faut-il prévoir plus d'une entreprise sur un même serveur ? | « Données cloisonnées par entreprise, pour la commercialisation future » (§14) ; paramétrage par entreprise (§5.7) | 1c (figer D16 : une base par entreprise suffit-elle ?) |
 | Q8 (reste) | Durées de conservation des ex-employés (identité, contrat, paie), des candidats, des journaux d'accès et d'audit ; délai légal des justificatifs médicaux ; durée des sanctions ; déclaration à la CDP et lieu d'hébergement | 10 ans pour les pièces et écritures, 12 mois pour le GPS et les photos de pointage (§14) ; conseil juridique à consulter (§16) | 1l (les catégories sans durée restent inactives) |
 | Q10 | Tant que le module Commercial (lot 5) n'existe pas, qui crée la fiche site, la fiche client et le contrat client : l'Exploitation, ou un utilisateur désigné comme « Commercial » dès le lot 1 ? | Cible : le Commercial crée le site à la signature, l'Exploitation le complète (GPS, rayon, horaires, QR) (§3, §6.1) | 1d (droits de saisie sur `referentiels.sites`, `clients`, `contratsClients`) |
 
 ### 5.2 Pour vous
 
-Aucune. Q16 (accès au VPS, stockage hors serveur) est tranchée le 24/11 (R.1) : **pas d'accès au VPS**, aucun stockage hors serveur prévu.
+Aucune. Q16 (accès au VPS, stockage hors serveur) est tranchée le 24/11 (R.1) : **pas d'accès au VPS**, aucun stockage hors serveur prévu. Précision du 01/12 : le serveur est administré par un **prestataire**.
 
-**Contrainte permanente qui en découle.** Toute opération serveur (sauvegarde, détection des doublons, copie anonymisée, mise en service, fermeture du port Mongo) est livrée sous forme de procédure écrite dans `docs/exploitation/`, destinée à l'administrateur du serveur, avec les résultats attendus à vous renvoyer. Aucun critère d'acceptation ni aucune étape de développement ne dépend d'un accès au serveur ; les migrations se testent sur des jeux de données construits dans les tests.
+**Contrainte permanente qui en découle.** Toute opération serveur (sauvegarde, détection des doublons, copie anonymisée, mise en service, fermeture du port Mongo) est livrée sous forme de procédure écrite dans `docs/exploitation/`, destinée au prestataire qui administre le serveur, avec les résultats attendus. Circuit : vous transmettez la procédure au prestataire, il la joue, vous nous renvoyez ses résultats. Aucun critère d'acceptation ni aucune étape de développement ne dépend d'un accès au serveur ; les migrations se testent sur des jeux de données construits dans les tests.
 
 ### 5.3 Questions closes
 
-Q5, Q6, Q7, Q9, Q11, Q12, Q13, Q14, Q15 (tranchées par le CDC et vos corrections), Q-A, Q-B, Q-C, Q-D, Q16 (vos réponses ; Q16 corrigée le 24/11 : pas d'accès au VPS). Détail et sources : « Révision du 23/11 », R.1.
+Q5, Q6, Q7, Q9, Q11, Q12, Q13, Q14, Q15 (tranchées par le CDC et vos corrections), Q-A, Q-B, Q-C, Q-D, Q4, Q16 (vos réponses ; Q16 corrigée le 24/11 : pas d'accès au VPS, précisée le 01/12 : serveur administré par un prestataire ; Q4 le 01/12 : commercialisation laissée de côté, une base par entreprise). Détail et sources : « Révision du 23/11 », R.1.
 
 ---
 
@@ -1036,4 +1036,4 @@ Q5, Q6, Q7, Q9, Q11, Q12, Q13, Q14, Q15 (tranchées par le CDC et vos correction
 7. Huit référentiels ont chacun le propriétaire fixé par le CDC §3. Le site est le « local » du CDC, rattaché à un client et à un contrat client ; les magasins forment un référentiel à part ; l'article a 6 familles, matériel compris, et le parc porte toujours un `articleId`.
 8. L'agent active son compte par un code reçu par SMS, choisit son code à 4 chiffres, et son compte est lié à son téléphone par une clé non extractible : c'est ce qui permettra au lot 2 de remplacer le PIN de kiosque par le pointage QR.
 9. Chaque fusion (employés, sites par nom, articles et parc, tiers en texte libre, champs de paie de la grille, fichiers) produit un rapport de rejet et se pilote par fichier de décisions, sans jamais fusionner en silence. Elle se met au point sur des jeux de données construits dans les tests, puis se joue en production selon une procédure écrite pour l'administrateur du serveur.
-10. 13 sous-branches. Blocages Direction restants : 1c (Q2, Q4), 1g (Q2), 1d (Q10) ; 1l livre son moteur et attend Q8 pour les durées manquantes ; Q3 ne bloque que la production de 1k et 1m. 1a n'attend aucune question (Q16 tranchée le 24/11 : pas d'accès au VPS ; toute opération serveur est une procédure pour l'administrateur, dans `docs/exploitation/`). Il reste 6 questions pour la Direction, aucune pour vous. Conception validée le 24/11 : 1a est lancée.
+10. 13 sous-branches. Blocages Direction restants : 1c (Q2), 1g (Q2), 1d (Q10) ; 1l livre son moteur et attend Q8 pour les durées manquantes ; Q3 ne bloque que la production de 1k et 1m. 1a n'attend aucune question (Q16 tranchée le 24/11 : pas d'accès au VPS ; toute opération serveur est une procédure pour le prestataire qui administre le serveur, dans `docs/exploitation/`). Il reste 5 questions pour la Direction, aucune pour vous. Conception validée le 24/11 : 1a est lancée.
