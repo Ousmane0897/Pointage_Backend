@@ -190,6 +190,7 @@ Le fichier `.env` local du backend, ignoré par git, contient des valeurs réell
   - `websocket.service` (4).
 - `npm run test:ci` donne **294 / 294**.
 - **Dette** : réparer ces suites puis les retirer de la liste d'exclusion. Une suite réparée qu'on oublie de réintégrer n'est plus jouée en CI.
+- **Mise à jour 1g (01/12/2026) : Karma remplacé par Jest** (`jest-preset-angular`, jsdom). La liste d'exclusion est passée dans `jest.ci.config.js` du front. Au passage, `test:ci` jouait **320** tests (1c en avait ajouté 26), tous verts sous Karma comme sous Jest. Les 7 suites restent exclues ; `gestion-privilege` et `sidebar` sont remplacées plus loin en 1g. Détail : `docs/refonte/1g-droits.md` §1.
 
 ## 7. Règles ajoutées aux deux `CLAUDE.md`
 
