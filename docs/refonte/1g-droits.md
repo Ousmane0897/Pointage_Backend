@@ -2,7 +2,115 @@
 
 Branche `refonte/v3-1g-droits`, créée le 01/12/2026 dans les deux dépôts : backend depuis `ad2f60b`, front depuis `9bb927a`. Elle met en œuvre la conception `docs/refonte/lot-1-conception.md` : D9, D6 pour le journal des accès, section 1g et décisions du 01/12 sur la Directrice. Lignes F010, F011, F012 et F018. Plan validé le 01/12, avec les corrections C1 à C7.
 
-> **Compte rendu intermédiaire : point d'arrêt 1**, après le préalable Jest. La suite (backend, puis écrans) attend ton accord.
+> **Compte rendu intermédiaire : point d'arrêt 2**, backend terminé (B0 à B14 : comptes, profils, `Droits`, migration, masquage, jetons). Les écrans (phase F) attendent ton accord. Le point d'arrêt 1 (préalable Jest) est au §1.
+
+## 0. En tête du point d'arrêt 2
+
+### 0.1 Directrice : décisions avant (super-admin) et après (DIRECTION + ADMIN)
+
+Mesuré par `MigrationDirectriceIT` : le jeu d'avant 1g est migré par le vrai code de la migration `0025`, puis chaque décision est recalculée et comparée à celle capturée sur le code d'avant 1g (`decisions-avant.json`, commit B0).
+
+**Décisions de service** (contrôles écrits dans les services) : **16 sur 16 conservées**.
+
+| Décision | Avant | Après | Portée après 1g par |
+|---|---|---|---|
+| Valider, refuser, annuler un bon d'entrée ou de sortie | oui | oui | TOUT sur `stock.bonsEntree` et `stock.bonsSortie` |
+| Clôturer un inventaire | oui | oui | VALIDATION sur `stock.inventaires` |
+| Annuler un inventaire | oui | oui | TOUT sur `stock.inventaires` |
+| Supprimer un article ou une catégorie | oui | oui | TOUT sur `stock.catalogue` |
+| Agir sur les bons de tous les auteurs | oui | oui | VALIDATION sur `stock.workflowValidation` |
+| Destinataire du mail de création d'un bon | oui | oui | VALIDATION sur `stock.workflowValidation` |
+| Congés : valider aux niveaux 1, 2 et 3 (Direction) | oui | oui | droit sensible `VALIDER_EN_DERNIER` |
+| Congés : déposer pour tous, lire tout, déposer pour ses subordonnés | oui | oui | `VALIDER_EN_DERNIER` |
+| Congés : destinataire de la Direction générale | oui | oui | `VALIDER_EN_DERNIER` |
+| Congés : destinataire RH (validateur de niveau 2) | non | non | VALIDATION sur `rh.conges` (DIRECTION n'a que LECTURE) |
+| Vue complète du dossier employé | oui | oui | LECTURE sur `rh.dossierEmploye` |
+| Connexion | oui | oui | compte actif |
+
+**Routes** : 420 comparées ; **327** autorisées avant et après ; **0 différence interdite** (aucune lecture perdue, aucune route de décision perdue, aucune route gagnée) ; **93 différences admises**, toutes de la même règle :
+
+| Règle | Justification | Routes |
+|---|---|---|
+| `SAISIE_HORS_DECISION` | CDC §13, Direction Générale : « Tout, en lecture. Validation finale. » La saisie courante (créer, modifier, supprimer une fiche ou une pièce hors décision) revient aux profils des modules. | 93 |
+
+Par module : formations 14, matériel Terrain 7, contrats 7, phytosanitaire 6, stock chimie 6, dossiers employés 5, contrôles Terrain 4, absences 4, formulations 4, contrôle qualité chimie 4, sanctions 4, sites clients 3, interventions 3, alertes 3, plafonds 3, formats de conditionnement 3, grille salariale 3, déclarations sociales 3, prix de vente et méthode de valorisation d'un article 2, module legacy `employe-complet` 5. Liste complète en annexe A.
+
+**Routes retirées par 1g** : `/api/superadmin` (5 routes), remplacées par `/api/parametres/comptes`, ouvertes à la Directrice par ADMIN, comme `/api/parametres/profils` et `/api/parametres/journal-acces`.
+
+**Constat corrigé en cours de route** : lire les paramètres d'un module **inconnu** (`GET /api/parametres/valeurs?module=inconnu`) donnait 404 au super-admin et donnait 403 après 1g. L'oracle ne testait que les modules connus ; `ParametresSecuriteIT` l'a révélé. Corrigé : un module inconnu suit la règle de la liste complète (`parametres.seuils` en lecture, donc ADMIN), et le service répond 404.
+
+**Question.** Parmi les 93 routes perdues figure la création des sites clients et des fiches du Personnel. Or la décision Q10 dit : « pendant le développement, le super-admin crée ces fiches ». Après 1g, la Directrice ne le peut plus. Je vois trois options :
+- un autre compte, à qui elle attribue le profil du module concerné (Responsable Exploitation pour les sites, Responsable RH pour le Personnel) ;
+- un profil de développement « saisie des référentiels », que la Directrice s'attribue… ce qui est impossible (pas d'auto-modification), donc un second compte DIRECTION ;
+- rien à faire si les fiches sont créées par le jeu de démonstration (profil `demo`).
+À trancher : voir §8.
+
+### 0.2 Résultat de `MigrationDroitsIT`
+
+| Mesure | Valeur |
+|---|---|
+| Comptes comparés (hors Directrice) | 14 (RH, RH avec tableau de bord, contrôleur de stock, magasinier, analyste stock, superviseur, exploitation, chimiste, tableau de bord seul, QHSE, paie, compte désactivé, compte sans droit, compte présent seulement dans `login`) |
+| Routes comparées | 420 |
+| Décisions de route comparées | **5 880** (décision effective : route et contrôle de service) |
+| Décisions de service comparées | **224** |
+| Écarts non admis | **0** |
+| Écarts admis | **1** (ci-dessous) |
+| Routes nouvelles, hors comparaison | 20 (`/api/moi/droits`, `/api/parametres/comptes…`, `/profils…`, `/journal-acces`, `/api/login/rafraichir`, `/deconnexion`) |
+
+Écart admis : `orphelin.rh@migration.test`, compte présent **seulement dans `login`** avec le rôle RH. L'ancien code lui donnait les droits RH mais ne le notifiait pas comme validateur RH (la liste lisait `utilisateur`). Après 1g, un validateur RH est aussi notifié. Aucun cas réel attendu (l'ancien écran créait toujours les deux documents) ; la migration le signale dans son rapport (remarque « compte présent seulement dans login »), que le prestataire renverra.
+
+Le test vérifie aussi : collections archivées (`archive_login` 15, `archive_utilisateur` 13), chaque compte rattaché à sa fiche, périmètre vide (C6), aucun profil `MIGRE-SUPERADMIN`, rejeu sans effet.
+
+### 0.3 Routes dont le niveau est déclaré explicitement
+
+Vérifié par `NiveauxExplicitesArchTest` (C5) : toute route POST, PUT, PATCH ou DELETE dont le chemin se termine par `valider`, `refuser`, `approuver`, `annuler`, `cloture`, `cloturer`, `decider` ou `validation` déclare VALIDATION ou TOUT.
+
+| Route | Niveau |
+|---|---|
+| `POST /api/stock/bons-entree/{id}/valider`, `/refuser` | VALIDATION sur `stock.bonsEntree` |
+| `POST /api/stock/bons-entree/{id}/annuler` | TOUT sur `stock.bonsEntree` |
+| `POST /api/stock/bons-sortie/{id}/valider`, `/refuser` | VALIDATION sur `stock.bonsSortie` |
+| `POST /api/stock/bons-sortie/{id}/annuler` | TOUT sur `stock.bonsSortie` |
+| `POST /api/stock/inventaires/{id}/cloture` | VALIDATION sur `stock.inventaires` |
+| `POST /api/stock/inventaires/{id}/annuler` | TOUT sur `stock.inventaires` |
+| `POST /api/stock/inventaires/{id}/validation` | **SAISIE (exception)** : étape « validation des comptages », ouverte à tout porteur du drapeau avant 1g ; la décision est la clôture |
+| `DELETE /api/stock/produits/{id}`, `DELETE /api/stock/categories/{id}` | TOUT sur `stock.catalogue` |
+| `POST /api/stock/chantiers/{id}/cloture` | VALIDATION sur `stock.chantiers` |
+| `PUT /api/paie/bulletins/{id}/valider` | VALIDATION sur `rh.calculBulletin` |
+| `PUT /api/paie/bulletins/{id}/annuler` | TOUT sur `rh.calculBulletin` |
+| `PUT /api/developpement-rh/evaluations/{id}/valider` | VALIDATION sur `rh.evaluations` |
+| `PUT /api/gestion-personnel/documents/{id}/valider` | VALIDATION sur `rh.documents` |
+| `POST /api/temps-presences/heures-supplementaires/{id}/valider`, `/refuser` | VALIDATION sur `rh.heuresSupplementaires` |
+| `POST /api/temps-presences/conges/demandes/{id}/valider`, `/approuver`, `/refuser` | `verifieParLeService('VALIDATION')` : le circuit tranche (supérieur, RH, Direction) |
+| `POST /api/temps-presences/jours-feries/{id}/annuler` | `peutUnParmi('rh.*')` et `verifieParLeService('TOUT')` : le service exige validateur RH ou Direction |
+| `POST /api/terrain/planning/affectations/{id}/annuler` | VALIDATION sur `terrain.planning` |
+| `POST /api/production-chimie/ordres/{id}/annuler` | VALIDATION sur `productionChimie.ordresFabrication` |
+| `POST /api/parametres/versions/{id}/annuler`, `POST /api/listes-choix/elements/{id}/cloturer` | TOUT sur `parametres.seuils` |
+| Saisie des paramètres datés et des listes, PUT des écrans de paramètres de module (paie, congés, escalade, chimie, valorisation) | SAISIE sur `parametres.seuils` (fin de la garde super-admin de 1c) |
+| Comptes et profils : `/desactiver`, `/reactiver`, `/reinitialiser-mot-de-passe` | SAISIE sur `parametres.utilisateurs` / `parametres.profils` |
+| `GET /api/parametres/journal-acces` | LECTURE sur `parametres.journaux` |
+
+**Routes POST de lecture passées en LECTURE : aucune.** L'inventaire statique des routes d'écriture gardées seulement par une sous-rubrique de lecture pure, ou par un joker de module, ne trouve que l'annulation d'un jour férié, tranchée par le service. `MigrationDroitsIT` confirme qu'aucune décision n'a été perdue par la déduction GET / POST (le compte « analyste stock », qui n'a presque que des sous-rubriques de lecture pure, garde ses 109 routes).
+
+### 0.4 Profils `MIGRE-*` créés sur le jeu de test, avec leurs droits sensibles
+
+| Profil | Comptes du jeu | Droits sensibles | Sous-rubriques |
+|---|---|---|---|
+| MIGRE-1 | analyste stock (BACKOFFICE, 19 drapeaux Stock d'analyse) | CA_SITES, PRIX_ACHAT, EXPORTER | 19 (presque toutes en LECTURE) |
+| MIGRE-2 | chimiste (RESPONSABLE_CHIMIE) | EXPORTER | 7 (ordres de fabrication en VALIDATION) |
+| MIGRE-3 | contrôleur de stock (CONTROLEUR_STOCK, 27 drapeaux) | CA_SITES, PRIX_ACHAT, EXPORTER | 27 (catalogue TOUT, inventaires et workflow VALIDATION, bons SAISIE) |
+| MIGRE-4 | compte désactivé (MAGASINIER) | CA_SITES, PRIX_ACHAT, EXPORTER | 3 |
+| MIGRE-5 | exploitation (EXPLOITATION) | EXPORTER | 6 (dont `rh.congesEquipe` SAISIE) |
+| MIGRE-6 | magasinier | CA_SITES, PRIX_ACHAT, EXPORTER | 7 (chantiers VALIDATION) |
+| MIGRE-7 | RH, et le compte présent seulement dans `login` avec le rôle RH | SALAIRES, EXPORTER | 18 (tout `rh.*` en TOUT) |
+| MIGRE-8 | paie (RESPONSABLE_IT, drapeaux RH de paie) | SALAIRES, EXPORTER | 8 |
+| MIGRE-9 | QHSE | EXPORTER | 4 (évaluations VALIDATION) |
+| MIGRE-10 | RH avec tableau de bord | SALAIRES, EXPORTER | 19 |
+| MIGRE-11 | superviseur | EXPORTER | 6 (planning VALIDATION) |
+| MIGRE-12 | tableau de bord seul (avec le drapeau `admin`, ignoré : il n'ouvrait aucune route) | EXPORTER | 1 |
+
+Le compte sans aucun droit ne reçoit aucun profil. La Directrice reçoit DIRECTION + ADMIN. VALIDER_EN_DERNIER n'est donné à aucun profil migré. Détail complet : `build/rapports-1g/migration-droits.txt`, produit par le test.
+
 
 ## 1. Préalable : tests unitaires du front passés de Karma à Jest
 
@@ -42,12 +150,218 @@ Branche `refonte/v3-1g-droits`, créée le 01/12/2026 dans les deux dépôts : b
 - **Écart avec le brief** : celui-ci annonçait 294 tests dans `test:ci`. Le nombre réel au départ était 320 : 1c en a ajouté 26 après le compte rendu de l'outillage. La cible retenue est donc 320.
 - La mise à jour d'`outillage.md` §6 est faite.
 
-## 2. Suite prévue
+## 2. Backend : ce qui a été fait (B0 à B14)
 
-Avec ton accord, le travail continue par le backend, dans l'ordre du plan :
-- B0 : export du contrat OpenAPI ;
-- B1 à B14 : catalogue et modèle, profils de départ, `Droits` à niveaux, contrôles de rôle, migration en deux ChangeUnits, masquage en lecture, en écriture et dans les exports, API des comptes et des profils, sortie d'un employé, jetons, `/api/moi`, journal des accès et périmètre, tests de la section 1g, documentation.
+| Étape | Contenu |
+|---|---|
+| B0 | `ContratOpenApiExportIT` : contrat OpenAPI trié, écrit dans `build/openapi` et dans le dépôt front (`openapi/pointic-api.json`, versionné à F1). Capture des décisions d'avant 1g : `decisions-avant.json` (425 routes, 17 décisions de service, 15 comptes), oracle des tests de migration. |
+| B1 | Modèle : `comptes`, `profils`, `jetons_rafraichissement`, `tentatives_connexion`, `codes_usage_unique`, `journal_acces` ; énumérations (`NiveauDroit`, `DroitSensible`, `TypeCompte`…) ; `CatalogueDroits` (les 62 sous-rubriques d'avant, `dashboard`, `parametres.*`, `referentiels.*`, `rh.congesEquipe`) ; 17 index (ChangeUnit `0112`, dont 3 TTL ; `IndexAttendu` sait désormais déclarer un TTL) ; paramètres datés `securite.*`. |
+| B2 | Profils de départ du CDC §13 (16, ChangeUnit `0024`), DIRECTION avec ses décisions (C1), ADMIN technique. |
+| B3 | `Droits` réécrit sur 5 niveaux, relu en base (`ServiceDroits`, cache 30 s) ; niveau déduit de la méthode HTTP ; `sensible`, `dansPerimetre`, `verifieParLeService`, `connecte` ; fin d'`estSuperAdmin` ; `PARAMETRES_SAISIE` = `parametres.seuils` SAISIE (fin de la garde de 1c) ; niveaux explicites sur les 26 routes de décision (C5). |
+| B4 | `HabilitationStock`, `CongeIdentiteService`, `JourFerieService`, `CongeDestinataireService`, `BonMailNotificationService`, `AlerteService` en niveaux et droits sensibles (plus aucun rôle). `ParametresCongesService` n'avait pas de contrôle de rôle ; `ParametresPointageService` n'existe pas. |
+| B5 | Migration `0025` (copie en transaction, `ConversionDroitsAvant1g`), `0026` (archivage hors transaction, C4) ; `AmorcageSuperadmin` réécrit ; `E2eComptesSeed` réécrit (Directrice, stock, compte limité, administrateur désigné, fiche sans compte). Suppression de `User`, `Utilisateur`, `RoleAdmin`, `ModulesAutorises`, `UtilisateurController`, `LoginService`, `UtilisateursService`, `CongeModuleEnricher`. |
+| B6 | Masquage : `@Sensible(DroitSensible…)` sur les champs réels (grille, bulletins, dossier, déclarations, employé legacy ; prix d'achat et coûts ; prix de vente et marges ; données de santé des absences) ; lecture (`_masques`), écriture (`ProtectionChampsSensibles`, C2), exports serveur (`ColonnesExport`, C7), `EXPORTER` sur les routes d'export, export de la paie tracé. |
+| B7 | API `/api/parametres/comptes`, `/profils`, `/journal-acces` avec garde-fous ; listes réduites pour l'écran Comptes (fiches sans compte, sites). |
+| B8 | Sortie d'un employé : `dateSortie` sur le dossier, événement `EMPLOYE_SORTI`, consommateur, désactivation programmée (`DesactivationsProgrammees`, chaque jour à 00 h 05). |
+| B9 | Connexion : jeton d'accès court sans droits, cookie de rafraîchissement (rotation, grâce de 30 s, inactivité avec marge), déconnexion, verrouillage par identifiant saisi, e-mail inconnu traité pareil, compte désactivé après mot de passe juste, double authentification posée et désactivée. |
+| B10 | `GET /api/moi/droits` (droits calculés des congés compris) ; jeton AGENT limité à `/api/moi/**`. |
+| B11 | Journal des accès (connexions, échecs, verrouillages, refus 403, changements de droits, exports de la paie) ; périmètre appliqué aux sites et aux dossiers employés. |
+| B12 | Tests de la section 1g (§4). |
+| B13 | Annexe 1g de `docs/exploitation/basculement-v3.md` (contrôles, cookie, retour arrière), `CLAUDE.md`, écarts dans `lot-1-conception.md` (D9). |
+| B14 | Contrat OpenAPI régénéré (front, `openapi/pointic-api.json`). |
 
-Le point d'arrêt 2 viendra ensuite. J'y présenterai notamment :
-- la liste `DIFFERENCES_IMPOSEES_PAR_LE_CDC` de la Directrice ;
-- les routes POST de lecture passées en LECTURE.
+**Commits** : voir §9. Les étapes B1 à B11 n'ont pas pu être commitées une à une : la bascule vers `comptes` supprime `User` et `Utilisateur`, et aucun état intermédiaire ne compile ni ne passe la suite. Elles sont regroupées en un commit de code et de tests, vérifié par la suite complète, puis un commit de documentation. C'est un écart à la règle « un commit par étape ».
+
+## 3. Migrations
+
+| ChangeUnit | Transaction | Effet |
+|---|---|---|
+| `0024-profils-de-depart` | oui | 16 profils du CDC §13 ; un profil existant n'est pas réécrit |
+| `0025-comptes` | oui | `utilisateur` + `login` → `comptes` (même id) ; Directrice = DIRECTION + ADMIN ; profils `MIGRE-n` ; fiche rattachée si un seul dossier porte l'e-mail, sinon `aRelier` ; e-mail en double = rapport et refus de démarrer |
+| `0026-archivage-comptes` | non (C4) | `login` → `archive_login`, `utilisateur` → `archive_utilisateur` |
+| `0112-index-comptes` | non | 17 index, dont 3 TTL |
+
+Toutes rejouables, avec un rapport dans `migration_rapports` (comptages, comptes à relier, remarques, rejets ; e-mails masqués). Procédure du prestataire et retour arrière : annexe 1g de `docs/exploitation/basculement-v3.md`.
+
+## 4. Tests
+
+Suite complète du backend : voir §9 (nombre exact et résultat).
+
+Nouveaux tests de la section 1g :
+
+| Test | Vérifie |
+|---|---|
+| `MigrationDroitsIT` | 5 880 décisions de route et 224 de service identiques avant et après la migration (hors Directrice), archives, rattachement aux fiches, périmètre vide, rejeu |
+| `MigrationDirectriceIT` | tableau avant / après de la Directrice (§0.1) |
+| `NiveauxExplicitesArchTest` | C5 (§0.3) |
+| `NiveauxDroitsIT` | LECTURE refusée en écriture, SAISIE en validation, VALIDATION en annulation, TOUT autorise l'annulation ; joker de module ; `/api/moi/droits` |
+| `MasquageSensibleIT` | lecture masquée et `_masques` ; écriture sans le droit (salaire inchangé en base, 403 `CHAMP_SENSIBLE`) ; export sans PRIX_ACHAT (colonne vide) ; export serveur sans EXPORTER (403) et sans SALAIRES (colonnes vides) ; données de santé |
+| `ProfilsDirectionAdminIT` | ADMIN sans route métier ; DIRECTION lit tout ; création depuis une fiche, accès EXTERNE daté, attribution et retrait d'ADMIN ; ADMIN désigné refusé ; auto-modification refusée ; dernier compte DIRECTION (409) ; journal |
+| `PerimetreEtSortieIT` | périmètre sites et employés ; périmètre vide = tous ; sortie immédiate (jeton suivant en 403) et programmée |
+| `ConnexionComptesIT` | jeton sans droits et cookie HttpOnly ; 3 échecs = verrou (même avec le bon mot de passe) ; déverrouillage ; e-mail inconnu (mêmes codes et corps, même blocage) ; compte désactivé après mot de passe juste ; journal sans identifiant en clair |
+| `RafraichissementJetonIT` | rotation ; deux onglets simultanés dans la grâce (même successeur, pas de révocation) ; réutilisation après la grâce (famille révoquée) ; inactivité au-delà et en deçà de la marge ; compte désactivé ; déconnexion |
+| `AmorcageSuperadminTest`, `MyUserDetailsServiceTest` | réécrits sur `comptes` |
+
+Tests du lot 0 conservés : `SecuriteITBase` garde ses aides (`jetonAvec`, `jetonUtilisateur`, `jetonSuperAdmin`), qui créent désormais un compte par la **même conversion que la migration** : chaque test du lot 0 vérifie aussi que la migration garde la décision. Changements : `GestionComptesSecuriteIT` (nouvelle API), les trois annulations de `DroitsModulesSecuriteIT` (le refus, déjà fait par le service, est porté par la route : test dédié), tests de connexion et de réinitialisation portés sur `comptes`, `LoginControllerTest` (tranche) remplacé par `ConnexionComptesIT`.
+
+## 5. Contrats d'API modifiés (à annoncer au front)
+
+- `/api/superadmin/**` supprimé, remplacé par `/api/parametres/comptes` (création depuis `employeId` ou EXTERNE avec `dateExpiration`, `PUT` des profils et du périmètre, `/desactiver {motif}`, `/reactiver`, `/reinitialiser-mot-de-passe`, `/fiches-sans-compte`, `/sites`), `/api/parametres/profils` (`/catalogue`), `/api/parametres/journal-acces`.
+- `POST /api/login` : corps `{token, mustChangePassword}` ; cookie `pointic_rt` ; échec 401 `IDENTIFIANTS_INVALIDES` (JSON, plus de texte) ; 423 `COMPTE_VERROUILLE` ; 403 `COMPTE_DESACTIVE`.
+- Nouvelles routes : `POST /api/login/rafraichir` (401 `SESSION_EXPIREE`), `POST /api/login/deconnexion` (204), `GET /api/moi/droits`.
+- JWT : `sub`, `compteId`, `type`, `employeId` seulement (plus de `modules`, `role`, `prenom`, `nom`, `poste`, `mustChangePassword`) ; durée 15 min.
+- `_masques` dans les DTO concernés ; 403 `CHAMP_SENSIBLE` à l'écriture.
+- Routes de décision : un porteur de SAISIE reçoit désormais 403 à la route (il recevait déjà 403 du service).
+- Exports serveur sous `EXPORTER`.
+- `DossierEmployeDto.dateSortie` et `DossierEmployeStatutRequest.dateSortie` (facultatives, `yyyy-MM-dd`).
+- Codes : 403 `AUTO_MODIFICATION`, `RESERVE_DIRECTION`, `CHAMP_SENSIBLE` ; 409 `DERNIERE_DIRECTION`, `COMPTE_EXISTANT`.
+
+## 6. Écarts avec la conception
+
+Reportés dans `lot-1-conception.md` (D9, « Écarts de la sous-branche 1g ») : 10 acceptés le 01/12 et 6 proposés, à valider ici :
+1. sous-rubrique `rh.congesEquipe` (ancien rôle EXPLOITATION) ;
+2. « agir sur les bons de tous les auteurs » = VALIDATION sur `stock.workflowValidation`, distinct de la validation d'un bon ;
+3. collection `tentatives_connexion` (blocage par identifiant saisi, nécessaire pour l'e-mail inconnu) ;
+4. réglages de connexion en paramètres datés entiers `securite.*` (le type DUREE ne compte qu'en jours et en mois) ;
+5. données de santé masquées en lecture seulement, pas en écriture ;
+6. paramètres métier des modules laissés sous `parametres.seuils`.
+
+Autres écarts, propres à l'exécution :
+- **`SecretsRequisVerificateur`** : la vérification des variables d'amorçage est une méthode du vérificateur (`verifierAmorcage`) appelée par `AmorcageSuperadmin`, car il faut la base pour savoir si un compte Direction existe ; le vérificateur, lui, tourne avant le contexte.
+- **Profil ADMIN et paramètres** : le CDC réserve tout « Paramètres et accès » à « la Direction (ou un administrateur qu'elle désigne) » et le paramétrage d'entreprise « à l'administrateur » (§5.7) : ADMIN garde TOUT sur `parametres.seuils`, comme prévu par D9.
+- **Un profil que l'on porte ne se modifie pas** (extension d'« un compte ne modifie pas ses propres droits ») : la Directrice ne peut donc modifier ni DIRECTION ni ADMIN ; un second compte DIRECTION le peut.
+- **DIRECTION lit l'écran des comptes** (LECTURE partout, CDC §13.1) mais ne crée ni ne modifie sans ADMIN.
+- **Commits regroupés** (§2).
+
+## 7. Exploitation
+
+Annexe 1g de `docs/exploitation/basculement-v3.md` : ChangeUnits et rapports attendus, contrôle `comptes-apres-v3.txt`, confirmation des adresses du front et de l'API pour le cookie `SameSite=Strict` (même domaine principal, HTTPS ; sinon le signaler sans rien changer), vérification de connexion, procédure de retour arrière propre à 1g (`retour-arriere-1g.txt`). Tous les utilisateurs devront se reconnecter après la bascule.
+
+## 8. Questions et ce qui reste
+
+**Questions pour ce point d'arrêt** :
+1. Valider les 6 écarts proposés (§6).
+2. Saisie des référentiels pendant le développement (sites clients, fiches du Personnel) : la Directrice ne la fait plus (§0.1). Option recommandée : un second compte de développement, à qui la Directrice attribue le profil du module concerné ; rien à changer dans le code.
+3. Double authentification : l'étape existe mais reste désactivée jusqu'à 1k (Q3, fournisseur SMS) ; aucune action en 1g.
+
+**Ce qui reste après la phase F** :
+- création automatique du compte agent (`EmployeCree`, 1m) ; double authentification active (1k) ;
+- remplacement de `DossierEmployeResumeDto` ; rapprochement complet des comptes avec les fiches (1d) ;
+- périmètre appliqué aux pièces des modules (dans leur lot) ;
+- paramètres métier ouverts au niveau TOUT de leur module (§13.4).
+
+**Phase F (écrans), avec ton accord** : client généré `ng-openapi-gen`, authentification (jeton en mémoire, rafraîchissement, inactivité), `DroitsService`, sidebar et `module.guard` sur `/api/moi/droits`, écrans Comptes, Profils et Journal des accès, affichage « masqué », parcours e2e.
+
+## 9. Commits et suite complète
+
+| Dépôt | Commit | Contenu |
+|---|---|---|
+| backend | `f5064c2` | B0 : contrat OpenAPI exporté, décisions d'avant 1g figées |
+| backend | `c40947a` | B1 à B12 : code et tests |
+| backend | commit de ce compte rendu | B13 et B14 : `CLAUDE.md`, annexe 1g de `basculement-v3.md`, écarts dans `lot-1-conception.md`, ce compte rendu |
+| front | `71bc410`, `a748b04` | J1 à J3 (point d'arrêt 1) |
+
+**Suite complète du backend, sur `c40947a`** : **1 165 tests, 0 échec, 0 ignoré** (`./gradlew test`, seule sur la machine, 15 min). En 1c : 1 169 ; 34 tests de classes supprimées (`User`, `Utilisateur`, contrôleur et dépôts des anciens comptes, claim `modules`, ancien `Droits`) sont partis, ceux de 1g sont arrivés.
+
+Le contrat OpenAPI régénéré est dans `../pointage-agents/openapi/pointic-api.json` (non commité côté front : il le sera avec le client généré, étape F1).
+
+Rien n'est poussé.
+
+
+## Annexe A. Les 93 routes que la Directrice ne fait plus (saisie courante, CDC §13)
+
+Autorisées au super-admin avant 1g, refusées à DIRECTION + ADMIN après. Aucune n'est une lecture ni une décision.
+
+- `DELETE /api/developpement-rh/formations/besoins/{id}`
+- `DELETE /api/developpement-rh/formations/sessions/{sessionId}`
+- `DELETE /api/developpement-rh/formations/{id}`
+- `DELETE /api/developpement-rh/sanctions/{id}`
+- `DELETE /api/employe-complet/by-agent/{agentId}`
+- `DELETE /api/employe-complet/{id}/contrat`
+- `DELETE /api/gestion-personnel/contrats/{id}`
+- `DELETE /api/gestion-personnel/contrats/{id}/fichier`
+- `DELETE /api/gestion-personnel/employes/{id}`
+- `DELETE /api/paie/declarations-sociales/{id}`
+- `DELETE /api/paie/grille-salariale/{id}`
+- `DELETE /api/production-chimie/controle-qualite/grilles/{id}`
+- `DELETE /api/production-chimie/formats-conditionnement/{id}`
+- `DELETE /api/production-chimie/formulations/{id}`
+- `DELETE /api/production-chimie/stock-chimie/matieres-premieres/{id}`
+- `DELETE /api/production-chimie/stock-chimie/matieres-premieres/{id}/fiche-securite`
+- `DELETE /api/stock/plafonds/{id}`
+- `DELETE /api/temps-presences/absences/{id}`
+- `DELETE /api/terrain/controles-terrain/grilles/{id}`
+- `DELETE /api/terrain/interventions/{id}`
+- `DELETE /api/terrain/materiel/{id}`
+- `DELETE /api/terrain/phytosanitaire/applications/{id}`
+- `DELETE /api/terrain/phytosanitaire/produits/{id}`
+- `DELETE /api/terrain/sites-clients/{id}`
+- `PATCH /api/stock/produits/{id}/prix-vente`
+- `PATCH /api/stock/produits/{id}/valorisation`
+- `POST /api/developpement-rh/formations`
+- `POST /api/developpement-rh/formations/besoins`
+- `POST /api/developpement-rh/formations/sessions/{sessionId}/evaluations`
+- `POST /api/developpement-rh/formations/sessions/{sessionId}/participants`
+- `POST /api/developpement-rh/formations/{formationId}/sessions`
+- `POST /api/developpement-rh/sanctions`
+- `POST /api/employe-complet/employe`
+- `POST /api/employe-complet/import-excel`
+- `POST /api/gestion-personnel/contrats`
+- `POST /api/gestion-personnel/contrats/{id}/avenants`
+- `POST /api/gestion-personnel/contrats/{id}/renouveler`
+- `POST /api/gestion-personnel/employes`
+- `POST /api/gestion-personnel/employes/bulk`
+- `POST /api/paie/declarations-sociales`
+- `POST /api/paie/grille-salariale`
+- `POST /api/production-chimie/controle-qualite/controles`
+- `POST /api/production-chimie/controle-qualite/grilles`
+- `POST /api/production-chimie/formats-conditionnement`
+- `POST /api/production-chimie/formulations`
+- `POST /api/production-chimie/formulations/{id}/versions/{numero}/restaurer`
+- `POST /api/production-chimie/stock-chimie/matieres-premieres`
+- `POST /api/production-chimie/stock-chimie/mouvements/ajustement`
+- `POST /api/production-chimie/stock-chimie/mouvements/reception`
+- `POST /api/stock/plafonds`
+- `POST /api/temps-presences/absences`
+- `POST /api/temps-presences/absences/{id}/justificatif`
+- `POST /api/terrain/alertes/{id}/escalader`
+- `POST /api/terrain/alertes/{id}/justifier`
+- `POST /api/terrain/alertes/{id}/traiter`
+- `POST /api/terrain/controles-terrain`
+- `POST /api/terrain/controles-terrain/grilles`
+- `POST /api/terrain/interventions`
+- `POST /api/terrain/materiel`
+- `POST /api/terrain/materiel/maintenance-programmee`
+- `POST /api/terrain/materiel/{materielId}/affecter`
+- `POST /api/terrain/materiel/{materielId}/maintenance`
+- `POST /api/terrain/materiel/{materielId}/panne`
+- `POST /api/terrain/phytosanitaire/applications`
+- `POST /api/terrain/phytosanitaire/produits`
+- `POST /api/terrain/sites-clients`
+- `PUT /api/developpement-rh/formations/besoins/{id}`
+- `PUT /api/developpement-rh/formations/besoins/{id}/statut`
+- `PUT /api/developpement-rh/formations/participations/{participationId}/completion`
+- `PUT /api/developpement-rh/formations/participations/{participationId}/presence`
+- `PUT /api/developpement-rh/formations/sessions/{sessionId}`
+- `PUT /api/developpement-rh/formations/{id}`
+- `PUT /api/developpement-rh/sanctions/{id}`
+- `PUT /api/developpement-rh/sanctions/{id}/statut`
+- `PUT /api/employe-complet/complet/{agentId}`
+- `PUT /api/gestion-personnel/contrats/{id}`
+- `PUT /api/gestion-personnel/contrats/{id}/resilier`
+- `PUT /api/gestion-personnel/employes/{id}`
+- `PUT /api/gestion-personnel/employes/{id}/statut`
+- `PUT /api/paie/declarations-sociales/{id}/transmettre`
+- `PUT /api/paie/grille-salariale/{id}`
+- `PUT /api/production-chimie/controle-qualite/grilles/{id}`
+- `PUT /api/production-chimie/formats-conditionnement/{id}`
+- `PUT /api/production-chimie/formulations/{id}`
+- `PUT /api/production-chimie/stock-chimie/matieres-premieres/{id}`
+- `PUT /api/stock/plafonds/{id}`
+- `PUT /api/temps-presences/absences/{id}`
+- `PUT /api/terrain/controles-terrain/grilles/{id}`
+- `PUT /api/terrain/interventions/{id}`
+- `PUT /api/terrain/materiel/{id}`
+- `PUT /api/terrain/phytosanitaire/applications/{id}`
+- `PUT /api/terrain/phytosanitaire/produits/{id}`
+- `PUT /api/terrain/sites-clients/{id}`
