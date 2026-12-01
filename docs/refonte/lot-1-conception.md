@@ -1,6 +1,6 @@
 # Lot 1 V3 — Conception du socle
 
-Document de conception, rédigé le 23/11/2026 sur la branche `refonte/v3` (backend et frontend). **Aucun code n'a été modifié.** Conception validée le 23/11 avec corrections, intégrées dans la révision ci-dessous. **Révision validée le 24/11 ; la sous-branche 1a est lancée** (`refonte/v3-1a-socle-technique`, compte rendu dans `docs/refonte/1a-socle-technique.md`). **Correction du 24/11, au lancement de 1b : pas d'accès au VPS** (Q16, R.1) ; toute opération serveur est livrée comme procédure écrite pour l'administrateur du serveur (`docs/exploitation/`). **Réponses du 01/12 :** Q4 (commercialisation laissée de côté, D16 figée : une base par entreprise) et Q16 précisée (le serveur est administré par un **prestataire**, destinataire de toutes les procédures de `docs/exploitation/`), photo au pointage (« jamais ») et Q10 (sans objet).
+Document de conception, rédigé le 23/11/2026 sur la branche `refonte/v3` (backend et frontend). **Aucun code n'a été modifié.** Conception validée le 23/11 avec corrections, intégrées dans la révision ci-dessous. **Révision validée le 24/11 ; la sous-branche 1a est lancée** (`refonte/v3-1a-socle-technique`, compte rendu dans `docs/refonte/1a-socle-technique.md`). **Correction du 24/11, au lancement de 1b : pas d'accès au VPS** (Q16, R.1) ; toute opération serveur est livrée comme procédure écrite pour l'administrateur du serveur (`docs/exploitation/`). **Réponses du 01/12 :** Q4 (commercialisation laissée de côté, D16 figée : une base par entreprise) et Q16 précisée (le serveur est administré par un **prestataire**, destinataire de toutes les procédures de `docs/exploitation/`), photo au pointage (« jamais »), Q10 (sans objet), Q1 et Q2 (le compte super-admin actuel est celui de la Directrice Générale : il reçoit DIRECTION + ADMIN, sans profil transitoire ; délégation des validations et de l'administration), Q3 (fournisseur SMS choisi plus tard, avant la mise en service) et Q8 (durées du CDC acceptées).
 
 ## Révision du 23/11
 
@@ -10,11 +10,13 @@ Le CDC est désormais versionné (`docs/cdc/PointIC_CDC.pdf`, version texte `doc
 
 | Question | Réponse retenue | Source | Effet dans ce document |
 |---|---|---|---|
+| Q1 / Q2 Profils de la Direction, administrateur | **Le compte super-admin actuel (`login`, seedé par `DataLoader`) est celui de la Directrice Générale** ; il n'existe pas de compte technique à part. Elle porte les deux profils, **DIRECTION et ADMIN**, sur ce compte. Elle peut déléguer : ses validations par **délégation datée** (D10) ; l'administration en **attribuant le profil ADMIN** à un autre compte, créé à partir d'une fiche du Personnel ou compte EXTERNE avec date de fin (seul un compte DIRECTION le peut, D9). | votre réponse du 01/12, corrigée le 01/12 | D9 : à la migration (1g), ce compte reçoit DIRECTION + ADMIN ; **aucun profil transitoire `MIGRE-SUPERADMIN`**. Passage voulu de « tout faire » au profil DIRECTION du CDC plus ADMIN, exclu de la règle « décisions identiques » de `MigrationDroitsIT` avec un test dédié. Gardes : un ADMIN désigné n'attribue ni ADMIN ni DIRECTION ; toujours au moins un compte DIRECTION actif (409). 1c et 1g ne sont plus bloquées. |
+| Q3 Passerelle SMS | **Fournisseur choisi plus tard.** Le fournisseur factice reste en développement ; le choix est **requis avant la mise en service** (double authentification). | votre réponse du 01/12 | D9, D11 : rien ne change en développement ; 1k et 1m sont livrables avec le factice, leur mise en production attend le choix. |
 | Q4 Commercialisation, multi-entreprises | **Commercialisation laissée de côté pour le moment.** D16 reste « une base par entreprise », sans autre travail multi-entreprises ; les valeurs propres à Cleanic restent des paramètres. | votre réponse du 01/12 | D16 figée telle quelle. 1c n'est plus bloquée par Q4. Aucun `entrepriseId`, aucun autre chantier multi-entreprises au lot 1. |
 | Q5 Magasins | Plusieurs magasins : central, atelier de production, stock déporté sur site si besoin ; transfert entre magasins par bon. Un seul stock dans PointIC, le magasin de l'Industrie en est une vue. | CDC §8.1 « Magasins », §8 intro | Nouveau référentiel `magasins` (D8). Un magasin n'est pas un site : un stock déporté est un magasin de type `DEPORTE` rattaché à un `siteId`. Bascule des soldes sur `magasinId` et bons de transfert : lot 3. |
 | Q6 Sites | `SiteClient` = le « local » du CDC : unité servie, porteuse d'un QR de pointage et d'un QR d'appréciation, effectif prévu par local et par jour, rattachée à un client (et à un contrat). Pas de niveau « agence » supplémentaire. | CDC §6.1 « QR code », §6.2 « Contrôles », §3 référentiels, votre correction | D8 : champ `type` retiré du site, `clientId` obligatoire. §3.2 : les libellés « Agence … » des affectations RH se rattachent à un local par le fichier de décisions, sans objet agence. |
 | Q7 Numérotation | Format `DEV-2026-0001` : type, exercice, compteur sur **4 chiffres minimum** (le compteur s'allonge au-delà de 9999). Exercice = année civile. Numérotation continue, par type et par exercice. | CDC §3 « Services communs », §14 « Intégrité comptable », votre correction | D4 réécrit. Codes de type repris du CDC (`DEV`, `FAC`, `BS`, `BE`, `OF`, `LOT`, `DD`, `BC`, `BCA`, `CHQ`). Les nouvelles séries partent de `0001` ; les références existantes restent telles quelles. 1b n'est plus bloquée. |
-| Q8 Conservation (en partie) | Pièces et écritures : 10 ans (Acte uniforme OHADA), dans une archive longue durée distincte de la sauvegarde. GPS et photos de pointage : 12 mois (exemple déclaré à la CDP) ; la photo est retirée le 01/12 (aucune photo au pointage), seules les positions GPS restent à 12 mois. Justificatifs médicaux : durée de l'absence plus le délai légal. Sanctions : selon le Code du travail. Puis purge ou anonymisation tracée. Sauvegarde quotidienne, conservée 30 jours, copie hors du serveur principal, restauration testée chaque trimestre. | CDC §14 « Conservation et archivage », « Sauvegarde », « Données personnelles » | D15 réécrit. **Reste à la Direction** : les autres durées (ex-employés, candidats, journaux), la déclaration à la CDP, le lieu d'hébergement, avec son conseil juridique (CDC §16). |
+| Q8 Conservation (en partie) | **La Direction accepte les durées du CDC (01/12)** : pièces et écritures 10 ans, positions GPS 12 mois ; les autres durées restent à fixer. Pièces et écritures : 10 ans (Acte uniforme OHADA), dans une archive longue durée distincte de la sauvegarde. GPS et photos de pointage : 12 mois (exemple déclaré à la CDP) ; la photo est retirée le 01/12 (aucune photo au pointage), seules les positions GPS restent à 12 mois. Justificatifs médicaux : durée de l'absence plus le délai légal. Sanctions : selon le Code du travail. Puis purge ou anonymisation tracée. Sauvegarde quotidienne, conservée 30 jours, copie hors du serveur principal, restauration testée chaque trimestre. | CDC §14 « Conservation et archivage », « Sauvegarde », « Données personnelles » | D15 réécrit. **Reste à la Direction** : les autres durées (ex-employés, candidats, journaux), la déclaration à la CDP, le lieu d'hébergement, avec son conseil juridique (CDC §16). |
 | Q9 Code agent | Code à 4 chiffres **choisi par l'agent** à la première connexion ; le SMS porte un **code d'activation** ; compte lié à **un seul téléphone** ; ce compte servira au pointage QR (lot 2), le PIN de kiosque disparaîtra. | CDC §13.2, §14 « Connexion des agents », §6.3 « Anti-fraude », votre correction | D11 réécrit, avec l'appareil lié et le pointage QR anticipés sans être implémentés. |
 | Photo au pointage | **Jamais.** Le mécanisme anti-fraude actuel (QR par agence + GPS + verrou par téléphone, branches `feature/pointage-qr-agence` et `fix/pointage-telephone-autre-agent`) est conservé et sera intégré à `refonte/v3` au lot 2. Un pointage **sans GPS est accepté** et marqué « à vérifier » pour le superviseur. | CDC §6.3, §16 ; votre décision du 01/12 | D11 (anticipation du lot 2) complété ; D15 : la photo sort de la catégorie de conservation, seules les positions GPS restent à 12 mois. |
 | Q10 Saisie des sites, clients et contrats | **Sans objet.** Rien n'est mis en service avant la fin de tous les modules : la répartition du CDC s'applique dès le départ (le Commercial crée client, contrat et site ; l'Exploitation complète GPS, rayon, horaires et QR). Pendant le développement, le super-admin crée ces fiches. | CDC §3, §6.1 ; votre réponse du 01/12 | D8 (site) et 1d : plus de solution transitoire ; 1d n'est plus bloquée par Q10. |
@@ -31,7 +33,7 @@ Le CDC est désormais versionné (`docs/cdc/PointIC_CDC.pdf`, version texte `doc
 
 ### R.2 Autres corrections
 
-1. **Profils DIRECTION et ADMIN distincts** (D9). `DIRECTION` est un profil métier : tout en lecture, validation finale, tous les droits sensibles (CDC §13). `ADMIN` est un profil technique : comptes, profils, circuits, seuils et listes, imports, journal des accès (CDC §13.4, §5.7), sans aucun droit métier, sans droit sensible, jamais valideur. Le compte SUPERADMIN actuel reçoit un profil transitoire `MIGRE-SUPERADMIN` qui reproduit ses droits d'aujourd'hui, jusqu'à la réponse à Q1.
+1. **Profils DIRECTION et ADMIN distincts** (D9). `DIRECTION` est un profil métier : tout en lecture, validation finale, tous les droits sensibles (CDC §13). `ADMIN` est un profil technique : comptes, profils, circuits, seuils et listes, imports, journal des accès (CDC §13.4, §5.7), sans aucun droit métier, sans droit sensible, jamais valideur. Le compte SUPERADMIN actuel, qui est celui de la Directrice Générale, reçoit **DIRECTION + ADMIN** à la migration (décision du 01/12, Q1/Q2) ; aucun profil transitoire n'est créé.
 2. **D7 : dates d'effet passées interdites hors migration.** Seule une ChangeUnit peut écrire une version de date d'effet passée. Le niveau VALIDATION pour une date passée disparaît.
 3. **Propriétaire des fournisseurs : les Finances** (CDC §3, §8.1 « Fournisseurs »), et non Stock / Achats. Le Stock y ajoute délais constatés et évaluation annuelle.
 4. **Périmètre du compte** (sites, magasin), cité par le CDC §13.1 : ajouté à `comptes` (D9).
@@ -47,7 +49,7 @@ Le CDC est désormais versionné (`docs/cdc/PointIC_CDC.pdf`, version texte `doc
 
 ### R.4 Questions restantes
 
-Pour la Direction : **Q1, Q2, Q3, Q8 (reste)** (Q4 tranchée le 01/12 : commercialisation laissée de côté, D16 figée ; Q10 sans objet le 01/12 ; photo au pointage : jamais, 01/12). Plus aucune pour vous : Q16 est tranchée le 24/11 et précisée le 01/12 (R.1). **Contrainte permanente : pas d'accès au VPS.** Toute opération serveur est une procédure écrite (`docs/exploitation/`) pour le **prestataire qui administre le serveur** : vous la lui transmettez, avec les résultats attendus, et nous renvoyez ses résultats ; aucun critère d'acceptation ni aucune étape de développement n'en dépend. Voir §5.
+Pour la Direction : **plus aucune question ne bloque le développement** (réponses du 01/12 : Q1, Q2, Q3, Q4, Q8 en partie, Q10, photo au pointage). Restent à fournir : le **choix du fournisseur SMS** (Q3), requis avant la mise en service, et les **autres durées de conservation** (Q8, reste). Plus aucune pour vous : Q16 est tranchée le 24/11 et précisée le 01/12 (R.1). **Contrainte permanente : pas d'accès au VPS.** Toute opération serveur est une procédure écrite (`docs/exploitation/`) pour le **prestataire qui administre le serveur** : vous la lui transmettez, avec les résultats attendus, et nous renvoyez ses résultats ; aucun critère d'acceptation ni aucune étape de développement n'en dépend. Voir §5.
 
 ## 0. Cadre
 
@@ -291,7 +293,7 @@ Des valeurs vivent aussi dans `application.yml` (`rh.pointage.tolerance-retard-m
 6. **Écrans de module conservés et datés** (barème des congés, escalade Terrain, méthode globale de valorisation) en plus de « Seuils et listes » (CDC §13.4 : les paramètres métier restent aussi dans leur module). Leur enregistrement écrit une version datée, avec motif.
 7. **Index des listes dans une ChangeUnit `0111`**, distincte de `0110` (index des paramètres).
 8. **Barème des congés lu par exercice** : l'exercice N lit le barème en vigueur au `min(aujourd'hui, 31/12/N)`, et non à la date de création d'une pièce. Les exercices clos ne changent plus.
-9. **Saisie réservée au super-admin** jusqu'à 1g (Q2 ouverte ; Q4 tranchée le 01/12) : le droit `parametres.seuils` est déclaré, pas encore branché.
+9. **Saisie réservée au super-admin** jusqu'à 1g : le droit `parametres.seuils` est déclaré, pas encore branché. Q2 tranchée le 01/12 : en 1g, la saisie passe au profil ADMIN (la Directrice Générale, ou le compte à qui elle l'attribue) ; Q4 tranchée le 01/12.
 10. **Jours fériés** : ils restent dans `rh_jours_feries`, avec une annulation tracée (motif, audit) qui remplace la suppression, au lieu d'un portage en liste de choix (décision du 27/11/2026).
 
 ### D8 — Référentiels uniques
@@ -349,7 +351,12 @@ Points particuliers :
 - **Profils de départ** (seed, modifiables ensuite) : ceux du CDC §13 (Direction Générale, Responsable de module, Superviseur terrain, Agent, Chimiste, Magasinier, Commercial, Caissier, Comptable, Expert-comptable ou auditeur), plus `ADMIN`. Deux profils sont structurants :
   - **`DIRECTION`** (nature METIER) : LECTURE sur toutes les sous-rubriques, les 5 droits sensibles, dont `VALIDER_EN_DERNIER`, et double authentification. Elle valide par les étapes « Direction » des circuits (D10), pas par un niveau `TOUT` : le CDC §13 dit « Tout, en lecture. Validation finale ».
   - **`ADMIN`** (nature TECHNIQUE) : `TOUT` sur `parametres.*` (utilisateurs, profils et droits, circuits, seuils et listes, imports et modèles, journal des accès, CDC §13.4) et sur le paramétrage d'entreprise (CDC §5.7), `AUCUN` sur tout le reste, aucun droit sensible. Il n'est jamais valideur d'une pièce métier : un circuit refuse une étape qui désigne un profil TECHNIQUE.
-  - **Garde-fous** (testés) : un compte ne modifie jamais ses propres profils, droits ou périmètre ; seul un compte DIRECTION peut attribuer le profil DIRECTION ou un droit sensible ; chaque changement de droit va au journal des accès (CDC §13.1).
+  - **Garde-fous** (testés) :
+    - un compte ne modifie jamais ses propres profils, droits ou périmètre ;
+    - seul un compte DIRECTION peut attribuer ou retirer le profil DIRECTION, **le profil ADMIN** ou un droit sensible ; un compte ADMIN désigné (sans DIRECTION) ne peut attribuer ni ADMIN ni DIRECTION ;
+    - **il reste toujours au moins un compte DIRECTION actif** : toute désactivation de compte ou tout retrait de profil qui ferait tomber ce nombre à zéro est refusé (**409**) ;
+    - chaque changement de droit va au journal des accès (CDC §13.1).
+  - **Compte de la Directrice Générale et délégation** (Q1/Q2, décision du 01/12) : le compte super-admin actuel est le sien ; il porte **DIRECTION + ADMIN**. Elle délègue ses validations par délégation datée (D10). Elle délègue l'administration en créant un compte, à partir d'une fiche du Personnel ou en compte EXTERNE avec date de fin, et en lui attribuant le profil ADMIN, qu'elle peut lui retirer ensuite.
 - **Catalogue des sous-rubriques** en code (`CatalogueDroits`), généré à partir des sous-modules actuels (19 RH, 27 Stock, 9 Terrain, 7 Chimie) plus `parametres.*` et `referentiels.*`.
 - **API de contrôle** (évolution de `Droits`) :
   - `@droits.peut('stock.bonsSortie', 'SAISIE')` ;
@@ -367,11 +374,11 @@ Points particuliers :
 - **Migration** :
   1. chaque `utilisateur` devient un `comptes` (même id), relié au dossier par e-mail **exact et unique** ; sinon il part au rapport (§3.1) ;
   2. chaque combinaison distincte de drapeaux devient un profil `MIGRE-<n>` : drapeau vrai donne `SAISIE`, sauf les sous-rubriques de lecture pure (tableaux de bord, analyses), qui donnent `LECTURE` ;
-  3. rôles : `CONTROLEUR_STOCK` → `VALIDATION` sur `stock.bonsEntree`/`bonsSortie`/`inventaires` ; `RH` → `TOUT` sur `rh.*` ; `SUPERADMIN` (`login`) → profil **transitoire** `MIGRE-SUPERADMIN` (`TOUT` partout + tous les droits sensibles), qui reproduit exactement ses droits d'aujourd'hui. À la réponse de Q1, ce compte reçoit `DIRECTION`, `ADMIN` ou les deux, et le profil transitoire est désactivé (opération tracée, pas une migration) ;
-  4. test `MigrationDroitsIT` : pour chaque compte d'un jeu représentatif et chaque route de `DroitsModulesSecuriteIT`, la décision avant et après migration est **identique**.
+  3. rôles : `CONTROLEUR_STOCK` → `VALIDATION` sur `stock.bonsEntree`/`bonsSortie`/`inventaires` ; `RH` → `TOUT` sur `rh.*` ; `SUPERADMIN` (`login`), qui est le compte de la Directrice Générale (Q1/Q2, 01/12) → profils **`DIRECTION` + `ADMIN`** ; aucun profil transitoire n'est créé. **Changement voulu** : ce compte passe de « tout faire » (SUPERADMIN) au profil DIRECTION du CDC (tout en lecture, validation finale) plus ADMIN (paramétrage et comptes) ;
+  4. test `MigrationDroitsIT` : pour chaque compte d'un jeu représentatif et chaque route de `DroitsModulesSecuriteIT`, la décision avant et après migration est **identique**, **sauf pour le compte de la Directrice**, exclu de cette règle. Un test dédié vérifie ses nouveaux droits : lecture partout, aucune écriture métier, paramétrage et gestion des comptes autorisés, les 5 droits sensibles présents.
 - **JWT** : il ne porte plus `modules`, seulement `sub`, `type` et `employeId`. Le front lit `GET /api/moi/droits`, utilisé par la sidebar et `module.guard.ts`.
 - **F018** : déconnexion après inactivité (paramètre, 30 min proposées), jeton de rafraîchissement en cookie HttpOnly (rotation, révocation à la désactivation), durée du jeton d'accès ramenée à 15 min.
-- **Double authentification** (Q14, CDC §14 : « pour la Direction et les Finances ») : exigée pour tout compte dont un profil porte `doubleAuthentification` (seed : DIRECTION, Responsable Finances, Comptable, Caissier). Après le mot de passe, un code à usage unique de 6 chiffres part par SMS au téléphone du compte (5 min de validité, 3 essais, puis blocage D6) ; le jeton n'est émis qu'après ce code. Le modèle et l'étape de connexion sont posés en 1g ; l'envoi passe par `FournisseurSms`, donc la fonction est livrée en **1k**. En prod, elle n'est activable qu'avec un vrai fournisseur (Q3).
+- **Double authentification** (Q14, CDC §14 : « pour la Direction et les Finances ») : exigée pour tout compte dont un profil porte `doubleAuthentification` (seed : DIRECTION, Responsable Finances, Comptable, Caissier). Après le mot de passe, un code à usage unique de 6 chiffres part par SMS au téléphone du compte (5 min de validité, 3 essais, puis blocage D6) ; le jeton n'est émis qu'après ce code. Le modèle et l'étape de connexion sont posés en 1g ; l'envoi passe par `FournisseurSms`, donc la fonction est livrée en **1k**. En prod, elle n'est activable qu'avec un vrai fournisseur : la Direction le choisira plus tard, et ce choix est requis avant la mise en service (Q3, 01/12).
 
 **Écarté.** RBAC Spring par `hasAuthority` sur des chaînes : les niveaux ordonnés et le masquage ne s'y expriment pas ; garder les deux collections de comptes : c'est la source de la duplication du mot de passe (audit §5.6).
 
@@ -402,7 +409,7 @@ Le CDC §13 « Circuits de validation » est la **référence unique** des circu
   4. un profil de nature TECHNIQUE (ADMIN) n'est jamais valideur ;
   5. refus = motif obligatoire (au moins 10 caractères, comme `MOTIF_REFUS_MIN_LENGTH` de `CongeWorkflowService`).
 - **Réglage de départ** (Q13), seedé depuis le tableau du CDC §13 : Direction `TOUJOURS` sur toutes les pièces, sauf les congés (`JAMAIS`). Seuil « montant au-dessus duquel la Direction valide » : 0 F (CDC §13.4). Les seuils réels des pièces financières (bon de caisse, demande de dépense, chèque) restent à fixer par la Direction (CDC §16) et se règlent au lot 4, sans développement.
-- **`delegations`** : `{delegantCompteId, delegataireCompteId, typesPiece[], dateDebut, dateFin, motif, creePar}`. Chevauchements autorisés, délégation de délégation interdite. Tout est journalisé (D6).
+- **`delegations`** : `{delegantCompteId, delegataireCompteId, typesPiece[], dateDebut, dateFin, motif, creePar}`. Chevauchements autorisés, délégation de délégation interdite. Tout est journalisé (D6). C'est par ce moyen que la Directrice Générale délègue ses validations, étape Direction comprise (Q1/Q2, 01/12) ; la décision du délégataire porte `pourLeCompteDe`.
 - **`instances_validation`** : `{pieceType, pieceId, circuitId, circuitVersion, etapeCourante, statut, decisions: [{etape, compteId, pourLeCompteDe? (délégation), decision, motif, le}]}`.
 - **API commune** :
   - `GET /api/validations/a-traiter` (vue agrégée, base de F030 au lot 11) ;
@@ -429,7 +436,7 @@ Le CDC tranche le mode de connexion (Q9) : « l'agent s'y connecte avec son num�
 - Interface **`FournisseurSms`** (`ResultatEnvoi envoyer(String numeroE164, String message, String reference)`) :
   - implémentation **`FournisseurSmsFactice`** active par défaut (`sms.fournisseur=factice`) : elle écrit dans `sms_envoyes` (numéro, message, date) et **n'envoie rien**. Un écran de développement, profil non-prod et droit `parametres.journaux`, affiche les SMS « envoyés » ;
   - en prod, le démarrage est refusé si `sms.fournisseur=factice` sans drapeau explicite, sur le modèle de `SecretsRequisVerificateur` ;
-  - la passerelle de l'opérateur viendra dans une classe à part, choisie par propriété (Q3). WhatsApp serait une seconde implémentation de la même interface.
+  - la passerelle de l'opérateur viendra dans une classe à part, choisie par propriété. Q3 tranchée le 01/12 : la Direction choisira le fournisseur plus tard, avant la mise en service ; d'ici là, tout se développe et se recette avec le fournisseur factice. WhatsApp serait une seconde implémentation de la même interface.
 - **Envoi** toujours via notifications et outbox (D14), jamais dans la transaction. Nouvel essai géré par le dispatcher. Le texte d'un SMS ne contient jamais le code de connexion choisi, seulement un code d'activation.
 - **Cycle de vie du compte agent** :
   1. **Création** : la RH crée le dossier, ou l'importe (D13). L'événement `EmployeCree` crée le compte `AGENT` (CDC §13.1 : « son compte Agent est créé tout seul »), état `EN_ATTENTE_ACTIVATION`, profil `AGENT` (seul droit `monEspace.*` en LECTURE, données de l'agent seulement).
@@ -535,8 +542,8 @@ Il n'existe ni annulation d'import (F015), ni export Word, ni filtrage des expor
 
   | Catégorie | Durée de départ | Source | Au terme |
   |---|---|---|---|
-  | Pièces de gestion et écritures comptables | 10 ans après la clôture de l'exercice | CDC §14 (Acte uniforme OHADA relatif au droit comptable) | archive longue durée, jamais purgées avant |
-  | Positions GPS de pointage | 12 mois | CDC §14 (exemple déclaré à la CDP) | GPS tronqué |
+  | Pièces de gestion et écritures comptables | 10 ans après la clôture de l'exercice (**acceptée par la Direction le 01/12**) | CDC §14 (Acte uniforme OHADA relatif au droit comptable) | archive longue durée, jamais purgées avant |
+  | Positions GPS de pointage | 12 mois (**acceptée par la Direction le 01/12**) | CDC §14 (exemple déclaré à la CDP) | GPS tronqué |
   | Justificatifs médicaux | durée de l'absence + délai légal (**délai à fournir** par le conseil juridique) | CDC §14 | fichier effacé, absence conservée sans motif médical |
   | Sanctions | selon le Code du travail (**durée à fournir**) | CDC §14, §5.10 | anonymisation |
   | Ex-employés (identité, contrat, paie), candidats, journaux d'accès et d'audit | **à fixer** par la Direction (Q8, reste) | — | anonymisation |
@@ -670,7 +677,7 @@ Algorithme, pour chaque document de `employes_complet`, puis de `employes` :
 
 Doublons internes de `dossiers_employes` (index uniques jamais créés, D3) : la recherche de doublons sur `matricule`, `agentId` et téléphone **précède** tout, sous la forme d'un rapport et de décisions humaines.
 
-**Comptes ↔ dossiers** : `utilisateur.email` normalisé = `dossier.email` normalisé, avec exactement un dossier. Sinon le rapport conduit à une décision (`LIER` à un dossier, ou compte `TECHNIQUE` / `EXTERNE` sans employé). Le compte SUPERADMIN de `login` (`diarra.niang@…`, `DataLoader.seedSuperadmin`) est relié à son dossier s'il existe, sinon il devient un compte `INTERNE` à relier ; ses profils finaux dépendent de Q1 (D9, profil transitoire).
+**Comptes ↔ dossiers** : `utilisateur.email` normalisé = `dossier.email` normalisé, avec exactement un dossier. Sinon le rapport conduit à une décision (`LIER` à un dossier, ou compte `TECHNIQUE` / `EXTERNE` sans employé). Le compte SUPERADMIN de `login` (`diarra.niang@…`, `DataLoader.seedSuperadmin`) est celui de la Directrice Générale (Q1/Q2, 01/12). Il est relié à son dossier s'il existe, sinon il part au rapport comme compte `INTERNE` à relier. Il reçoit les profils DIRECTION + ADMIN, sans profil transitoire (D9).
 
 Vérification : tout compte INTERNE ou AGENT a un `employeId` valide ; chaque id de `employes_complet` et `employes` figure dans un `idsHistoriques` ou dans une décision `IGNORER` ; les `employeId` des pièces RH, des affectations terrain et des bons pointent tous vers un dossier.
 
@@ -834,7 +841,7 @@ Chaque sous-branche est créée depuis `refonte/v3` et fusionnée dans `refonte/
   - écran « Seuils et listes » avec spec de composant ;
   - `AucuneValeurCleanicTest` : aucune chaîne « Cleanic » dans `back:` hors paramètres par défaut et seeds `demo`.
 - **Taille** : M.
-- **Bloquée par** : Q2 (administrateur du paramétrage). Q4 tranchée le 01/12 : D16 figée (une base par entreprise).
+- **Bloquée par** : aucune (Q2 tranchée le 01/12 : le profil ADMIN est porté par la Directrice Générale, qui peut l'attribuer ; Q4 tranchée le 01/12 : D16 figée, une base par entreprise).
 
 ### 1g — Comptes, profils, droits à 5 niveaux, masquage, journal des connexions
 
@@ -842,19 +849,23 @@ Chaque sous-branche est créée depuis `refonte/v3` et fusionnée dans `refonte/
 - **Lignes** : F010, F011, F012, F018.
 - **Dépendances** : 1b, 1c.
 - **Critères d'acceptation** :
-  - `MigrationDroitsIT` : décisions identiques avant et après migration, pour toutes les routes de `DroitsModulesSecuriteIT` ;
+  - `MigrationDroitsIT` : décisions identiques avant et après migration, pour toutes les routes de `DroitsModulesSecuriteIT`, **sauf pour le compte de la Directrice** (SUPERADMIN actuel), exclu de cette règle ; un test dédié vérifie ses nouveaux droits DIRECTION + ADMIN (lecture partout, aucune écriture métier, paramétrage et comptes autorisés, droits sensibles présents) ;
   - `NiveauxDroitsIT` : LECTURE refusée en écriture (403), SAISIE refusée en validation, TOUT autorise l'annulation ;
   - `MasquageSerialisationTest` : champ `@Sensible` à `null` et listé dans `_masques` sans le droit ;
   - `EmployeSortiIT` : sortie d'un employé, compte désactivé, jeton suivant en 403 ;
   - `VerrouillageConnexionIT` : **3** échecs, verrouillage, journal ;
-  - `ProfilsDirectionAdminIT` : ADMIN gère comptes et profils mais reçoit 403 sur toute route métier ; DIRECTION lit tout et n'écrit nulle part ; un compte ne modifie pas ses propres droits ; seul un compte DIRECTION attribue DIRECTION ou un droit sensible ;
+  - `ProfilsDirectionAdminIT` : ADMIN gère comptes et profils mais reçoit 403 sur toute route métier ; DIRECTION lit tout et n'écrit nulle part ; un compte ne modifie pas ses propres droits ; seul un compte DIRECTION attribue DIRECTION, ADMIN ou un droit sensible. Et aussi :
+    - le compte de la Directrice crée un compte à partir d'une fiche du Personnel, ou un compte EXTERNE avec date de fin, et lui attribue puis retire le profil ADMIN ;
+    - un compte ADMIN désigné qui tente d'attribuer ADMIN ou DIRECTION est refusé ;
+    - désactiver le dernier compte DIRECTION actif, ou lui retirer ce profil, renvoie **409** ;
+    - après migration, le compte de la Directrice porte DIRECTION + ADMIN et aucun profil `MIGRE-*` ne reproduit l'ancien SUPERADMIN ;
   - `PerimetreIT` : un superviseur ne voit que les sites et agents de son périmètre ;
   - `DonneesSanteIT` : motif médical visible par la RH et l'intéressé, « absent » pour les autres ;
   - `RafraichissementJetonIT` ;
   - les tests du lot 0 (`SecuriteITBase` et suivants) restent verts ;
   - front : écrans Profils et Comptes avec specs ; sidebar et `module.guard.ts` alimentés par `/api/moi/droits`.
 - **Taille** : L.
-- **Bloquée par** : Q2 (qui reçoit le profil ADMIN). Q1 ne bloque pas : le profil transitoire `MIGRE-SUPERADMIN` garde l'existant jusqu'à la réponse.
+- **Bloquée par** : aucune (Q1 et Q2 tranchées le 01/12 : la Directrice Générale porte DIRECTION + ADMIN).
 
 ### 1d — Référentiels employé et site (+ migration)
 
@@ -929,7 +940,7 @@ Chaque sous-branche est créée depuis `refonte/v3` et fusionnée dans `refonte/
   - démarrage prod refusé en `factice` sans drapeau ;
   - cloche du header avec spec ; abonnements front morts retirés.
 - **Taille** : M.
-- **Bloquée par** : Q3 pour le vrai fournisseur, pas pour la livraison.
+- **Bloquée par** : aucune pour la livraison. Le vrai fournisseur, choisi plus tard par la Direction (Q3, 01/12), est requis avant la mise en service.
 
 ### 1h — Moteur de circuits de validation
 
@@ -944,7 +955,7 @@ Chaque sous-branche est créée depuis `refonte/v3` et fusionnée dans `refonte/
   - `GET /api/validations/a-traiter` agrégé congés + bons ;
   - écran de paramétrage des circuits et délégations avec spec.
 - **Taille** : L.
-- **Bloquée par** : aucune (Q13 tranchée par le CDC §13). Q1 désigne qui porte le profil DIRECTION, sans bloquer le moteur.
+- **Bloquée par** : aucune (Q13 tranchée par le CDC §13 ; Q1 tranchée le 01/12 : la Directrice Générale porte DIRECTION et délègue ses validations par `delegations`).
 
 ### 1j — Import / export génériques et écrans allégés
 
@@ -974,7 +985,7 @@ Chaque sous-branche est créée depuis `refonte/v3` et fusionnée dans `refonte/
   - `ConnexionAgentIT` : **3** échecs, verrouillage ; bon code signé par un autre appareil refusé et journalisé ; défi rejoué refusé ; code oublié avec réponse identique ; réinitialisation de l'appareil par la RH ;
   - front : écran de connexion agent et Mon espace (profil, planning, soldes, bulletins validés) avec specs.
 - **Taille** : M.
-- **Bloquée par** : Q3 (en production seulement). Q9 tranchée par le CDC.
+- **Bloquée par** : aucune pour la livraison (fournisseur factice). Le choix du fournisseur SMS (Q3, 01/12 : plus tard) est requis avant la mise en service. Q9 tranchée par le CDC.
 
 ### 1l — Données personnelles, sauvegardes
 
@@ -986,7 +997,7 @@ Chaque sous-branche est créée depuis `refonte/v3` et fusionnée dans `refonte/
   - scripts `ops/sauvegarde/` testés en local (dump, chiffrement, restauration dans un conteneur, contrôles) ;
   - procédure `docs/exploitation/sauvegarde.md` destinée à l'administrateur du serveur, avec les résultats à renvoyer ; aucun critère ne dépend de sa mise en service (pas d'accès au VPS, Q16).
 - **Taille** : M.
-- **Bloquée par** : Q8 pour les durées encore « à fixer » (le moteur est livré, la catégorie reste inactive). Q16 tranchée : pas de stockage hors serveur, donc la copie hors site du CDC §14 n'est pas livrée (risque signalé).
+- **Bloquée par** : Q8 pour les durées encore « à fixer » seulement (le moteur est livré, ces catégories restent inactives) ; les durées du CDC (pièces 10 ans, positions GPS 12 mois) sont acceptées par la Direction le 01/12. Q16 tranchée : pas de stockage hors serveur, donc la copie hors site du CDC §14 n'est pas livrée (risque signalé).
 
 ### Récapitulatif des lignes de la checklist
 
@@ -1012,10 +1023,12 @@ Chaque sous-branche est créée depuis `refonte/v3` et fusionnée dans `refonte/
 
 | # | Question | Ce que le CDC en dit déjà | Bloque |
 |---|---|---|---|
-| Q1 | Le SUPERADMIN actuel (`diarra.niang@…`) reçoit-il le profil DIRECTION, le profil ADMIN, ou les deux ? Qui d'autre a le profil DIRECTION ? | Profil « Direction Générale » : tout en lecture, validation finale, tous les droits sensibles (§13) | Rien : le profil transitoire `MIGRE-SUPERADMIN` garde l'existant ; la réponse règle l'attribution finale (1g, 1h) |
-| Q2 | Qui administre Paramètres et accès (profil ADMIN) : la Directrice Générale seule, ou un administrateur qu'elle désigne ? | « réservé à la Direction (ou à un administrateur qu'elle désigne) » (§13.1) ; question ouverte au §16 | 1c, 1g |
-| Q3 | Quelle passerelle SMS, avec quel budget mensuel, quel nom d'expéditeur et quel engagement de délivrabilité ? SMS seul, ou SMS et WhatsApp ? | « passerelle SMS d'un opérateur sénégalais (WhatsApp en option, à trancher) » (§14) ; « coût des SMS à prévoir au budget » (§14) ; question ouverte au §16 | 1k et 1m **en production** seulement (le fournisseur factice suffit au développement et à la recette en test) ; double authentification en production |
-| Q8 (reste) | Durées de conservation des ex-employés (identité, contrat, paie), des candidats, des journaux d'accès et d'audit ; délai légal des justificatifs médicaux ; durée des sanctions ; déclaration à la CDP et lieu d'hébergement | 10 ans pour les pièces et écritures, 12 mois pour le GPS et les photos de pointage (§14) ; conseil juridique à consulter (§16) | 1l (les catégories sans durée restent inactives) |
+Plus aucune question ne bloque le développement. Restent deux éléments à fournir :
+
+| # | À fournir | Ce que le CDC en dit déjà | Bloque |
+|---|---|---|---|
+| Q3 | Choix du fournisseur SMS (passerelle, budget mensuel, nom d'expéditeur, délivrabilité ; WhatsApp ou non). Décision du 01/12 : choisi plus tard, **requis avant la mise en service** | « passerelle SMS d'un opérateur sénégalais (WhatsApp en option, à trancher) » (§14) ; « coût des SMS à prévoir au budget » (§14) | Rien en développement (le fournisseur factice suffit) ; la mise en service de 1k, 1m et de la double authentification |
+| Q8 (reste) | Durées de conservation des ex-employés (identité, contrat, paie), des candidats, des journaux d'accès et d'audit ; délai légal des justificatifs médicaux ; durée des sanctions ; déclaration à la CDP et lieu d'hébergement. Les durées du CDC (pièces 10 ans, GPS 12 mois) sont acceptées le 01/12 | Conseil juridique à consulter (§16) | 1l (les catégories sans durée restent inactives) |
 
 ### 5.2 Pour vous
 
@@ -1025,7 +1038,7 @@ Aucune. Q16 (accès au VPS, stockage hors serveur) est tranchée le 24/11 (R.1) 
 
 ### 5.3 Questions closes
 
-Q5, Q6, Q7, Q9, Q11, Q12, Q13, Q14, Q15 (tranchées par le CDC et vos corrections), Q-A, Q-B, Q-C, Q-D, Q4, Q10, photo au pointage, Q16 (vos réponses ; Q10 sans objet le 01/12 ; photo au pointage : jamais, le 01/12 ; Q16 corrigée le 24/11 : pas d'accès au VPS, précisée le 01/12 : serveur administré par un prestataire ; Q4 le 01/12 : commercialisation laissée de côté, une base par entreprise). Détail et sources : « Révision du 23/11 », R.1.
+Q5, Q6, Q7, Q9, Q11, Q12, Q13, Q14, Q15 (tranchées par le CDC et vos corrections), Q-A, Q-B, Q-C, Q-D, Q1, Q2, Q4, Q10, photo au pointage, Q16 (vos réponses ; Q1 et Q2 le 01/12 : le compte super-admin actuel est celui de la Directrice Générale, DIRECTION + ADMIN, sans profil transitoire, délégation datée des validations et attribution d'ADMIN ; Q10 sans objet le 01/12 ; photo au pointage : jamais, le 01/12 ; Q16 corrigée le 24/11 : pas d'accès au VPS, précisée le 01/12 : serveur administré par un prestataire ; Q4 le 01/12 : commercialisation laissée de côté, une base par entreprise). Détail et sources : « Révision du 23/11 », R.1.
 
 ---
 
@@ -1035,9 +1048,9 @@ Q5, Q6, Q7, Q9, Q11, Q12, Q13, Q14, Q15 (tranchées par le CDC et vos correction
 2. Une pièce commune (1b) reçoit son numéro **par type et par exercice civil**, au format du CDC (`DEV-2026-0001`, 4 chiffres minimum), **à la validation, dans la transaction**, donc sans trou ; les 39 DELETE deviennent des annulations tracées.
 3. Les effets passent par une outbox Mongo avec des consommateurs idempotents : pas d'appel croisé entre modules, base des futures écritures comptables.
 4. Toute règle chiffrée devient un paramètre daté ; une date d'effet passée est interdite hors migration ; le front ne garde plus aucun seuil. La migration garde les valeurs actuelles et propose celles du CDC en versions futures.
-5. Les droits passent à 5 niveaux par sous-rubrique, plus les 5 droits sensibles du CDC, avec masquage central par `@Sensible` et périmètre par sites. **DIRECTION** (métier : lecture, validation finale) et **ADMIN** (technique : comptes, paramètres) sont deux profils distincts. Double authentification par SMS pour la Direction et les Finances ; blocage après 3 codes faux.
+5. Les droits passent à 5 niveaux par sous-rubrique, plus les 5 droits sensibles du CDC, avec masquage central par `@Sensible` et périmètre par sites. **DIRECTION** (métier : lecture, validation finale) et **ADMIN** (technique : comptes, paramètres) sont deux profils distincts ; la Directrice Générale porte les deux, seul un compte DIRECTION attribue ADMIN ou DIRECTION, et il reste toujours au moins un compte DIRECTION actif. Double authentification par SMS pour la Direction et les Finances ; blocage après 3 codes faux.
 6. Le moteur de circuits reprend le tableau du CDC §13 : Direction en dernier (toujours, au-dessus du seuil, jamais), personne ne valide sa propre demande, délégation tracée. Les congés passent à Superviseur → RH (Direction pour les responsables), les bons de stock à magasinier → Direction.
 7. Huit référentiels ont chacun le propriétaire fixé par le CDC §3. Le site est le « local » du CDC, rattaché à un client et à un contrat client ; les magasins forment un référentiel à part ; l'article a 6 familles, matériel compris, et le parc porte toujours un `articleId`.
 8. L'agent active son compte par un code reçu par SMS, choisit son code à 4 chiffres, et son compte est lié à son téléphone par une clé non extractible : c'est ce qui permettra au lot 2 de remplacer le PIN de kiosque par le pointage QR.
 9. Chaque fusion (employés, sites par nom, articles et parc, tiers en texte libre, champs de paie de la grille, fichiers) produit un rapport de rejet et se pilote par fichier de décisions, sans jamais fusionner en silence. Elle se met au point sur des jeux de données construits dans les tests, puis se joue en production selon une procédure écrite pour l'administrateur du serveur.
-10. 13 sous-branches. Blocages Direction restants : 1c (Q2), 1g (Q2) ; 1l livre son moteur et attend Q8 pour les durées manquantes ; Q3 ne bloque que la production de 1k et 1m. 1a n'attend aucune question (Q16 tranchée le 24/11 : pas d'accès au VPS ; toute opération serveur est une procédure pour le prestataire qui administre le serveur, dans `docs/exploitation/`). Il reste 4 questions pour la Direction, aucune pour vous. Conception validée le 24/11 : 1a est lancée.
+10. 13 sous-branches. Plus aucun blocage Direction pour le développement (réponses du 01/12) : 1l livre son moteur et attend Q8 pour les durées encore à fixer ; le choix du fournisseur SMS (Q3) est requis avant la mise en service de 1k, 1m et de la double authentification. 1a n'attend aucune question (Q16 tranchée le 24/11 : pas d'accès au VPS ; toute opération serveur est une procédure pour le prestataire qui administre le serveur, dans `docs/exploitation/`). Il reste deux éléments à fournir par la Direction (Q3, Q8 reste), aucune question pour vous. Conception validée le 24/11 : 1a est lancée.

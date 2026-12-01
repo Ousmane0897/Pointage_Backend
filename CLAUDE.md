@@ -47,6 +47,14 @@ Le pointage ne prend **jamais** de photo (CDC §6.3, §16). L'anti-fraude actuel
 
 **Q10 sans objet** : rien n'est mis en service avant la fin de tous les modules ; la répartition du CDC s'applique dès le départ (le Commercial crée client, contrat et site ; l'Exploitation complète GPS, rayon, horaires et QR). Pendant le développement, le super-admin crée ces fiches.
 
+### Profils de la Direction, SMS, conservation (décisions du 01/12/2026)
+
+- **Q1/Q2 : le compte super-admin actuel (`login`, `AmorcageSuperadmin`) est celui de la Directrice Générale** ; il n'y a pas de compte technique à part. À la migration 1g, il reçoit **DIRECTION + ADMIN** et **aucun profil transitoire `MIGRE-SUPERADMIN` n'est créé**. Passage voulu de « tout faire » au profil DIRECTION du CDC (tout en lecture, validation finale) plus ADMIN : `MigrationDroitsIT` exclut ce compte de la règle « décisions identiques avant et après », un test dédié vérifie ses nouveaux droits.
+- **Délégation** : ses validations par délégation datée (D10, étape Direction comprise) ; l'administration en créant un compte (depuis une fiche du Personnel, ou EXTERNE avec date de fin) et en lui attribuant ou retirant le profil ADMIN.
+- **Gardes (D9, testées en 1g par `ProfilsDirectionAdminIT`)** : seul un compte DIRECTION attribue ou retire DIRECTION, ADMIN ou un droit sensible ; un ADMIN désigné ne peut attribuer ni ADMIN ni DIRECTION ; il reste toujours au moins un compte DIRECTION actif (désactivation ou retrait qui le ferait tomber à zéro → **409**).
+- **Q3** : fournisseur SMS choisi plus tard ; le fournisseur factice reste en développement ; le choix est requis avant la mise en service (double authentification).
+- **Q8** : la Direction accepte les durées du CDC (pièces 10 ans, positions GPS 12 mois) ; les autres durées restent à fixer (catégories inactives dans `PurgeService`).
+
 ### Multi-entreprises : une base par entreprise (D16)
 
 **Q4 tranchée le 01/12/2026** : la commercialisation est laissée de côté pour le moment. D16 reste « une base par entreprise, donc un déploiement par entreprise » : aucun `entrepriseId`, aucun autre travail multi-entreprises. Les valeurs propres à Cleanic restent des **paramètres** (`entreprise.*`, D7, ChangeUnit `0022`) ou des variables d'environnement (`APP_CORS_ORIGINES`, `APP_FRONTEND_BASE_URL`, `SUPERADMIN_EMAIL`) ; `AucuneValeurCleanicTest` le vérifie. Pas de singleton nommé « Cleanic » : aucune requête ne suppose une seule entreprise.
