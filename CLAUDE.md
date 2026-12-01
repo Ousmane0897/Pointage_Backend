@@ -41,6 +41,12 @@ docker-compose up --build             # prod : mongo:7.0 replica set rs0 + auth 
 - Une sous-branche qui ajoute une migration, un index ou une opération serveur complète l'annexe de `docs/exploitation/basculement-v3.md` (procédure jouée une seule fois, au basculement final de la V3).
 - Ne jamais écrire « jouer sur le serveur » comme une étape à faire soi-même : écrire la procédure et ce qu'il faut renvoyer.
 
+### Pointage : aucune photo, anti-fraude conservé (décision du 01/12/2026)
+
+Le pointage ne prend **jamais** de photo (CDC §6.3, §16). L'anti-fraude actuel (QR par agence + GPS + verrou par téléphone, branches `feature/pointage-qr-agence` et `fix/pointage-telephone-autre-agent`, hors `refonte/v3`) est conservé et sera **intégré à `refonte/v3` au lot 2**. Un pointage sans GPS est accepté et marqué « à vérifier » pour le superviseur. Conservation (D15) : seules les positions GPS, 12 mois.
+
+**Q10 sans objet** : rien n'est mis en service avant la fin de tous les modules ; la répartition du CDC s'applique dès le départ (le Commercial crée client, contrat et site ; l'Exploitation complète GPS, rayon, horaires et QR). Pendant le développement, le super-admin crée ces fiches.
+
 ### Multi-entreprises : une base par entreprise (D16)
 
 **Q4 tranchée le 01/12/2026** : la commercialisation est laissée de côté pour le moment. D16 reste « une base par entreprise, donc un déploiement par entreprise » : aucun `entrepriseId`, aucun autre travail multi-entreprises. Les valeurs propres à Cleanic restent des **paramètres** (`entreprise.*`, D7, ChangeUnit `0022`) ou des variables d'environnement (`APP_CORS_ORIGINES`, `APP_FRONTEND_BASE_URL`, `SUPERADMIN_EMAIL`) ; `AucuneValeurCleanicTest` le vérifie. Pas de singleton nommé « Cleanic » : aucune requête ne suppose une seule entreprise.
