@@ -80,7 +80,7 @@ public class ChantierController {
         return ResponseEntity.noContent().build();
     }
 
-    @PreAuthorize("@droits.peut('stock.chantiers')")
+    @PreAuthorize("@droits.peut('stock.chantiers', 'VALIDATION')")
     @PostMapping("/{id}/cloture")
     public ResponseEntity<ChantierDto> cloturer(@PathVariable String id) {
         return ResponseEntity.ok(service.cloturer(id));

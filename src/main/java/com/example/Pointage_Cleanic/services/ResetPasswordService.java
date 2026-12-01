@@ -1,10 +1,11 @@
 package com.example.Pointage_Cleanic.services;
 
+import com.example.Pointage_Cleanic.entities.comptes.Compte;
+import com.example.Pointage_Cleanic.repositories.comptes.CompteRepository;
+import com.example.Pointage_Cleanic.services.comptes.ServiceDroits;
+import com.example.Pointage_Cleanic.services.comptes.VerrouillageConnexion;
 import com.example.Pointage_Cleanic.entities.ResetPasswordToken;
-import com.example.Pointage_Cleanic.entities.User;
 import com.example.Pointage_Cleanic.repositories.ResetPasswordTokenRepository;
-import com.example.Pointage_Cleanic.repositories.UserRepository;
-import com.example.Pointage_Cleanic.repositories.UtilisateurRepository;
 import com.example.Pointage_Cleanic.services.parametres.IdentiteEntreprise;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -41,8 +42,9 @@ public class ResetPasswordService {
     private static final SecureRandom ALEA = new SecureRandom();
 
     private final ResetPasswordTokenRepository tokenRepo;
-    private final UserRepository userRepo;
-    private final UtilisateurRepository utilisateurRepo;
+    private final CompteRepository compteRepository;
+    private final VerrouillageConnexion verrouillage;
+    private final ServiceDroits serviceDroits;
     private final EmailService emailService;
     private final PasswordEncoder passwordEncoder;
     private final IdentiteEntreprise identite;
@@ -65,8 +67,7 @@ public class ResetPasswordService {
         if (email.isEmpty()) {
             return;
         }
-        boolean existe = userRepo.findByEmail(email).isPresent()
-                || utilisateurRepo.findByEmail(email).isPresent();
+        boolean existe = compteRepository.findByIdentifiantsEmail(email).isPresent();
         if (!existe) {
             return;
         }
@@ -122,22 +123,17 @@ public class ResetPasswordService {
             throw new IllegalArgumentException(CODE_INVALIDE);
         }
 
-        User loginAccount = userRepo.findByEmail(email).orElse(null);
-        if (loginAccount == null) {
+        Compte compte = compteRepository.findByIdentifiantsEmail(email).orElse(null);
+        if (compte == null) {
             tokenRepo.delete(token);
             throw new IllegalArgumentException(CODE_INVALIDE);
         }
-        String encodedPassword = passwordEncoder.encode(newPassword);
-        loginAccount.setPassword(encodedPassword);
-        loginAccount.setMustChangePassword(false);
-        userRepo.save(loginAccount);
-
-        // Profil Utilisateur, s'il existe, gardé cohérent.
-        utilisateurRepo.findByEmail(email).ifPresent(util -> {
-            util.setPassword(encodedPassword);
-            util.setMustChangePassword(false);
-            utilisateurRepo.save(util);
-        });
+        compte.setMotDePasseHash(passwordEncoder.encode(newPassword));
+        compte.setMustChangePassword(false);
+        compteRepository.save(compte);
+        serviceDroits.invalider(email);
+        // Un mot de passe réinitialisé lève le blocage après échecs (lot 1 / 1g).
+        verrouillage.reinitialiser(email);
 
         tokenRepo.deleteByEmail(email);
     }

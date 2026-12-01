@@ -1,5 +1,6 @@
 package com.example.Pointage_Cleanic.services.rh;
 
+import com.example.Pointage_Cleanic.security.masquage.ProtectionChampsSensibles;
 import com.example.Pointage_Cleanic.Dto.rh.AffectationSiteDto;
 import com.example.Pointage_Cleanic.Dto.rh.DossierEmployeBulkImportRequest;
 import com.example.Pointage_Cleanic.Dto.rh.DossierEmployeBulkImportResponse;
@@ -65,6 +66,8 @@ public class DossierEmployeService {
 
     private final DossierEmployeRepository dossierEmployeRepository;
     private final DossierEmployeMapper mapper;
+    private final ProtectionChampsSensibles protection;
+    private final com.example.Pointage_Cleanic.security.FiltrePerimetre perimetre;
     private final MongoTemplate mongoTemplate;
     /**
      * Horloge d'{@code Africa/Dakar} ({@code configurations.TimeConfig}). Deux règles en
@@ -73,6 +76,8 @@ public class DossierEmployeService {
      * date : la figer en dur les rendrait fausses hors Dakar et intestables.
      */
     private final Clock clock;
+    private final com.example.Pointage_Cleanic.configurations.ExecuteurTransactionnel executeur;
+    private final com.example.Pointage_Cleanic.services.evenements.EvenementPublisher evenements;
 
     /** Paramètres datés (lot 1 / 1c) : taille maximale d'un import en masse ({@code rh.import.bulkMaxSize}). */
     private final ParametreService parametres;
@@ -113,6 +118,9 @@ public class DossierEmployeService {
             criterias.add(Criteria.where("statut").is(StatutDossierEmploye.valueOf(statut)));
         }
 
+        // Périmètre du compte (lot 1 / 1g, D9) : vide = tous les employés.
+        perimetre.critereEmployes().ifPresent(criterias::add);
+
         Query query = new Query();
         if (!criterias.isEmpty()) {
             query.addCriteria(new Criteria().andOperator(criterias.toArray(new Criteria[0])));
@@ -127,6 +135,9 @@ public class DossierEmployeService {
 
     public DossierEmployeDto getById(String id) {
         DossierEmploye d = requireById(id);
+        if (!perimetre.employeVisible(d.getSiteAffecte())) {
+            throw new ResourceNotFoundException("Dossier employé introuvable : " + id);
+        }
         return toDtoWithUrl(d);
     }
 
@@ -147,6 +158,7 @@ public class DossierEmployeService {
 
         validerCoherenceEnfants(dto.getEnfants());
 
+        protection.proteger(dto, null);
         DossierEmploye entity = mapper.toEntity(dto);
         horodaterCode(entity);
         nettoyerChampsOptionnels(entity);
@@ -163,6 +175,7 @@ public class DossierEmployeService {
 
     public DossierEmployeDto update(String id, DossierEmployeDto dto, MultipartFile photo) throws IOException {
         DossierEmploye existing = requireById(id);
+        StatutDossierEmploye statutAvant = existing.getStatut();
 
         if (dto.getMatricule() != null && !dto.getMatricule().equals(existing.getMatricule())
                 && dossierEmployeRepository.existsByMatricule(dto.getMatricule())) {
@@ -185,6 +198,7 @@ public class DossierEmployeService {
         // Capturé AVANT le merge, qui écrase l'ancien code.
         boolean codeChange = dto.getAgentId() != null && !dto.getAgentId().equals(existing.getAgentId());
 
+        protection.proteger(dto, existing);
         mapper.updateEntityFromDto(dto, existing);
         if (codeChange) {
             horodaterCode(existing);
@@ -205,7 +219,7 @@ public class DossierEmployeService {
             existing.setPhoto(photo.getBytes());
         }
 
-        DossierEmploye saved = dossierEmployeRepository.save(existing);
+        DossierEmploye saved = enregistrer(existing, statutAvant);
         return toDtoWithUrl(saved);
     }
 
@@ -216,8 +230,12 @@ public class DossierEmployeService {
 
     public DossierEmployeDto updateStatut(String id, DossierEmployeStatutRequest request) {
         DossierEmploye existing = requireById(id);
+        StatutDossierEmploye statutAvant = existing.getStatut();
 
         existing.setStatut(request.getStatut());
+        if (request.getDateSortie() != null) {
+            existing.setDateSortie(request.getDateSortie());
+        }
         if (request.getStatut() == StatutDossierEmploye.EN_PERIODE_ESSAI) {
             existing.setDureeEssaiMois(request.getDureeEssaiMois());
             if (existing.getDureeEssaiMois() == null) {
@@ -227,8 +245,30 @@ public class DossierEmployeService {
             existing.setDureeEssaiMois(null);
         }
 
-        DossierEmploye saved = dossierEmployeRepository.save(existing);
+        DossierEmploye saved = enregistrer(existing, statutAvant);
         return toDtoWithUrl(saved);
+    }
+
+    /**
+     * Enregistre le dossier ; s'il passe au statut SORTI, publie {@code EMPLOYE_SORTI} dans la même
+     * transaction (lot 1 / 1g, F010) : le compte est désactivé le jour de la sortie (consommateur
+     * {@code DesactivationCompteSortieConsommateur}, règle 3 : le module RH n'écrit pas les comptes).
+     */
+    private DossierEmploye enregistrer(DossierEmploye dossier, StatutDossierEmploye statutAvant) {
+        boolean sortie = statutAvant != StatutDossierEmploye.SORTI && dossier.getStatut() == StatutDossierEmploye.SORTI;
+        if (!sortie) {
+            return dossierEmployeRepository.save(dossier);
+        }
+        if (dossier.getDateSortie() == null) {
+            dossier.setDateSortie(java.time.LocalDate.now(clock));
+        }
+        return executeur.executer(() -> {
+            DossierEmploye s = dossierEmployeRepository.save(dossier);
+            evenements.publier(com.example.Pointage_Cleanic.services.evenements.TypesEvenement.EMPLOYE_SORTI,
+                    "DossierEmploye", s.getId(), null,
+                    java.util.Map.of("employeId", s.getId(), "dateSortie", s.getDateSortie().toString()));
+            return s;
+        });
     }
 
     public byte[] getPhoto(String id) {

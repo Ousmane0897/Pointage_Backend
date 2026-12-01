@@ -40,6 +40,7 @@ class TempsPresencesAbsenceControllerTest {
     @MockBean private MyUserDetailsService myUserDetailsService;
     @MockBean private JwtUtil jwtUtil;
     @MockBean private JwtRequestFilter jwtRequestFilter;
+    @MockBean private com.example.Pointage_Cleanic.security.masquage.ProtectionChampsSensibles protection;
 
     private RhAbsenceDto dto(String id) {
         return RhAbsenceDto.builder().id(id).employeId("emp-1").motif("Maladie").build();

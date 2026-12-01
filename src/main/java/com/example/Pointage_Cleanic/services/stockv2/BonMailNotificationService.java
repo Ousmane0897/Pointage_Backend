@@ -1,16 +1,14 @@
 package com.example.Pointage_Cleanic.services.stockv2;
 
-import com.example.Pointage_Cleanic.Enum.RoleAdmin;
+import com.example.Pointage_Cleanic.Enum.comptes.NiveauDroit;
+import com.example.Pointage_Cleanic.services.comptes.ServiceDroits;
+import com.example.Pointage_Cleanic.services.comptes.ServiceDroits.DroitsEffectifs;
 import com.example.Pointage_Cleanic.Enum.stockv2.ActionWorkflow;
 import com.example.Pointage_Cleanic.Enum.stockv2.SensBon;
-import com.example.Pointage_Cleanic.entities.User;
-import com.example.Pointage_Cleanic.entities.Utilisateur;
 import com.example.Pointage_Cleanic.entities.stockv2.BonEntree;
 import com.example.Pointage_Cleanic.entities.stockv2.BonSortie;
 import com.example.Pointage_Cleanic.entities.stockv2.DestinataireBon;
 import com.example.Pointage_Cleanic.entities.stockv2.EntreeHistorique;
-import com.example.Pointage_Cleanic.repositories.UserRepository;
-import com.example.Pointage_Cleanic.repositories.UtilisateurRepository;
 import com.example.Pointage_Cleanic.services.EmailService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -27,7 +25,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Stream;
 
 /**
  * Notification par e-mail à la création d'un bon d'entrée ou de sortie (7.4).
@@ -50,14 +47,12 @@ import java.util.stream.Stream;
 @RequiredArgsConstructor
 public class BonMailNotificationService {
 
-    private static final String ROLE_SUPERADMIN = "SUPERADMIN";
     private static final DateTimeFormatter DATE_FR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     /** Espace insécable U+00A0, séparateur de milliers fr-FR. */
     private static final String NBSP = " ";
 
     private final EmailService emailService;
-    private final UserRepository userRepository;
-    private final UtilisateurRepository utilisateurRepository;
+    private final ServiceDroits serviceDroits;
     private final IdentiteEntreprise identite;
 
     /** URL publique du front, pour le lien « Ouvrir le bon ». Lien omis si vide. */
@@ -129,17 +124,16 @@ public class BonMailNotificationService {
         }
     }
 
-    /** Adresses de connexion du SUPERADMIN et des CONTROLEUR_STOCK actifs, dédoublonnées. */
+    /**
+     * Adresses de connexion des gestionnaires du workflow des bons (VALIDATION sur
+     * {@code stock.workflowValidation} : la Direction et l'ancien contrôleur de stock), comptes
+     * actifs, dédoublonnées.
+     */
     private Set<String> destinataires() {
-        Stream<String> superAdmins = userRepository.findByRoleIgnoreCase(ROLE_SUPERADMIN)
-                .stream()
-                .map(User::getEmail);
-        Stream<String> controleurs = utilisateurRepository.findByRoleAndActiveTrue(RoleAdmin.CONTROLEUR_STOCK)
-                .stream()
-                .map(Utilisateur::getEmail);
-
         Set<String> emails = new LinkedHashSet<>();
-        Stream.concat(superAdmins, controleurs)
+        serviceDroits.comptesActifs().stream()
+                .filter(d -> d.a(HabilitationStock.WORKFLOW, NiveauDroit.VALIDATION))
+                .map(DroitsEffectifs::email)
                 .filter(email -> email != null && !email.isBlank())
                 .map(email -> email.trim().toLowerCase(Locale.ROOT))
                 .forEach(emails::add);

@@ -1,5 +1,7 @@
 package com.example.Pointage_Cleanic.Dto.stockv2;
 
+import com.example.Pointage_Cleanic.Enum.comptes.DroitSensible;
+import com.example.Pointage_Cleanic.security.Sensible;
 import com.example.Pointage_Cleanic.Enum.stockv2.UniteStock;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.AllArgsConstructor;
@@ -24,6 +26,7 @@ public class SuggestionApproDto {
     private double consommationPrevisionnelle;
     private double besoin;
     private double quantiteSuggeree;
+    @Sensible(DroitSensible.PRIX_ACHAT)
     private long prixUnitaire;
     private long montantEstime;
 }

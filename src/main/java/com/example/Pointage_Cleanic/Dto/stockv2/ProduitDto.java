@@ -1,5 +1,7 @@
 package com.example.Pointage_Cleanic.Dto.stockv2;
 
+import com.example.Pointage_Cleanic.Enum.comptes.DroitSensible;
+import com.example.Pointage_Cleanic.security.Sensible;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeProduit;
 import com.example.Pointage_Cleanic.Enum.stockv2.UniteStock;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -29,10 +31,12 @@ public class ProduitDto {
     private UniteStock unite;
     private String fournisseurPrincipal;
     private double seuilAlerte;
+    @Sensible(DroitSensible.PRIX_ACHAT)
     private long prixUnitaire;
 
     // --- 7.6 Valorisation (lecture seule via ce DTO ; écriture par les PATCH dédiés) ---
     private com.example.Pointage_Cleanic.Enum.stockv2.MethodeValorisation methodeValorisation;
+    @Sensible(DroitSensible.CA_SITES)
     private Long prixVente;
 
     private String photoUrl;

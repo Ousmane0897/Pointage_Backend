@@ -24,6 +24,8 @@ public class DeclarationSocialeController {
 
     private final DeclarationSocialeService declarationSocialeService;
 
+    private final com.example.Pointage_Cleanic.services.comptes.JournalAcces journalAcces;
+
     @GetMapping("/ipres")
     public ResponseEntity<DeclarationSocialeDto> genererIpres(
             @RequestParam(required = false) String periode,
@@ -62,18 +64,26 @@ public class DeclarationSocialeController {
         return ResponseEntity.ok(dto);
     }
 
+    @PreAuthorize("@droits.peut('rh.declarations') and @droits.sensible('EXPORTER')")
     @GetMapping("/export/pdf")
     public ResponseEntity<byte[]> exportPdf(@RequestParam String id) {
         byte[] file = declarationSocialeService.exportPdf(id);
+        // Action sensible du CDC §13.1 (export de la paie) : tracée au journal des accès (lot 1 / 1g).
+        journalAcces.action(com.example.Pointage_Cleanic.Enum.comptes.TypeEvenementAcces.EXPORT,
+                "export pdf de la déclaration sociale " + id);
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_PDF)
                 .header("Content-Disposition", "attachment; filename=declaration-" + id + ".pdf")
                 .body(file);
     }
 
+    @PreAuthorize("@droits.peut('rh.declarations') and @droits.sensible('EXPORTER')")
     @GetMapping("/export/excel")
     public ResponseEntity<byte[]> exportExcel(@RequestParam String id) {
         byte[] file = declarationSocialeService.exportExcel(id);
+        // Action sensible du CDC §13.1 (export de la paie) : tracée au journal des accès (lot 1 / 1g).
+        journalAcces.action(com.example.Pointage_Cleanic.Enum.comptes.TypeEvenementAcces.EXPORT,
+                "export excel de la déclaration sociale " + id);
         return ResponseEntity.ok()
                 .header("Content-Type",
                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")

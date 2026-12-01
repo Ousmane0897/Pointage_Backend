@@ -30,6 +30,7 @@ import java.util.List;
 public class TempsPresencesAbsenceController {
 
     private final RhAbsenceService rhAbsenceService;
+    private final com.example.Pointage_Cleanic.security.masquage.ProtectionChampsSensibles protection;
     private final ObjectMapper objectMapper;
 
     @GetMapping
@@ -102,6 +103,8 @@ public class TempsPresencesAbsenceController {
     @GetMapping("/{id}/justificatif")
     public ResponseEntity<byte[]> downloadJustificatif(@PathVariable String id) {
         RhAbsenceDto dto = rhAbsenceService.getById(id);
+        // Donnée de santé (CDC §14, lot 1 / 1g) : la RH (rh.absences) et la personne concernée seulement.
+        protection.exiger(dto, com.example.Pointage_Cleanic.Enum.comptes.DroitSensible.SANTE, "pieceJustificative");
         byte[] data = rhAbsenceService.downloadJustificatif(id);
         String mimeType = dto.getPieceJustificative() != null
                 && dto.getPieceJustificative().getMimeType() != null

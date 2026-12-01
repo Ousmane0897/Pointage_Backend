@@ -1,189 +1,82 @@
 package com.example.Pointage_Cleanic.services;
 
-import com.example.Pointage_Cleanic.Enum.RoleAdmin;
-import com.example.Pointage_Cleanic.entities.User;
-import com.example.Pointage_Cleanic.entities.Utilisateur;
-import com.example.Pointage_Cleanic.repositories.LoginRepository;
-import com.example.Pointage_Cleanic.repositories.UtilisateurRepository;
-
+import com.example.Pointage_Cleanic.Enum.comptes.TypeCompte;
+import com.example.Pointage_Cleanic.entities.comptes.Compte;
+import com.example.Pointage_Cleanic.repositories.comptes.CompteRepository;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-
-import org.mockito.junit.jupiter.MockitoExtension;
-
-import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Optional;
 
-import static org.mockito.Mockito.*;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
-@ExtendWith(MockitoExtension.class)
+/**
+ * Pont Spring Security ↔ comptes (lot 1 / 1g) : identifiant normalisé, empreinte du mot de passe,
+ * compte inactif rendu avec {@code enabled = false} (désactivé, expiré, sorti).
+ */
 class MyUserDetailsServiceTest {
 
-    @Mock
-    private LoginRepository loginRepository;
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-01T10:00:00Z"), ZoneId.of("Africa/Dakar"));
+    private final CompteRepository comptes = mock(CompteRepository.class);
+    private final MyUserDetailsService service = new MyUserDetailsService(comptes, CLOCK);
 
-    @Mock
-    private UtilisateurRepository utilisateurRepository;
-
-    @InjectMocks
-    private MyUserDetailsService myUserDetailsService;
-
-
-    // ---------------------------------------------------------
-    // 1. Email NULL
-    // ---------------------------------------------------------
-    @Test
-    void testLoadUserByUsername_emailNull() {
-        assertThrows(UsernameNotFoundException.class, () -> {
-            myUserDetailsService.loadUserByUsername(null);
-        });
+    private Compte compte(boolean actif) {
+        return Compte.builder().id("c1").type(TypeCompte.INTERNE)
+                .identifiants(new Compte.Identifiants("test@test.com", null))
+                .motDePasseHash("HASH").actif(actif).build();
     }
 
-
-    // ---------------------------------------------------------
-    // 2. Aucun loginUser trouvé
-    // ---------------------------------------------------------
     @Test
-    void testLoadUserByUsername_noLoginUserFound() {
-
-        when(loginRepository.findByEmail("test@test.com")).thenReturn(Optional.empty());
-
-        assertThrows(UsernameNotFoundException.class, () -> {
-            myUserDetailsService.loadUserByUsername("test@test.com");
-        });
+    void identifiant_vide_refuse() {
+        assertThatThrownBy(() -> service.loadUserByUsername(null)).isInstanceOf(UsernameNotFoundException.class);
+        assertThatThrownBy(() -> service.loadUserByUsername("  ")).isInstanceOf(UsernameNotFoundException.class);
     }
 
-
-    // ---------------------------------------------------------
-    // 3. Profil désactivé → DisabledException
-    // ---------------------------------------------------------
     @Test
-    void testLoadUserByUsername_profileDisabled() {
-
-        User loginUser = new User();
-        loginUser.setEmail("test@test.com");
-        loginUser.setPassword("1234");
-        loginUser.setRole("ADMIN");
-
-        Utilisateur profil = new Utilisateur();
-        profil.setEmail("test@test.com");
-        profil.setActive(false);
-
-        when(loginRepository.findByEmail("test@test.com")).thenReturn(Optional.of(loginUser));
-        when(utilisateurRepository.findByEmail("test@test.com")).thenReturn(Optional.of(profil));
-
-        assertThrows(DisabledException.class, () -> {
-            myUserDetailsService.loadUserByUsername("test@test.com");
-        });
+    void compte_inconnu_refuse() {
+        when(comptes.findByIdentifiantsEmail("x@test.com")).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.loadUserByUsername("X@test.com ")).isInstanceOf(UsernameNotFoundException.class);
     }
 
-
-    // ---------------------------------------------------------
-    // 4. Profil trouvé → rôle du profil utilisé
-    // ---------------------------------------------------------
     @Test
-    void testLoadUserByUsername_profileRoleUsed() {
+    void compte_actif_identifiant_normalise_et_empreinte() {
+        when(comptes.findByIdentifiantsEmail("test@test.com")).thenReturn(Optional.of(compte(true)));
 
-        User loginUser = new User();
-        loginUser.setEmail("test@test.com");
-        loginUser.setPassword("pass123");
+        UserDetails u = service.loadUserByUsername(" Test@Test.com ");
 
-        Utilisateur profil = new Utilisateur();
-        profil.setEmail("test@test.com");
-        profil.setActive(true);
-        profil.setRole(RoleAdmin.SUPERVISEUR); // ✅ FIX ICI
-
-        when(loginRepository.findByEmail("test@test.com"))
-                .thenReturn(Optional.of(loginUser));
-        when(utilisateurRepository.findByEmail("test@test.com"))
-                .thenReturn(Optional.of(profil));
-
-        UserDetails result =
-                myUserDetailsService.loadUserByUsername("test@test.com");
-
-        assertEquals("test@test.com", result.getUsername());
-        assertEquals("pass123", result.getPassword());
-
-        assertTrue(result.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_SUPERVISEUR")));
+        assertThat(u.getUsername()).isEqualTo("test@test.com");
+        assertThat(u.getPassword()).isEqualTo("HASH");
+        assertThat(u.isEnabled()).isTrue();
     }
 
-
-
-    // ---------------------------------------------------------
-    // 4 bis. Rôle RESPONSABLE_CHIMIE → autorité ROLE_RESPONSABLE_CHIMIE
-    // ---------------------------------------------------------
     @Test
-    void testLoadUserByUsername_responsableChimieRole() {
-
-        User loginUser = new User();
-        loginUser.setEmail("chimie@test.com");
-        loginUser.setPassword("pass123");
-
-        Utilisateur profil = new Utilisateur();
-        profil.setEmail("chimie@test.com");
-        profil.setActive(true);
-        profil.setRole(RoleAdmin.RESPONSABLE_CHIMIE);
-
-        when(loginRepository.findByEmail("chimie@test.com"))
-                .thenReturn(Optional.of(loginUser));
-        when(utilisateurRepository.findByEmail("chimie@test.com"))
-                .thenReturn(Optional.of(profil));
-
-        UserDetails result =
-                myUserDetailsService.loadUserByUsername("chimie@test.com");
-
-        assertTrue(result.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_RESPONSABLE_CHIMIE")));
+    void compte_desactive_rendu_inactif() {
+        when(comptes.findByIdentifiantsEmail("test@test.com")).thenReturn(Optional.of(compte(false)));
+        assertThat(service.loadUserByUsername("test@test.com").isEnabled()).isFalse();
     }
 
-
-    // ---------------------------------------------------------
-    // 5. Profil absent → rôle de loginUser utilisé
-    // ---------------------------------------------------------
     @Test
-    void testLoadUserByUsername_loginRoleUsed() {
-
-        User loginUser = new User();
-        loginUser.setEmail("test@test.com");
-        loginUser.setPassword("pass123");
-        loginUser.setRole("SUPER");
-
-        when(loginRepository.findByEmail("test@test.com")).thenReturn(Optional.of(loginUser));
-        when(utilisateurRepository.findByEmail("test@test.com")).thenReturn(Optional.empty());
-
-        UserDetails result = myUserDetailsService.loadUserByUsername("test@test.com");
-
-        assertTrue(result.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_SUPER")));
+    void acces_externe_expire_rendu_inactif() {
+        Compte c = compte(true);
+        c.setType(TypeCompte.EXTERNE);
+        c.setDateExpiration(LocalDate.of(2026, 11, 30));
+        when(comptes.findByIdentifiantsEmail("test@test.com")).thenReturn(Optional.of(c));
+        assertThat(service.loadUserByUsername("test@test.com").isEnabled()).isFalse();
     }
 
-
-    // ---------------------------------------------------------
-    // 6. Aucun rôle nulle part → fallback USER
-    // ---------------------------------------------------------
     @Test
-    void testLoadUserByUsername_roleFallback() {
-
-        User loginUser = new User();
-        loginUser.setEmail("test@test.com");
-        loginUser.setPassword("pass123");
-        loginUser.setRole(null); // pas de rôle
-
-        when(loginRepository.findByEmail("test@test.com")).thenReturn(Optional.of(loginUser));
-        when(utilisateurRepository.findByEmail("test@test.com")).thenReturn(Optional.empty());
-
-        UserDetails result = myUserDetailsService.loadUserByUsername("test@test.com");
-
-        assertTrue(result.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_USER")));
+    void sortie_programmee_atteinte_rendu_inactif() {
+        Compte c = compte(true);
+        c.setDesactivationProgrammeeLe(LocalDate.of(2026, 12, 1));
+        when(comptes.findByIdentifiantsEmail("test@test.com")).thenReturn(Optional.of(c));
+        assertThat(service.loadUserByUsername("test@test.com").isEnabled()).isFalse();
     }
-
 }

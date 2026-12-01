@@ -14,3 +14,9 @@ google:
 outbox:
   dispatcher:
     actif: false
+
+# Droits (lot 1 / 1g) : pas de cache dans les tests (chaque test change les droits d'un même e-mail) ;
+# le cache de 30 s est vérifié à part (ServiceDroitsCacheTest).
+securite:
+  droits:
+    cache-secondes: 0

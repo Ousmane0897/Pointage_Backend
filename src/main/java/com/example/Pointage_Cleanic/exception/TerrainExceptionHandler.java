@@ -26,6 +26,17 @@ import java.util.stream.Collectors;
 @RestControllerAdvice(basePackages = "com.example.Pointage_Cleanic.controllers.terrain")
 public class TerrainExceptionHandler {
 
+    /** Journal des accès (lot 1 / 1g, D6) : chaque refus 403 y est tracé ; absent dans les tests en tranche. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.example.Pointage_Cleanic.services.comptes.JournalAcces journalAcces;
+
+    private void journalerRefus(jakarta.servlet.http.HttpServletRequest requete) {
+        if (journalAcces != null && requete != null) {
+            journalAcces.refus(requete.getMethod() + " " + requete.getRequestURI());
+        }
+    }
+
+
     private Map<String, Object> body(String message, HttpStatus status) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("message", message);
@@ -71,7 +82,9 @@ public class TerrainExceptionHandler {
 
     /** Refus d'un @PreAuthorize : 403 (sans cette entrée, le repli Exception renverrait 500). */
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<Map<String, Object>> handleAccesRefuse(AccessDeniedException ex) {
+    public ResponseEntity<Map<String, Object>> handleAccesRefuse(AccessDeniedException ex,
+                                                                 jakarta.servlet.http.HttpServletRequest requete) {
+        journalerRefus(requete);
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(body("Vous n'avez pas le droit d'accéder à cette ressource.", HttpStatus.FORBIDDEN));
     }

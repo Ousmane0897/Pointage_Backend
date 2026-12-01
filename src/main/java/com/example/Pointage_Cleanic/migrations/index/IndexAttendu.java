@@ -15,15 +15,23 @@ import java.util.Objects;
  * @param filtrePartiel filtre d'index partiel, ou {@code null}. Pour un unique sur un champ
  *                      facultatif, {@code {champ: {$type: "string"}}} : sans lui, les documents
  *                      sans valeur compteraient comme doublons (null = null)
+ * @param expireApresSecondes index TTL (lot 1 / 1g) : MongoDB efface le document ce nombre de
+ *                      secondes après la date du champ indexé ({@code 0} : à la date même) ;
+ *                      {@code null} pour un index ordinaire
  */
 public record IndexAttendu(String module, String collection, String nom, Document cles,
-                           boolean unique, Document filtrePartiel) {
+                           boolean unique, Document filtrePartiel, Long expireApresSecondes) {
 
     public IndexAttendu {
         Objects.requireNonNull(module);
         Objects.requireNonNull(collection);
         Objects.requireNonNull(nom);
         Objects.requireNonNull(cles);
+    }
+
+    public IndexAttendu(String module, String collection, String nom, Document cles,
+                        boolean unique, Document filtrePartiel) {
+        this(module, collection, nom, cles, unique, filtrePartiel, null);
     }
 
     public boolean estTexte() {

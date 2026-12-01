@@ -229,9 +229,9 @@ public class JourFerieService {
     // --- Interne ------------------------------------------------------------
 
     private void exigerDroitEcriture() {
-        if (!identite.estRh() && !identite.estSuperAdmin()) {
+        if (!identite.peutCreerPourAutrui()) {
             throw new CongeAccesRefuseException(
-                    "Seuls les profils RH et super-administrateur peuvent modifier le calendrier des jours fériés.");
+                    "Seuls les validateurs RH et la Direction peuvent modifier le calendrier des jours fériés.");
         }
     }
 

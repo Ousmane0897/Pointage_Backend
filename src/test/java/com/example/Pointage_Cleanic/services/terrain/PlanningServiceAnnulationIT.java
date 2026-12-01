@@ -3,7 +3,6 @@ package com.example.Pointage_Cleanic.services.terrain;
 import com.example.Pointage_Cleanic.Dto.terrain.AffectationAgentDto;
 import com.example.Pointage_Cleanic.Enum.terrain.StatutAffectation;
 import com.example.Pointage_Cleanic.config.MongoTestContainer;
-import com.example.Pointage_Cleanic.entities.Utilisateur;
 import com.example.Pointage_Cleanic.entities.terrain.AffectationAgent;
 import com.example.Pointage_Cleanic.exception.ResourceNotFoundException;
 import com.example.Pointage_Cleanic.exception.TerrainConflitException;
@@ -48,14 +47,13 @@ class PlanningServiceAnnulationIT extends MongoTestContainer {
     @BeforeEach
     void setup() {
         mongoTemplate.remove(new Query(), AffectationAgent.class);
-        mongoTemplate.remove(new Query(), Utilisateur.class);
+        mongoTemplate.remove(new Query(org.springframework.data.mongodb.core.query.Criteria.where("identifiants.email").is(EMAIL)),
+                com.example.Pointage_Cleanic.entities.comptes.Compte.class);
 
-        Utilisateur u = new Utilisateur();
-        u.setId("u1");
-        u.setPrenom("Awa");
-        u.setNom("Diop");
-        u.setEmail(EMAIL);
-        mongoTemplate.save(u);
+        mongoTemplate.save(com.example.Pointage_Cleanic.entities.comptes.Compte.builder()
+                .id("u1").prenom("Awa").nom("Diop").actif(true)
+                .identifiants(new com.example.Pointage_Cleanic.entities.comptes.Compte.Identifiants(EMAIL, null))
+                .build());
 
         authentifier(EMAIL);
     }

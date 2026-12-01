@@ -1,5 +1,6 @@
 package com.example.Pointage_Cleanic.services.stockv2;
 
+import com.example.Pointage_Cleanic.Enum.comptes.NiveauDroit;
 import com.example.Pointage_Cleanic.Dto.stockv2.BonSortieDto;
 import com.example.Pointage_Cleanic.Dto.stockv2.BonSortiePayload;
 import com.example.Pointage_Cleanic.Dto.stockv2.DecisionPayload;
@@ -156,7 +157,7 @@ public class BonSortieService {
         return executeur.executer(() -> {
             BonSortie bon = loadOrThrow(id);
             exigerBrouillon(bon, "modifié");
-            habilitation.exigerCreateurOuControleur(bon.getCreeParEmail(), "Cette action");
+            habilitation.exigerCreateurOuGestionnaire(bon.getCreeParEmail(), "Cette action");
             Map<String, Object> avant = piecesBon.instantane(bon);
             piecesBon.assurer(bon);
             SiteSource site = resoudreSiteSource(payload);
@@ -196,7 +197,7 @@ public class BonSortieService {
         return executeur.executer(() -> {
             BonSortie bon = loadOrThrow(id);
             exigerBrouillon(bon, "abandonné");
-            habilitation.exigerCreateurOuControleur(bon.getCreeParEmail(), "Cette action");
+            habilitation.exigerCreateurOuGestionnaire(bon.getCreeParEmail(), "Cette action");
             Map<String, Object> avant = piecesBon.instantane(bon);
             LocalDateTime now = LocalDateTime.now();
             piecesBon.assurer(bon).setAbandon(Abandon.builder().par(piecesBon.auteurCourant()).le(now).build());
@@ -221,7 +222,7 @@ public class BonSortieService {
         }
         // Le créateur soumet ses propres bons : sans cela, il corrigerait un bon repris après refus
         // sans pouvoir le renvoyer dans le circuit.
-        habilitation.exigerCreateurOuControleur(bon.getCreeParEmail(), "Cette action");
+        habilitation.exigerCreateurOuGestionnaire(bon.getCreeParEmail(), "Cette action");
         Map<String, Object> avant = piecesBon.instantane(bon);
         LocalDateTime now = LocalDateTime.now();
         PieceBase piece = piecesBon.assurer(bon);
@@ -246,7 +247,7 @@ public class BonSortieService {
             throw new StockConflitException("Seul un bon SOUMIS peut être validé (statut actuel : " + bon.getStatut() + ")");
         }
         // Décision qui engage le stock : super-administrateur seul.
-        habilitation.exigerSuperAdmin("Validation");
+        habilitation.exiger("stock.bonsSortie", NiveauDroit.VALIDATION, "Validation");
         String commentaire = decision == null ? null : decision.getCommentaire();
 
         // 7.5 : un bon DISTRIBUTION_CHANTIER ne peut être validé vers un chantier clôturé.
@@ -292,7 +293,7 @@ public class BonSortieService {
         if (bon.getStatut() != StatutBon.SOUMIS) {
             throw new StockConflitException("Seul un bon SOUMIS peut être refusé (statut actuel : " + bon.getStatut() + ")");
         }
-        habilitation.exigerSuperAdmin("Refus");
+        habilitation.exiger("stock.bonsSortie", NiveauDroit.VALIDATION, "Refus");
         if (decision == null || decision.getCommentaire() == null || decision.getCommentaire().isBlank()) {
             throw new IllegalArgumentException("Le commentaire de refus est obligatoire");
         }
@@ -332,7 +333,7 @@ public class BonSortieService {
             throw new StockConflitException(
                     "Seul un bon REFUSE peut être repris (statut actuel : " + bon.getStatut() + ")");
         }
-        habilitation.exigerCreateurOuControleur(bon.getCreeParEmail(), "Cette action");
+        habilitation.exigerCreateurOuGestionnaire(bon.getCreeParEmail(), "Cette action");
 
         Map<String, Object> avant = piecesBon.instantane(bon);
         piecesBon.assurer(bon);
@@ -474,7 +475,7 @@ public class BonSortieService {
             if (bon.getStatut() != StatutBon.EFFECTIF) {
                 throw new StockConflitException("Seul un bon EFFECTIF peut être annulé (statut actuel : " + bon.getStatut() + ")");
             }
-            habilitation.exigerSuperAdmin("Annulation");
+            habilitation.exiger("stock.bonsSortie", NiveauDroit.TOUT, "Annulation");
             Map<String, Object> avant = piecesBon.instantane(bon);
             LocalDateTime now = LocalDateTime.now();
             piecesBon.assurer(bon).setAnnulation(piecesBon.annulation(motifNet, now));

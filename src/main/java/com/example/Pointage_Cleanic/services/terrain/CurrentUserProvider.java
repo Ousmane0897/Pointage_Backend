@@ -1,85 +1,63 @@
 package com.example.Pointage_Cleanic.services.terrain;
 
-import com.example.Pointage_Cleanic.entities.User;
-import com.example.Pointage_Cleanic.entities.Utilisateur;
-import com.example.Pointage_Cleanic.Enum.RoleAdmin;
-import com.example.Pointage_Cleanic.repositories.LoginRepository;
-import com.example.Pointage_Cleanic.repositories.UtilisateurRepository;
+import com.example.Pointage_Cleanic.entities.comptes.Compte;
+import com.example.Pointage_Cleanic.repositories.comptes.CompteRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
+import java.util.Optional;
+
 /**
- * Fournit l'identité de l'utilisateur courant (issu du JWT) pour renseigner
- * automatiquement les champs {@code resoluPar*}, {@code controleur*}, {@code updatedBy}, etc.
- * <p>
- * Le JWT porte l'email (subject). On résout l'id et le nom complet via la collection
- * {@code utilisateur}. À défaut (utilisateur non trouvé / contexte non authentifié),
- * l'email est utilisé comme identifiant et comme nom de repli.
+ * Identité de l'utilisateur courant (issu du JWT) pour renseigner les champs d'auteur
+ * ({@code resoluPar*}, {@code creePar*}, journal d'audit…).
+ *
+ * <p>Le JWT porte l'e-mail (subject). Depuis 1g, l'id et le nom viennent du compte
+ * ({@code comptes}, mêmes identifiants que l'ancienne collection {@code utilisateur}) ; à défaut,
+ * l'e-mail sert d'identifiant et de nom de repli. Le rôle n'existe plus : les décisions passent par
+ * {@code Droits} et les niveaux des profils.
  */
 @Component
 @RequiredArgsConstructor
 public class CurrentUserProvider {
 
-    private final UtilisateurRepository utilisateurRepository;
-    private final LoginRepository loginRepository;
+    private final CompteRepository compteRepository;
 
     private Authentication auth() {
         return SecurityContextHolder.getContext().getAuthentication();
     }
 
-    /** Email (subject) de l'utilisateur courant, ou {@code null}. */
+    /** E-mail (subject) de l'utilisateur courant, ou {@code null}. */
     public String currentEmail() {
         Authentication a = auth();
         return (a == null || a.getName() == null) ? null : a.getName();
     }
 
-    /** Identifiant de l'utilisateur courant : id Utilisateur si trouvé, sinon email. */
+    /** Compte de l'utilisateur courant. */
+    public Optional<Compte> compteCourant() {
+        String email = currentEmail();
+        if (email == null || "anonymousUser".equals(email)) {
+            return Optional.empty();
+        }
+        return compteRepository.findByIdentifiantsEmail(Compte.normaliserEmail(email));
+    }
+
+    /** Identifiant de l'utilisateur courant : id du compte si trouvé, sinon e-mail. */
     public String currentUserId() {
         String email = currentEmail();
         if (email == null) {
             return null;
         }
-        return utilisateurRepository.findByEmail(email)
-                .map(Utilisateur::getId)
-                .orElse(email);
+        return compteCourant().map(Compte::getId).orElse(email);
     }
 
-    /** Nom complet de l'utilisateur courant (prénom + nom), sinon email. */
+    /** Nom complet de l'utilisateur courant (prénom + nom), sinon e-mail. */
     public String currentUserNom() {
         String email = currentEmail();
         if (email == null) {
             return null;
         }
-        return utilisateurRepository.findByEmail(email)
-                .map(u -> {
-                    String prenom = u.getPrenom() == null ? "" : u.getPrenom().trim();
-                    String nom = u.getNom() == null ? "" : u.getNom().trim();
-                    String complet = (prenom + " " + nom).trim();
-                    return complet.isBlank() ? email : complet;
-                })
-                .orElse(email);
-    }
-
-    /**
-     * Rôle de l'utilisateur courant, ou {@code null}.
-     *
-     * <p>Le rôle vit dans <b>deux collections</b> : {@code utilisateur} (enum {@link RoleAdmin})
-     * et {@code login} (chaîne libre — c'est le seul endroit où {@code SUPERADMIN} existe).
-     * On interroge la première, puis la seconde en repli. La valeur est renvoyée en majuscules
-     * et sans espaces pour permettre une comparaison directe.
-     */
-    public String currentRole() {
-        String email = currentEmail();
-        if (email == null) {
-            return null;
-        }
-        return utilisateurRepository.findByEmail(email)
-                .map(Utilisateur::getRole)
-                .map(Enum::name)
-                .or(() -> loginRepository.findByEmail(email).map(User::getRole))
-                .map(r -> r.trim().toUpperCase())
-                .orElse(null);
+        return compteCourant().map(Compte::nomComplet).orElse(email);
     }
 }

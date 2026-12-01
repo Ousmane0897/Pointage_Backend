@@ -1,5 +1,7 @@
 package com.example.Pointage_Cleanic.Dto.stockv2;
 
+import com.example.Pointage_Cleanic.Enum.comptes.DroitSensible;
+import com.example.Pointage_Cleanic.security.Sensible;
 import com.example.Pointage_Cleanic.Enum.stockv2.UniteStock;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -22,6 +24,7 @@ public class LigneConsommationChantierDto {
     private String produitLibelle;
     private UniteStock unite;
     private double quantite;
+    @Sensible(DroitSensible.PRIX_ACHAT)
     private Long prixUnitaire;
     private long montant;
 

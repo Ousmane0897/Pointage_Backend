@@ -1,7 +1,7 @@
 package com.example.Pointage_Cleanic.security;
 
 import com.example.Pointage_Cleanic.entities.ResetPasswordToken;
-import com.example.Pointage_Cleanic.entities.User;
+import com.example.Pointage_Cleanic.entities.comptes.Compte;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -65,8 +65,8 @@ class ReinitialisationMotDePasseSecuriteIT extends SecuriteITBase {
         poserCode();
         assertThat(reinitialiser("autre@cleanic.sn", CODE)).isEqualTo(400);
         assertThat(reinitialiser(EMAIL, CODE)).isEqualTo(200);
-        User u = mongoTemplate.findOne(new Query(Criteria.where("email").is(EMAIL)), User.class);
-        assertThat(passwordEncoder.matches("Nouveau123", u.getPassword())).isTrue();
+        Compte u = mongoTemplate.findOne(new Query(Criteria.where("identifiants.email").is(EMAIL)), Compte.class);
+        assertThat(passwordEncoder.matches("Nouveau123", u.getMotDePasseHash())).isTrue();
         assertThat(reinitialiser(EMAIL, CODE)).as("code à usage unique").isEqualTo(400);
     }
 

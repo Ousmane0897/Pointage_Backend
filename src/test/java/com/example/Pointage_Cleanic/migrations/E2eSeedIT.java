@@ -66,27 +66,32 @@ class E2eSeedIT {
             assertThat(executions(db, "9101-e2e-comptes")).isEqualTo(1);
             assertThat(executions(db, "9102-e2e-stock")).isEqualTo(1);
 
-            Document superadmin = db.getCollection("login")
-                    .find(new Document("email", E2eComptesSeed.EMAIL_SUPERADMIN)).first();
-            assertThat(superadmin).isNotNull();
-            assertThat(superadmin.getString("role")).isEqualTo("SUPERADMIN");
-            assertThat(superadmin.getBoolean("mustChangePassword")).isFalse();
-            assertThat(encodeur.matches(mdpSuperadmin, superadmin.getString("password"))).isTrue();
+            // Depuis 1g : collection comptes et profils (DIRECTION + ADMIN pour la Directrice).
+            Document directrice = db.getCollection("comptes")
+                    .find(new Document("identifiants.email", E2eComptesSeed.EMAIL_DIRECTRICE)).first();
+            assertThat(directrice).isNotNull();
+            assertThat(directrice.getBoolean("mustChangePassword")).isFalse();
+            assertThat(encodeur.matches(mdpSuperadmin, directrice.getString("motDePasseHash"))).isTrue();
+            List<String> codesDirectrice = codesProfils(db, directrice);
+            assertThat(codesDirectrice).containsExactlyInAnyOrder("DIRECTION", "ADMIN");
 
-            Document loginStock = db.getCollection("login")
-                    .find(new Document("email", E2eComptesSeed.EMAIL_STOCK)).first();
-            assertThat(encodeur.matches(mdpStock, loginStock.getString("password"))).isTrue();
+            Document stock = db.getCollection("comptes")
+                    .find(new Document("identifiants.email", E2eComptesSeed.EMAIL_STOCK)).first();
+            assertThat(stock.getBoolean("actif")).isTrue();
+            assertThat(encodeur.matches(mdpStock, stock.getString("motDePasseHash"))).isTrue();
+            Document profilStock = db.getCollection("profils").find(new Document("code", "E2E-STOCK")).first();
+            List<Document> droits = profilStock.getList("droits", Document.class);
+            assertThat(droits).as("aucun droit RH").noneMatch(d -> d.getString("cle").startsWith("rh."));
+            assertThat(droits).anyMatch(d -> d.getString("cle").equals("stock.bonsEntree"));
+            assertThat(droits).anyMatch(d -> d.getString("cle").equals("stock.inventaires")
+                    && d.getString("niveau").equals("VALIDATION"));
 
-            Document stock = db.getCollection("utilisateur")
-                    .find(new Document("email", E2eComptesSeed.EMAIL_STOCK)).first();
-            assertThat(stock.getBoolean("active")).isTrue();
-            Document modules = stock.get("modulesAutorises", Document.class);
-            assertThat(modules.getBoolean("dashboard")).isFalse();
-            assertThat(modules.get("rh")).as("aucun droit RH").isNull();
-            Document drapeauxStock = modules.get("stock", Document.class);
-            assertThat(drapeauxStock.getBoolean("bonsEntree")).isTrue();
-            assertThat(drapeauxStock.getBoolean("inventaires")).isTrue();
-            assertThat(drapeauxStock.values()).allMatch(Boolean.TRUE::equals);
+            for (String email : List.of(E2eComptesSeed.EMAIL_LIMITE, E2eComptesSeed.EMAIL_ADMIN)) {
+                assertThat(db.getCollection("comptes").countDocuments(new Document("identifiants.email", email)))
+                        .isEqualTo(1);
+            }
+            assertThat(db.getCollection("dossiers_employes").countDocuments(new Document("email", E2eComptesSeed.EMAIL_RECRUE)))
+                    .as("fiche du Personnel sans compte").isEqualTo(1);
         }
 
         assertThat(db.getCollection("sites_clients").countDocuments(new Document("code", E2eStockSeed.CODE_SITE)))
@@ -108,7 +113,7 @@ class E2eSeedIT {
         assertThatThrownBy(() -> demarrer(base, "--spring.profiles.active=e2e",
                 "--E2E_SUPERADMIN_PASSWORD=x", "--E2E_STOCK_PASSWORD=y").close())
                 .hasStackTraceContaining("n'est pas une base d'essai");
-        assertThat(client.getDatabase(base).getCollection("login").countDocuments()).isZero();
+        assertThat(client.getDatabase(base).getCollection("comptes").countDocuments()).isZero();
     }
 
     @Test
@@ -128,7 +133,19 @@ class E2eSeedIT {
         demarrer(base).close();
 
         assertThat(executions(db, "9101-e2e-comptes")).isZero();
-        assertThat(db.getCollection("login").countDocuments(new Document("email", E2eComptesSeed.EMAIL_SUPERADMIN)))
-                .isZero();
+        assertThat(db.getCollection("comptes").countDocuments(
+                new Document("identifiants.email", E2eComptesSeed.EMAIL_DIRECTRICE))).isZero();
+    }
+
+    private static List<String> codesProfils(MongoDatabase db, Document compte) {
+        List<String> codes = new java.util.ArrayList<>();
+        for (Object id : compte.getList("profilIds", Object.class)) {
+            Object cle = id instanceof String t && org.bson.types.ObjectId.isValid(t) ? new org.bson.types.ObjectId(t) : id;
+            Document p = db.getCollection("profils").find(new Document("_id", cle)).first();
+            if (p != null) {
+                codes.add(p.getString("code"));
+            }
+        }
+        return codes;
     }
 }

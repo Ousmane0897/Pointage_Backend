@@ -1,5 +1,7 @@
 package com.example.Pointage_Cleanic.Dto.stockv2;
 
+import com.example.Pointage_Cleanic.Enum.comptes.DroitSensible;
+import com.example.Pointage_Cleanic.security.Sensible;
 import com.example.Pointage_Cleanic.Enum.stockv2.MotifMouvement;
 import com.example.Pointage_Cleanic.Enum.stockv2.NatureDon;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeEntree;
@@ -60,6 +62,7 @@ public class MouvementStockDto {
     private String chantierReference;
 
     // --- 7.6 : traçabilité financière (null pour les mouvements antérieurs à 7.6) ---
+    @Sensible(DroitSensible.PRIX_ACHAT)
     private Long coutUnitaireSnapshot;
     private Long valeurMouvement;
 

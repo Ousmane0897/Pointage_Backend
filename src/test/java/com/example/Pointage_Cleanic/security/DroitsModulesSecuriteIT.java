@@ -39,7 +39,6 @@ class DroitsModulesSecuriteIT extends SecuriteITBase {
                 a("POST", "/api/stock/chantiers", "{\"stock\":{\"chantiers\":true}}", "{\"stock\":{\"dons\":true}}"),
                 a("GET", "/api/stock/inventaires", "{\"stock\":{\"inventaires\":true}}", "{\"stock\":{\"synthese\":true}}"),
                 a("POST", "/api/stock/inventaires/inexistant/abandonner", "{\"stock\":{\"inventaires\":true}}", "{\"stock\":{\"synthese\":true}}"),
-                a("POST", "/api/stock/inventaires/inexistant/annuler", "{\"stock\":{\"inventaires\":true}}", "{\"stock\":{\"synthese\":true}}"),
                 a("GET", "/api/stock/synthese-mensuelle?mois=2026-01", "{\"stock\":{\"synthese\":true}}", "{\"stock\":{\"inventaires\":true}}"),
                 a("GET", "/api/stock/approvisionnement/suggestions", "{\"stock\":{\"approvisionnement\":true}}", "{\"stock\":{\"synthese\":true}}"),
                 a("GET", "/api/stock/tableau-bord", "{\"stock\":{\"tableauBord\":true}}", "{\"stock\":{\"synthese\":true}}"),
@@ -48,8 +47,6 @@ class DroitsModulesSecuriteIT extends SecuriteITBase {
                 // Lot 1 / 1b : abandon d'un brouillon (remplace le DELETE), annulation d'un bon EFFECTIF.
                 a("POST", "/api/stock/bons-entree/inexistant/abandonner", "{\"stock\":{\"bonsEntree\":true}}", "{\"stock\":{\"bonsSortie\":true}}"),
                 a("POST", "/api/stock/bons-sortie/inexistant/abandonner", "{\"stock\":{\"bonsSortie\":true}}", "{\"stock\":{\"bonsEntree\":true}}"),
-                a("POST", "/api/stock/bons-entree/inexistant/annuler", "{\"stock\":{\"bonsEntree\":true}}", "{\"stock\":{\"bonsSortie\":true}}"),
-                a("POST", "/api/stock/bons-sortie/inexistant/annuler", "{\"stock\":{\"bonsSortie\":true}}", "{\"stock\":{\"bonsEntree\":true}}"),
                 a("GET", "/api/stock/workflow/bons", "{\"stock\":{\"workflowValidation\":true}}", "{\"stock\":{\"bonsEntree\":true}}"),
                 a("GET", "/api/stock/categorisation/stats?sens=ENTREE", "{\"stock\":{\"categorisation\":true}}", "{\"stock\":{\"dotation\":true}}"),
                 a("GET", "/api/stock/plafonds", "{\"stock\":{\"plafonds\":true}}", "{\"stock\":{\"dons\":true}}"),
@@ -130,6 +127,30 @@ class DroitsModulesSecuriteIT extends SecuriteITBase {
             "GET /api/pointages/today",
             "GET /api/pointages/historique/search",
             "GET /api/pointages");
+
+    /**
+     * Annulation d'une pièce validée (lot 1 / 1g) : niveau TOUT déclaré sur la route. Avant 1g, la
+     * route laissait passer le porteur du drapeau et le service le refusait (super-admin seul) : la
+     * décision effective est inchangée, le refus est seulement porté par la route.
+     */
+    @org.junit.jupiter.api.Test
+    void annulation_d_une_piece_validee_exige_tout() throws Exception {
+        String[][] cas = {
+                {"/api/stock/inventaires/inexistant/annuler", "{\"stock\":{\"inventaires\":true}}"},
+                {"/api/stock/bons-entree/inexistant/annuler", "{\"stock\":{\"bonsEntree\":true}}"},
+                {"/api/stock/bons-sortie/inexistant/annuler", "{\"stock\":{\"bonsSortie\":true}}"}};
+        String corps = "{\"motif\":\"Erreur de saisie constatée\"}";
+        for (String[] c : cas) {
+            int porteur = mockMvc.perform(avec(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(c[0])
+                    .contentType(org.springframework.http.MediaType.APPLICATION_JSON).content(corps), jetonAvec(c[1])))
+                    .andReturn().getResponse().getStatus();
+            org.assertj.core.api.Assertions.assertThat(porteur).as(c[0] + " porteur du drapeau").isEqualTo(403);
+            int directrice = mockMvc.perform(avec(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(c[0])
+                    .contentType(org.springframework.http.MediaType.APPLICATION_JSON).content(corps), jetonDirectrice()))
+                    .andReturn().getResponse().getStatus();
+            org.assertj.core.api.Assertions.assertThat(directrice).as(c[0] + " Directrice").isNotIn(401, 403);
+        }
+    }
 
     /**
      * Congés et jours fériés : libre-service ouvert à tout compte connecté (« Mes demandes »,

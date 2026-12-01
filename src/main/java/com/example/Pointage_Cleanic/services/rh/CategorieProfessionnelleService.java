@@ -1,5 +1,6 @@
 package com.example.Pointage_Cleanic.services.rh;
 
+import com.example.Pointage_Cleanic.security.masquage.ProtectionChampsSensibles;
 import com.example.Pointage_Cleanic.Dto.rh.CategorieProfessionnelleDto;
 import com.example.Pointage_Cleanic.Enum.rh.RegimeIpres;
 import com.example.Pointage_Cleanic.Mapper.rh.CategorieProfessionnelleMapper;
@@ -19,6 +20,7 @@ public class CategorieProfessionnelleService {
 
     private final CategorieProfessionnelleRepository categorieProfessionnelleRepository;
     private final CategorieProfessionnelleMapper categorieProfessionnelleMapper;
+    private final ProtectionChampsSensibles protection;
 
     public CategorieProfessionnelleDto create(CategorieProfessionnelleDto dto) {
         if (dto.getCode() == null || dto.getCode().isBlank()) {
@@ -28,6 +30,7 @@ public class CategorieProfessionnelleService {
             throw new IllegalArgumentException("Une catégorie avec le code '" + dto.getCode() + "' existe déjà.");
         }
 
+        protection.proteger(dto, null);
         CategorieProfessionnelle entity = categorieProfessionnelleMapper.toEntity(dto);
         entity.setDateCreation(Instant.now());
         entity.setDateModification(Instant.now());
@@ -57,6 +60,7 @@ public class CategorieProfessionnelleService {
     public CategorieProfessionnelleDto update(String id, CategorieProfessionnelleDto dto) {
         CategorieProfessionnelle existing = categorieProfessionnelleRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Catégorie introuvable : " + id));
+        protection.proteger(dto, existing);
         categorieProfessionnelleMapper.updateEntityFromDto(dto, existing);
         existing.setDateModification(Instant.now());
         return categorieProfessionnelleMapper.toDto(categorieProfessionnelleRepository.save(existing));

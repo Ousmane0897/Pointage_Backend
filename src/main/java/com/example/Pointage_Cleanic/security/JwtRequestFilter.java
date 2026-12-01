@@ -6,7 +6,6 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -61,11 +60,6 @@ public class JwtRequestFilter extends OncePerRequestFilter {
             UserDetails userDetails;
             try {
                 userDetails = userDetailsService.loadUserByUsername(username);
-            } catch (DisabledException e) {
-                // Compte désactivé après l'émission du JWT (valable 8 h) : refus immédiat.
-                ecrireErreur(response, HttpServletResponse.SC_FORBIDDEN, "COMPTE_DESACTIVE",
-                        "Votre compte est désactivé. Veuillez contacter le super admin.");
-                return;
             } catch (UsernameNotFoundException e) {
                 // Compte supprimé après l'émission du JWT.
                 response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "JWT invalid");
@@ -74,6 +68,18 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 
             if (!jwtUtil.validateToken(jwt, userDetails)) {
                 response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "JWT invalid");
+                return;
+            }
+            // Compte AGENT (D11, 1m) : seulement « Mon espace » (/api/moi/**), garde posée en 1g.
+            if ("AGENT".equals(jwtUtil.extractType(jwt)) && !request.getRequestURI().startsWith("/api/moi")) {
+                ecrireErreur(response, HttpServletResponse.SC_FORBIDDEN, "ACCES_REFUSE",
+                        "Un compte agent n'accède qu'à son espace.");
+                return;
+            }
+            if (!userDetails.isEnabled()) {
+                // Compte désactivé, expiré ou sorti après l'émission du jeton : refus immédiat.
+                ecrireErreur(response, HttpServletResponse.SC_FORBIDDEN, "COMPTE_DESACTIVE",
+                        "Votre compte est désactivé. Adressez-vous à votre administrateur.");
                 return;
             }
 

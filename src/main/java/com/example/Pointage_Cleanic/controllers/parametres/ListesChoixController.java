@@ -66,7 +66,7 @@ public class ListesChoixController {
     }
 
     @PostMapping("/elements/{id}/cloturer")
-    @PreAuthorize(DroitsExpr.PARAMETRES_SAISIE)
+    @PreAuthorize(DroitsExpr.PARAMETRES_DECISION)
     public ElementListeDto cloturer(@PathVariable String id, @RequestBody(required = false) ClotureElementRequest requete) {
         return service.cloturer(id, requete == null ? null : requete.dateFin(), requete == null ? null : requete.motif());
     }

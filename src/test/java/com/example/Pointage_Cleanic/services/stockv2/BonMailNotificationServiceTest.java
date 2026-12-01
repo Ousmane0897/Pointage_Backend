@@ -1,6 +1,5 @@
 package com.example.Pointage_Cleanic.services.stockv2;
 
-import com.example.Pointage_Cleanic.Enum.RoleAdmin;
 import org.mockito.Spy;
 import com.example.Pointage_Cleanic.services.parametres.ParametresDeTest;
 import com.example.Pointage_Cleanic.services.parametres.IdentiteEntreprise;
@@ -9,15 +8,15 @@ import com.example.Pointage_Cleanic.Enum.stockv2.ActionWorkflow;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeDestinataire;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeEntree;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeSortie;
-import com.example.Pointage_Cleanic.entities.User;
-import com.example.Pointage_Cleanic.entities.Utilisateur;
+import com.example.Pointage_Cleanic.Enum.comptes.NiveauDroit;
+import com.example.Pointage_Cleanic.Enum.comptes.TypeCompte;
+import com.example.Pointage_Cleanic.services.comptes.ServiceDroits;
+import com.example.Pointage_Cleanic.services.comptes.ServiceDroits.DroitsEffectifs;
 import com.example.Pointage_Cleanic.entities.stockv2.BonEntree;
 import com.example.Pointage_Cleanic.entities.stockv2.BonSortie;
 import com.example.Pointage_Cleanic.entities.stockv2.DestinataireBon;
 import com.example.Pointage_Cleanic.entities.stockv2.EntreeHistorique;
 import com.example.Pointage_Cleanic.entities.stockv2.LigneBon;
-import com.example.Pointage_Cleanic.repositories.UserRepository;
-import com.example.Pointage_Cleanic.repositories.UtilisateurRepository;
 import com.example.Pointage_Cleanic.services.EmailService;
 import jakarta.mail.MessagingException;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,6 +31,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -56,9 +57,7 @@ class BonMailNotificationServiceTest {
     @Mock
     private EmailService emailService;
     @Mock
-    private UserRepository userRepository;
-    @Mock
-    private UtilisateurRepository utilisateurRepository;
+    private ServiceDroits serviceDroits;
 
     /** Identité de l'entreprise lue dans les paramètres (D16) : aucune valeur Cleanic dans le gabarit. */
     @Spy
@@ -81,19 +80,19 @@ class BonMailNotificationServiceTest {
     // Fixtures
     // ------------------------------------------------------------------
 
-    private User superAdmin(String email) {
-        User u = new User();
-        u.setEmail(email);
-        u.setRole("SUPERADMIN");
-        return u;
+    /**
+     * Gestionnaire du workflow des bons (VALIDATION sur stock.workflowValidation) : la Direction
+     * et l'ancien contrôleur de stock (lot 1 / 1g, avant : rôles SUPERADMIN et CONTROLEUR_STOCK).
+     */
+    private static DroitsEffectifs gestionnaire(String email) {
+        return new DroitsEffectifs("id-" + email, email, TypeCompte.INTERNE, null, email, true, false,
+                Map.of("stock.workflowValidation", NiveauDroit.VALIDATION), Set.of(), List.of(), List.of());
     }
 
-    private Utilisateur controleur(String email) {
-        Utilisateur u = new Utilisateur();
-        u.setEmail(email);
-        u.setRole(RoleAdmin.CONTROLEUR_STOCK);
-        u.setActive(true);
-        return u;
+    /** Compte actif sans le niveau requis : jamais destinataire. */
+    private static DroitsEffectifs magasinier(String email) {
+        return new DroitsEffectifs("id-" + email, email, TypeCompte.INTERNE, null, email, true, false,
+                Map.of("stock.workflowValidation", NiveauDroit.SAISIE), Set.of(), List.of(), List.of());
     }
 
     private BonSortie bonSortie() {
@@ -143,9 +142,7 @@ class BonMailNotificationServiceTest {
 
     @Test
     void envoieUnMailParDestinataire() throws MessagingException {
-        when(userRepository.findByRoleIgnoreCase("SUPERADMIN")).thenReturn(List.of(superAdmin("boss@cleanic.sn")));
-        when(utilisateurRepository.findByRoleAndActiveTrue(RoleAdmin.CONTROLEUR_STOCK))
-                .thenReturn(List.of(controleur("ctrl1@cleanic.sn"), controleur("ctrl2@cleanic.sn")));
+        when(serviceDroits.comptesActifs()).thenReturn(List.of(gestionnaire("boss@cleanic.sn"), gestionnaire("ctrl1@cleanic.sn"), gestionnaire("ctrl2@cleanic.sn"), magasinier("magasinier@cleanic.sn")));
 
         service.notifierCreationSortie(bonSortie());
 
@@ -157,8 +154,7 @@ class BonMailNotificationServiceTest {
 
     @Test
     void leGabaritPorteLIdentiteLueDansLesParametres() throws MessagingException {
-        when(userRepository.findByRoleIgnoreCase("SUPERADMIN")).thenReturn(List.of(superAdmin("boss@exemple.test")));
-        when(utilisateurRepository.findByRoleAndActiveTrue(RoleAdmin.CONTROLEUR_STOCK)).thenReturn(List.of());
+        when(serviceDroits.comptesActifs()).thenReturn(List.of(gestionnaire("boss@exemple.test"), magasinier("magasinier@cleanic.sn")));
 
         service.notifierCreationSortie(bonSortie());
 
@@ -171,9 +167,7 @@ class BonMailNotificationServiceTest {
 
     @Test
     void dedoublonneLesAdressesQuelleQueSoitLaCasse() throws MessagingException {
-        when(userRepository.findByRoleIgnoreCase("SUPERADMIN")).thenReturn(List.of(superAdmin("Boss@Cleanic.SN")));
-        when(utilisateurRepository.findByRoleAndActiveTrue(RoleAdmin.CONTROLEUR_STOCK))
-                .thenReturn(List.of(controleur(" boss@cleanic.sn ")));
+        when(serviceDroits.comptesActifs()).thenReturn(List.of(gestionnaire("Boss@Cleanic.SN"), gestionnaire(" boss@cleanic.sn "), magasinier("magasinier@cleanic.sn")));
 
         service.notifierCreationSortie(bonSortie());
 
@@ -182,9 +176,7 @@ class BonMailNotificationServiceTest {
 
     @Test
     void ignoreLesAdressesVides() throws MessagingException {
-        when(userRepository.findByRoleIgnoreCase("SUPERADMIN")).thenReturn(List.of(superAdmin(null)));
-        when(utilisateurRepository.findByRoleAndActiveTrue(RoleAdmin.CONTROLEUR_STOCK))
-                .thenReturn(List.of(controleur("   "), controleur("ctrl@cleanic.sn")));
+        when(serviceDroits.comptesActifs()).thenReturn(List.of(gestionnaire(null), gestionnaire("   "), gestionnaire("ctrl@cleanic.sn"), magasinier("magasinier@cleanic.sn")));
 
         service.notifierCreationSortie(bonSortie());
 
@@ -193,8 +185,7 @@ class BonMailNotificationServiceTest {
 
     @Test
     void nEnvoieRienSansDestinataire() throws MessagingException {
-        when(userRepository.findByRoleIgnoreCase("SUPERADMIN")).thenReturn(List.of());
-        when(utilisateurRepository.findByRoleAndActiveTrue(RoleAdmin.CONTROLEUR_STOCK)).thenReturn(List.of());
+        when(serviceDroits.comptesActifs()).thenReturn(List.of(magasinier("magasinier@cleanic.sn")));
 
         service.notifierCreationSortie(bonSortie());
 
@@ -207,8 +198,7 @@ class BonMailNotificationServiceTest {
 
     @Test
     void corpsSortieContientLeRecapitulatifEtLeLien() throws MessagingException {
-        when(userRepository.findByRoleIgnoreCase("SUPERADMIN")).thenReturn(List.of(superAdmin("boss@cleanic.sn")));
-        when(utilisateurRepository.findByRoleAndActiveTrue(RoleAdmin.CONTROLEUR_STOCK)).thenReturn(List.of());
+        when(serviceDroits.comptesActifs()).thenReturn(List.of(gestionnaire("boss@cleanic.sn"), magasinier("magasinier@cleanic.sn")));
 
         service.notifierCreationSortie(bonSortie());
 
@@ -229,8 +219,7 @@ class BonMailNotificationServiceTest {
 
     @Test
     void corpsEntreeContientFournisseurEtLienEntree() throws MessagingException {
-        when(userRepository.findByRoleIgnoreCase("SUPERADMIN")).thenReturn(List.of(superAdmin("boss@cleanic.sn")));
-        when(utilisateurRepository.findByRoleAndActiveTrue(RoleAdmin.CONTROLEUR_STOCK)).thenReturn(List.of());
+        when(serviceDroits.comptesActifs()).thenReturn(List.of(gestionnaire("boss@cleanic.sn"), magasinier("magasinier@cleanic.sn")));
 
         service.notifierCreationEntree(bonEntree());
 
@@ -248,8 +237,7 @@ class BonMailNotificationServiceTest {
     @Test
     void ometLeLienSiUrlFrontNonConfiguree() throws MessagingException {
         ReflectionTestUtils.setField(service, "frontendBaseUrl", "");
-        when(userRepository.findByRoleIgnoreCase("SUPERADMIN")).thenReturn(List.of(superAdmin("boss@cleanic.sn")));
-        when(utilisateurRepository.findByRoleAndActiveTrue(RoleAdmin.CONTROLEUR_STOCK)).thenReturn(List.of());
+        when(serviceDroits.comptesActifs()).thenReturn(List.of(gestionnaire("boss@cleanic.sn"), magasinier("magasinier@cleanic.sn")));
 
         service.notifierCreationSortie(bonSortie());
 
@@ -262,8 +250,7 @@ class BonMailNotificationServiceTest {
 
     @Test
     void echappeLeHtmlDesValeursMetier() throws MessagingException {
-        when(userRepository.findByRoleIgnoreCase("SUPERADMIN")).thenReturn(List.of(superAdmin("boss@cleanic.sn")));
-        when(utilisateurRepository.findByRoleAndActiveTrue(RoleAdmin.CONTROLEUR_STOCK)).thenReturn(List.of());
+        when(serviceDroits.comptesActifs()).thenReturn(List.of(gestionnaire("boss@cleanic.sn"), magasinier("magasinier@cleanic.sn")));
         BonEntree bon = bonEntree();
         bon.setFournisseur("<script>alert(1)</script>");
 
@@ -282,8 +269,7 @@ class BonMailNotificationServiceTest {
 
     @Test
     void uneErreurSmtpNeRemontePasALAppelant() throws MessagingException {
-        when(userRepository.findByRoleIgnoreCase("SUPERADMIN")).thenReturn(List.of(superAdmin("boss@cleanic.sn")));
-        when(utilisateurRepository.findByRoleAndActiveTrue(RoleAdmin.CONTROLEUR_STOCK)).thenReturn(List.of());
+        when(serviceDroits.comptesActifs()).thenReturn(List.of(gestionnaire("boss@cleanic.sn"), magasinier("magasinier@cleanic.sn")));
         doThrow(new MessagingException("SMTP indisponible"))
                 .when(emailService).sendHtmlEmail(anyString(), anyString(), anyString());
 
@@ -292,9 +278,7 @@ class BonMailNotificationServiceTest {
 
     @Test
     void unDestinataireEnEchecNEmpechePasLesAutres() throws MessagingException {
-        when(userRepository.findByRoleIgnoreCase("SUPERADMIN")).thenReturn(List.of(superAdmin("boss@cleanic.sn")));
-        when(utilisateurRepository.findByRoleAndActiveTrue(RoleAdmin.CONTROLEUR_STOCK))
-                .thenReturn(List.of(controleur("ctrl@cleanic.sn")));
+        when(serviceDroits.comptesActifs()).thenReturn(List.of(gestionnaire("boss@cleanic.sn"), gestionnaire("ctrl@cleanic.sn"), magasinier("magasinier@cleanic.sn")));
         doThrow(new MessagingException("boîte pleine"))
                 .when(emailService).sendHtmlEmail(eq("boss@cleanic.sn"), anyString(), anyString());
 
@@ -305,7 +289,7 @@ class BonMailNotificationServiceTest {
 
     @Test
     void unePanneDeBaseNeRemontePasALAppelant() {
-        when(userRepository.findByRoleIgnoreCase("SUPERADMIN")).thenThrow(new RuntimeException("Mongo down"));
+        when(serviceDroits.comptesActifs()).thenThrow(new RuntimeException("Mongo down"));
 
         assertThatCode(() -> service.notifierCreationSortie(bonSortie())).doesNotThrowAnyException();
     }

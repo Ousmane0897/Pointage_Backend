@@ -94,8 +94,4 @@ public class BonSupportService {
         return currentUser.currentEmail();
     }
 
-    /** Rôle courant, en majuscules — voir {@code CurrentUserProvider.currentRole()}. */
-    public String currentRole() {
-        return currentUser.currentRole();
-    }
 }

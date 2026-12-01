@@ -72,6 +72,7 @@ public class TempsPresencesHeureSupController {
         return ResponseEntity.noContent().build();
     }
 
+    @PreAuthorize("@droits.peut('rh.heuresSupplementaires', 'VALIDATION')")
     @PostMapping("/{id}/valider")
     public ResponseEntity<HeureSupplementaireDto> valider(
             @PathVariable String id,
@@ -82,6 +83,7 @@ public class TempsPresencesHeureSupController {
                 id, currentUserProvider.currentUserId(), currentUserProvider.currentUserNom(), commentaire));
     }
 
+    @PreAuthorize("@droits.peut('rh.heuresSupplementaires', 'VALIDATION')")
     @PostMapping("/{id}/refuser")
     public ResponseEntity<HeureSupplementaireDto> refuser(
             @PathVariable String id,

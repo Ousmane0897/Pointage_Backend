@@ -5,11 +5,11 @@ import org.mockito.Spy;
 import com.example.Pointage_Cleanic.services.parametres.ParametresDeTest;
 import com.example.Pointage_Cleanic.services.parametres.IdentiteEntreprise;
 import com.example.Pointage_Cleanic.services.parametres.DefinitionsParametres.Entreprise;
-import com.example.Pointage_Cleanic.entities.User;
-import com.example.Pointage_Cleanic.entities.Utilisateur;
+import com.example.Pointage_Cleanic.entities.comptes.Compte;
 import com.example.Pointage_Cleanic.repositories.ResetPasswordTokenRepository;
-import com.example.Pointage_Cleanic.repositories.UserRepository;
-import com.example.Pointage_Cleanic.repositories.UtilisateurRepository;
+import com.example.Pointage_Cleanic.repositories.comptes.CompteRepository;
+import com.example.Pointage_Cleanic.services.comptes.ServiceDroits;
+import com.example.Pointage_Cleanic.services.comptes.VerrouillageConnexion;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -40,8 +40,9 @@ class ResetPasswordServiceTest {
     private static final String EMAIL = "agent@test.com";
 
     @Mock private ResetPasswordTokenRepository tokenRepo;
-    @Mock private UserRepository userRepo;
-    @Mock private UtilisateurRepository utilisateurRepo;
+    @Mock private CompteRepository userRepo;
+    @Mock private VerrouillageConnexion verrouillage;
+    @Mock private ServiceDroits serviceDroits;
     @Mock private EmailService emailService;
     @Mock private PasswordEncoder passwordEncoder;
 
@@ -81,7 +82,7 @@ class ResetPasswordServiceTest {
 
     @Test
     void demande_compte_existant_code_hache_anciens_codes_supprimes_mail_envoye() throws Exception {
-        when(userRepo.findByEmail(EMAIL)).thenReturn(Optional.of(new User()));
+        when(userRepo.findByIdentifiantsEmail(EMAIL)).thenReturn(Optional.of(new Compte()));
         when(passwordEncoder.encode(anyString())).thenReturn("HASH");
 
         service.sendResetPasswordEmail("  Agent@Test.com ");
@@ -96,7 +97,7 @@ class ResetPasswordServiceTest {
 
     @Test
     void mail_porte_la_raison_sociale_lue_dans_les_parametres() throws Exception {
-        when(userRepo.findByEmail(EMAIL)).thenReturn(Optional.of(new User()));
+        when(userRepo.findByIdentifiantsEmail(EMAIL)).thenReturn(Optional.of(new Compte()));
         when(passwordEncoder.encode(anyString())).thenReturn("HASH");
 
         service.sendResetPasswordEmail(EMAIL);
@@ -109,20 +110,8 @@ class ResetPasswordServiceTest {
     }
 
     @Test
-    void demande_compte_utilisateur_seul() throws Exception {
-        when(userRepo.findByEmail(EMAIL)).thenReturn(Optional.empty());
-        when(utilisateurRepo.findByEmail(EMAIL)).thenReturn(Optional.of(new Utilisateur()));
-        when(passwordEncoder.encode(anyString())).thenReturn("HASH");
-
-        service.sendResetPasswordEmail(EMAIL);
-
-        verify(emailService).sendHtmlEmail(eq(EMAIL), anyString(), anyString());
-    }
-
-    @Test
     void demande_email_inconnu_silencieuse() throws Exception {
-        when(userRepo.findByEmail("x@test.com")).thenReturn(Optional.empty());
-        when(utilisateurRepo.findByEmail("x@test.com")).thenReturn(Optional.empty());
+        when(userRepo.findByIdentifiantsEmail("x@test.com")).thenReturn(Optional.empty());
 
         service.sendResetPasswordEmail("x@test.com"); // aucune exception : pas d'énumération
 
@@ -132,7 +121,7 @@ class ResetPasswordServiceTest {
 
     @Test
     void echec_smtp_silencieux() throws Exception {
-        when(userRepo.findByEmail(EMAIL)).thenReturn(Optional.of(new User()));
+        when(userRepo.findByIdentifiantsEmail(EMAIL)).thenReturn(Optional.of(new Compte()));
         when(passwordEncoder.encode(anyString())).thenReturn("HASH");
         doThrow(new RuntimeException("smtp")).when(emailService).sendHtmlEmail(any(), any(), any());
 
@@ -142,21 +131,19 @@ class ResetPasswordServiceTest {
     // --- Validation ---
 
     @Test
-    void reset_succes_met_a_jour_les_deux_comptes_et_supprime_le_code() {
+    void reset_succes_met_a_jour_le_compte_leve_le_blocage_et_supprime_le_code() {
         when(tokenRepo.findFirstByEmailOrderByExpirationDesc(EMAIL))
                 .thenReturn(Optional.of(jeton(0, LocalDateTime.now().plusMinutes(5))));
         when(passwordEncoder.matches("123456", "HASH")).thenReturn(true);
         when(passwordEncoder.encode("nouveau1")).thenReturn("ENCODED");
-        User user = new User();
-        when(userRepo.findByEmail(EMAIL)).thenReturn(Optional.of(user));
-        Utilisateur util = new Utilisateur();
-        when(utilisateurRepo.findByEmail(EMAIL)).thenReturn(Optional.of(util));
+        Compte compte = Compte.builder().mustChangePassword(true).build();
+        when(userRepo.findByIdentifiantsEmail(EMAIL)).thenReturn(Optional.of(compte));
 
         service.resetPassword(EMAIL, "123456", "nouveau1");
 
-        assertThat(user.getPassword()).isEqualTo("ENCODED");
-        assertThat(user.isMustChangePassword()).isFalse();
-        assertThat(util.getPassword()).isEqualTo("ENCODED");
+        assertThat(compte.getMotDePasseHash()).isEqualTo("ENCODED");
+        assertThat(compte.isMustChangePassword()).isFalse();
+        verify(verrouillage).reinitialiser(EMAIL);
         verify(tokenRepo).deleteByEmail(EMAIL);
     }
 

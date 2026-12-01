@@ -26,6 +26,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "MONGO_APP_PASSWORD=factice",
         "APP_CORS_ORIGINES=https://app.exemple.test",
         "APP_FRONTEND_BASE_URL=https://app.exemple.test",
+        // 1g : sans compte Direction en base, l'amorçage exige ces deux variables en prod.
+        "SUPERADMIN_EMAIL=directrice@exemple.test",
+        "SUPERADMIN_INITIAL_PASSWORD=factice-de-test",
         "spring.mail.host=localhost",
         "spring.mail.port=25"
 })

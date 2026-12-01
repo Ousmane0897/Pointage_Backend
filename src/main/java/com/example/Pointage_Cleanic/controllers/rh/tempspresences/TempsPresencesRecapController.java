@@ -36,6 +36,7 @@ public class TempsPresencesRecapController {
                 recapitulatifMensuelService.getRecapitulatifDetaille(mois, annee, departement, site, q));
     }
 
+    @PreAuthorize("@droits.peut('rh.recapitulatif') and @droits.sensible('EXPORTER')")
     @GetMapping("/export/excel")
     public ResponseEntity<byte[]> exportExcel(
             @RequestParam int mois,
@@ -49,6 +50,7 @@ public class TempsPresencesRecapController {
                 .body(file);
     }
 
+    @PreAuthorize("@droits.peut('rh.recapitulatif') and @droits.sensible('EXPORTER')")
     @GetMapping("/export/pdf")
     public ResponseEntity<byte[]> exportPdf(
             @RequestParam int mois,

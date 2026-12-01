@@ -1,5 +1,6 @@
 package com.example.Pointage_Cleanic.services.stockv2;
 
+import com.example.Pointage_Cleanic.Enum.comptes.NiveauDroit;
 import com.example.Pointage_Cleanic.Dto.stockv2.CategoriePayload;
 import com.example.Pointage_Cleanic.Dto.stockv2.CategorieStockDto;
 import com.example.Pointage_Cleanic.Mapper.stockv2.CategorieStockMapper;
@@ -73,7 +74,7 @@ public class CategorieStockService {
 
     public void delete(String id) {
         // Suppression d'un référentiel : irréversible et visible de tous les écrans.
-        habilitation.exigerControleurOuSuperAdmin("La suppression d'une catégorie est");
+        habilitation.exiger("stock.catalogue", NiveauDroit.TOUT, "La suppression d'une catégorie");
         CategorieStock entity = loadOrThrow(id);
         long enfants = repository.countByParentId(id);
         long produits = produitRepository.countByCategorieId(id);

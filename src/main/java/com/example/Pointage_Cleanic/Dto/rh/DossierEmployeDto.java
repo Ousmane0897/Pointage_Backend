@@ -1,5 +1,7 @@
 package com.example.Pointage_Cleanic.Dto.rh;
 
+import com.example.Pointage_Cleanic.Enum.comptes.DroitSensible;
+import com.example.Pointage_Cleanic.security.Sensible;
 import com.example.Pointage_Cleanic.Enum.rh.GenreEmploye;
 import com.example.Pointage_Cleanic.Enum.rh.SituationMatrimoniale;
 import com.example.Pointage_Cleanic.Enum.rh.StatutDossierEmploye;
@@ -72,6 +74,10 @@ public class DossierEmployeDto {
     private String superieurHierarchiqueNom;
     private Integer dureeEssaiMois;
 
+    /** Date de sortie (statut SORTI) ; aujourd'hui par défaut ; une date future programme la désactivation du compte. */
+    @com.fasterxml.jackson.annotation.JsonFormat(pattern = "yyyy-MM-dd")
+    private java.time.LocalDate dateSortie;
+
     // Rythme de travail hebdomadaire (LUN_VEN, LUN_SAM, LUN_DIM), validé côté
     // service contre l'enum JoursTravail. Nullable / optionnel.
     //
@@ -93,8 +99,10 @@ public class DossierEmployeDto {
     // Données paie (optionnelles côté frontend, nécessaires au calcul
     // de bulletin lorsque présentes)
     private String categorieCode;
+    @Sensible(DroitSensible.SALAIRES)
     private String numeroIpres;
     private String numeroCss;
+    @Sensible(DroitSensible.SALAIRES)
     private String rib;
     private String banque;
 }

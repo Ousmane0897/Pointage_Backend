@@ -1,5 +1,7 @@
 package com.example.Pointage_Cleanic.services.terrain;
 
+import com.example.Pointage_Cleanic.entities.comptes.Compte;
+import com.example.Pointage_Cleanic.repositories.comptes.CompteRepository;
 import com.example.Pointage_Cleanic.Dto.terrain.AlerteTerrainDto;
 import com.example.Pointage_Cleanic.Dto.terrain.NotificationTerrain;
 import com.example.Pointage_Cleanic.Dto.terrain.ParametresEscaladeDto;
@@ -9,13 +11,11 @@ import com.example.Pointage_Cleanic.Enum.terrain.StatutAffectation;
 import com.example.Pointage_Cleanic.Enum.terrain.StatutAlerte;
 import com.example.Pointage_Cleanic.Enum.terrain.TypeAlerteTerrain;
 import com.example.Pointage_Cleanic.Mapper.terrain.AlerteTerrainMapper;
-import com.example.Pointage_Cleanic.entities.Utilisateur;
 import com.example.Pointage_Cleanic.entities.terrain.AffectationAgent;
 import com.example.Pointage_Cleanic.entities.terrain.AlerteTerrain;
 import com.example.Pointage_Cleanic.entities.terrain.EscaladeEntry;
 import com.example.Pointage_Cleanic.entities.terrain.ParametresEscalade;
 import com.example.Pointage_Cleanic.exception.ResourceNotFoundException;
-import com.example.Pointage_Cleanic.repositories.UtilisateurRepository;
 import com.example.Pointage_Cleanic.repositories.terrain.AffectationAgentRepository;
 import com.example.Pointage_Cleanic.repositories.terrain.AlerteTerrainRepository;
 import com.example.Pointage_Cleanic.services.parametres.DefinitionsParametres.Escalade;
@@ -49,7 +49,7 @@ public class AlerteService {
     private final AlerteTerrainMapper mapper;
     private final CurrentUserProvider currentUser;
     private final TerrainNotificationService notification;
-    private final UtilisateurRepository utilisateurRepository;
+    private final CompteRepository compteRepository;
     private final MongoTemplate mongoTemplate;
 
     // ───────────────────────── Lecture ─────────────────────────
@@ -337,17 +337,10 @@ public class AlerteService {
         return (ids == null || ids.isEmpty()) ? null : ids.get(0);
     }
 
-    private String resoudreNom(String utilisateurId) {
-        if (utilisateurId == null) return null;
-        return utilisateurRepository.findById(utilisateurId)
-                .map(this::nomComplet)
+    private String resoudreNom(String compteId) {
+        if (compteId == null) return null;
+        return compteRepository.findById(compteId)
+                .map(Compte::nomComplet)
                 .orElse(null);
-    }
-
-    private String nomComplet(Utilisateur u) {
-        String prenom = u.getPrenom() == null ? "" : u.getPrenom().trim();
-        String nom = u.getNom() == null ? "" : u.getNom().trim();
-        String complet = (prenom + " " + nom).trim();
-        return complet.isBlank() ? u.getEmail() : complet;
     }
 }

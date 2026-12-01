@@ -30,6 +30,7 @@ public class SiteClientService {
     private final SiteClientRepository repository;
     private final SiteClientMapper mapper;
     private final MongoTemplate mongoTemplate;
+    private final com.example.Pointage_Cleanic.security.FiltrePerimetre perimetre;
 
     public PageResponse<SiteClientDto> list(int page, int size, String q, String ville,
                                             FrequencePassage frequencePassage, Boolean actif) {
@@ -53,6 +54,8 @@ public class SiteClientService {
         if (actif != null) {
             query.addCriteria(Criteria.where("actif").is(actif));
         }
+        // Périmètre du compte (lot 1 / 1g, D9) : vide = tous les sites.
+        perimetre.critereSites().ifPresent(query::addCriteria);
 
         List<SiteClient> results = mongoTemplate.find(query, SiteClient.class);
         long total = mongoTemplate.count(Query.of(query).limit(-1).skip(-1), SiteClient.class);
@@ -61,10 +64,15 @@ public class SiteClientService {
     }
 
     public List<SiteClientDto> listActifs() {
-        return repository.findByActifTrue().stream().map(mapper::toDto).toList();
+        return repository.findByActifTrue().stream()
+                .filter(s -> perimetre.siteVisible(s.getId()))
+                .map(mapper::toDto).toList();
     }
 
     public SiteClientDto getById(String id) {
+        if (!perimetre.siteVisible(id)) {
+            throw new ResourceNotFoundException("Site introuvable : " + id);
+        }
         return mapper.toDto(loadOrThrow(id));
     }
 

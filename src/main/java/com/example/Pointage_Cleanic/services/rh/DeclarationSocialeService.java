@@ -40,6 +40,8 @@ import java.util.stream.Collectors;
 public class DeclarationSocialeService {
 
     private final BulletinPaieRepository bulletinPaieRepository;
+
+    private final com.example.Pointage_Cleanic.security.masquage.ColonnesExport colonnes;
     private final DeclarationSocialeRepository declarationSocialeRepository;
     private final DeclarationSocialeMapper declarationSocialeMapper;
     private final MongoTemplate mongoTemplate;
@@ -311,11 +313,11 @@ public class DeclarationSocialeService {
             for (LigneDeclaration l : d.getLignes()) {
                 table.addCell(phrase(l.getMatricule()));
                 table.addCell(phrase(ns(l.getNom()) + " " + ns(l.getPrenom())));
-                table.addCell(phrase(l.getNumeroIpres()));
-                table.addCell(phrase(fmt(l.getBrutImposable())));
-                table.addCell(phrase(fmt(l.getCotisationIpresSalarie())));
-                table.addCell(phrase(fmt(l.getCotisationIpresEmployeur())));
-                table.addCell(phrase(fmt(l.getCotisationCssEmployeur())));
+                table.addCell(phrase(colonnes.valeur(LigneDeclaration.class, "numeroIpres", l.getNumeroIpres())));
+                table.addCell(phrase(colonnes.visible(LigneDeclaration.class, "brutImposable") ? fmt(l.getBrutImposable()) : ""));
+                table.addCell(phrase(colonnes.visible(LigneDeclaration.class, "cotisationIpresSalarie") ? fmt(l.getCotisationIpresSalarie()) : ""));
+                table.addCell(phrase(colonnes.visible(LigneDeclaration.class, "cotisationIpresEmployeur") ? fmt(l.getCotisationIpresEmployeur()) : ""));
+                table.addCell(phrase(colonnes.visible(LigneDeclaration.class, "cotisationCssEmployeur") ? fmt(l.getCotisationCssEmployeur()) : ""));
             }
             doc.add(table);
             doc.add(Chunk.NEWLINE);
@@ -360,17 +362,23 @@ public class DeclarationSocialeService {
                 row.createCell(0).setCellValue(ns(l.getMatricule()));
                 row.createCell(1).setCellValue(ns(l.getNom()));
                 row.createCell(2).setCellValue(ns(l.getPrenom()));
-                row.createCell(3).setCellValue(ns(l.getNumeroIpres()));
-                row.createCell(4).setCellValue(ns(l.getNumeroCss()));
-                row.createCell(5).setCellValue(nv(l.getBrutImposable()));
-                row.createCell(6).setCellValue(nv(l.getAssietteIpres()));
-                row.createCell(7).setCellValue(nv(l.getCotisationIpresSalarie()));
-                row.createCell(8).setCellValue(nv(l.getCotisationIpresEmployeur()));
-                row.createCell(9).setCellValue(nv(l.getAssietteCss()));
-                row.createCell(10).setCellValue(nv(l.getCotisationCssSalarie()));
-                row.createCell(11).setCellValue(nv(l.getCotisationCssEmployeur()));
-                row.createCell(12).setCellValue(nv(l.getImpotRevenu()));
-                row.createCell(13).setCellValue(nv(l.getTrimf()));
+                row.createCell(3).setCellValue(ns(colonnes.valeur(LigneDeclaration.class, "numeroIpres", l.getNumeroIpres())));
+                row.createCell(4).setCellValue(ns(colonnes.valeur(LigneDeclaration.class, "numeroCss", l.getNumeroCss())));
+                // Colonnes de salaire : laissées vides sans le droit SALAIRES (lot 1 / 1g, C7).
+                Object[][] montants = {
+                        {"brutImposable", l.getBrutImposable()}, {"assietteIpres", l.getAssietteIpres()},
+                        {"cotisationIpresSalarie", l.getCotisationIpresSalarie()},
+                        {"cotisationIpresEmployeur", l.getCotisationIpresEmployeur()},
+                        {"assietteCss", l.getAssietteCss()}, {"cotisationCssSalarie", l.getCotisationCssSalarie()},
+                        {"cotisationCssEmployeur", l.getCotisationCssEmployeur()}, {"impotRevenu", l.getImpotRevenu()},
+                        {"trimf", l.getTrimf()}};
+                for (int c = 0; c < montants.length; c++) {
+                    if (colonnes.visible(LigneDeclaration.class, (String) montants[c][0])) {
+                        row.createCell(5 + c).setCellValue(nv((Long) montants[c][1]));
+                    } else {
+                        row.createCell(5 + c);
+                    }
+                }
             }
 
             org.apache.poi.ss.usermodel.Row totalRow = sheet.createRow(rowNum + 1);

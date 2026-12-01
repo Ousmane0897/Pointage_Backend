@@ -1,13 +1,12 @@
 package com.example.Pointage_Cleanic.services.rh;
 
-import com.example.Pointage_Cleanic.Enum.RoleAdmin;
+import com.example.Pointage_Cleanic.Enum.comptes.DroitSensible;
+import com.example.Pointage_Cleanic.Enum.comptes.NiveauDroit;
+import com.example.Pointage_Cleanic.services.comptes.ServiceDroits;
+import com.example.Pointage_Cleanic.services.comptes.ServiceDroits.DroitsEffectifs;
 import com.example.Pointage_Cleanic.Enum.rh.NiveauValidationConge;
-import com.example.Pointage_Cleanic.entities.User;
-import com.example.Pointage_Cleanic.entities.Utilisateur;
 import com.example.Pointage_Cleanic.entities.rh.DemandeConge;
 import com.example.Pointage_Cleanic.entities.rh.DossierEmploye;
-import com.example.Pointage_Cleanic.repositories.LoginRepository;
-import com.example.Pointage_Cleanic.repositories.UtilisateurRepository;
 import com.example.Pointage_Cleanic.repositories.rh.DossierEmployeRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -32,8 +31,7 @@ import java.util.Set;
 public class CongeDestinataireService {
 
     private final DossierEmployeRepository dossierEmployeRepository;
-    private final UtilisateurRepository utilisateurRepository;
-    private final LoginRepository loginRepository;
+    private final ServiceDroits serviceDroits;
 
     /** Adresse du validateur de niveau 1 figé sur la demande. */
     public Optional<String> superieur(DemandeConge demande) {
@@ -68,30 +66,32 @@ public class CongeDestinataireService {
         }
     }
 
-    /** Comptes RH actifs — validateurs de niveau 2. */
+    /** Validateurs RH (niveau 2) : comptes actifs avec VALIDATION sur {@code rh.conges}. */
     public Set<String> rh() {
         try {
-            return utilisateurRepository.findByRoleAndActiveTrue(RoleAdmin.RH).stream()
-                    .map(Utilisateur::getEmail)
+            return serviceDroits.comptesActifs().stream()
+                    .filter(d -> d.a(CongeIdentiteService.CLE_CONGES, NiveauDroit.VALIDATION))
+                    .map(DroitsEffectifs::email)
                     .filter(CongeDestinataireService::utilisable)
                     .map(CongeDestinataireService::normaliser)
                     .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
         } catch (Exception e) {
-            log.warn("Résolution des comptes RH échouée : {}", e.getMessage());
+            log.warn("Résolution des validateurs RH échouée : {}", e.getMessage());
             return Set.of();
         }
     }
 
-    /** Comptes super-admin — la Direction générale, validateurs de niveau 3. */
+    /** Direction Générale (niveau 3) : comptes actifs avec le droit sensible VALIDER_EN_DERNIER. */
     public Set<String> directionGenerale() {
         try {
-            return loginRepository.findByRoleIgnoreCase(CongeIdentiteService.ROLE_SUPERADMIN).stream()
-                    .map(User::getEmail)
+            return serviceDroits.comptesActifs().stream()
+                    .filter(d -> d.sensible(DroitSensible.VALIDER_EN_DERNIER))
+                    .map(DroitsEffectifs::email)
                     .filter(CongeDestinataireService::utilisable)
                     .map(CongeDestinataireService::normaliser)
                     .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
         } catch (Exception e) {
-            log.warn("Résolution des comptes super-admin échouée : {}", e.getMessage());
+            log.warn("Résolution de la Direction échouée : {}", e.getMessage());
             return Set.of();
         }
     }

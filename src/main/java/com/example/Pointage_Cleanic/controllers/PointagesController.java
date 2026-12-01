@@ -120,7 +120,7 @@ public class PointagesController {
         );
     }
 
-    @PreAuthorize(DroitsExpr.POINTAGES_SUPERVISION)
+    @PreAuthorize(DroitsExpr.POINTAGES_SUPERVISION + " and @droits.sensible('EXPORTER')")
     @GetMapping("/historique/export/excel")
     public ResponseEntity<byte[]> exportExcel(
             @RequestParam(required = false) String search,
@@ -135,7 +135,7 @@ public class PointagesController {
                 .body(file);
     }
 
-    @PreAuthorize(DroitsExpr.POINTAGES_SUPERVISION)
+    @PreAuthorize(DroitsExpr.POINTAGES_SUPERVISION + " and @droits.sensible('EXPORTER')")
     @GetMapping("/historique/export/pdf")
     public ResponseEntity<byte[]> exportPdf(
             @RequestParam(required = false) String search,

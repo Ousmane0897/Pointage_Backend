@@ -201,6 +201,7 @@ public class TempsPresencesCongeController {
     // --- Transitions du circuit ---
 
     /** Fait avancer la demande d'un cran ; le niveau est déduit du statut courant. */
+    @PreAuthorize("@droits.verifieParLeService('VALIDATION')")
     @PostMapping("/demandes/{id}/valider")
     public ResponseEntity<DemandeCongeDto> valider(
             @PathVariable String id,
@@ -214,6 +215,7 @@ public class TempsPresencesCongeController {
      * @deprecated alias de {@link #valider}, conservé le temps de la bascule du frontend.
      */
     @Deprecated
+    @PreAuthorize("@droits.verifieParLeService('VALIDATION')")
     @PostMapping("/demandes/{id}/approuver")
     public ResponseEntity<DemandeCongeDto> approuver(
             @PathVariable String id,
@@ -224,6 +226,7 @@ public class TempsPresencesCongeController {
     }
 
     /** Refus terminal — le motif est obligatoire (422 s'il est absent ou trop court). */
+    @PreAuthorize("@droits.verifieParLeService('VALIDATION')")
     @PostMapping("/demandes/{id}/refuser")
     public ResponseEntity<DemandeCongeDto> refuser(
             @PathVariable String id,

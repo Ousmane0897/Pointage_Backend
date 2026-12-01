@@ -1,6 +1,5 @@
 package com.example.Pointage_Cleanic.security;
 
-import com.example.Pointage_Cleanic.Enum.RoleAdmin;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 
@@ -62,7 +61,7 @@ class DroitsPaieSecuriteIT extends SecuriteITBase {
     /** Rôle RH : accès à tout le RH sans drapeau explicite (comme LoginService.accesRh du front). */
     @Test
     void role_rh_sans_drapeau_accede_a_la_paie() throws Exception {
-        String jeton = jetonUtilisateur("role.rh@cleanic.sn", RoleAdmin.RH, null, true);
+        String jeton = jetonUtilisateur("role.rh@cleanic.sn", "RH", null, true);
         mockMvc.perform(avec(get("/api/paie/bulletins"), jeton)).andExpect(status().isOk());
     }
 

@@ -1,5 +1,7 @@
 package com.example.Pointage_Cleanic.Dto.rh;
 
+import com.example.Pointage_Cleanic.Enum.comptes.DroitSensible;
+import com.example.Pointage_Cleanic.security.Sensible;
 import com.example.Pointage_Cleanic.Enum.rh.RegimeIpres;
 import com.example.Pointage_Cleanic.entities.rh.AvanceCategorie;
 import com.example.Pointage_Cleanic.entities.rh.IndemniteCategorie;
@@ -25,6 +27,8 @@ public class CategorieProfessionnelleDto {
     private String libelle;
     private String description;
 
+    @Sensible(DroitSensible.SALAIRES)
+
     private Long salaireBase;
 
     private List<PrimeCategorie> primes;
@@ -37,8 +41,10 @@ public class CategorieProfessionnelleDto {
     private Double tauxAtMp;
 
     // Reportés sur le bulletin (saisis au niveau de la grille).
+    @Sensible(DroitSensible.SALAIRES)
     private String numeroIpres;
     private String numeroCss;
+    @Sensible(DroitSensible.SALAIRES)
     private String rib;
     private String banque;
 

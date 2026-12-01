@@ -31,6 +31,7 @@ public class EmployeCompletService {
     private final EmployeCompletMapper employeCompletMapper;
     private final EmployeMapper employeMapper;
     private final EmployeRepository employeRepository;
+    private final com.example.Pointage_Cleanic.security.masquage.ProtectionChampsSensibles protection;
 
     public EmployeComplet save(EmployeComplet employeComplet) {
 
@@ -42,6 +43,7 @@ public class EmployeCompletService {
                                  MultipartFile photo,
                                  MultipartFile contrat
                                  ) throws IOException {
+        protection.proteger(dto, null);
 
         // ===========================================================
         //        1️⃣ Construction du nom complet (unique)
@@ -201,6 +203,7 @@ public class EmployeCompletService {
                 .orElseThrow(() -> new RuntimeException("Employé complet introuvable"));
 
         // 2️⃣ Mise à jour EmployeComplet (tous champs sauf photo gérés à part)
+        protection.proteger(dto, existing);
         employeCompletMapper.updateEntityFromDto(dto, existing);
 
         if (photo != null && !photo.isEmpty()) {

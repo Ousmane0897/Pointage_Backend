@@ -1,5 +1,8 @@
 package com.example.Pointage_Cleanic.services.stockv2;
 
+import com.example.Pointage_Cleanic.Enum.comptes.DroitSensible;
+import com.example.Pointage_Cleanic.security.masquage.ProtectionChampsSensibles;
+import com.example.Pointage_Cleanic.Enum.comptes.NiveauDroit;
 import com.example.Pointage_Cleanic.Dto.stockv2.ProduitBulkRequest;
 import com.example.Pointage_Cleanic.Dto.stockv2.ProduitBulkResponse;
 import com.example.Pointage_Cleanic.Dto.stockv2.ProduitDto;
@@ -47,6 +50,7 @@ public class ProduitStockService {
     private final ProduitStockRepository repository;
     private final HabilitationStock habilitation;
     private final ProduitStockMapper mapper;
+    private final ProtectionChampsSensibles protection;
     private final CategorieStockRepository categorieRepository;
     private final StockParSiteRepository stockParSiteRepository;
     private final StockBalanceService balanceService;
@@ -130,6 +134,7 @@ public class ProduitStockService {
         if (repository.existsByCode(dto.getCode())) {
             throw new StockConflitException("Code produit déjà utilisé : " + dto.getCode());
         }
+        protection.proteger(dto, null);
         ProduitStock entity = mapper.toEntity(dto);
         entity.setId(null);
         appliquerPhoto(entity, photo, false);
@@ -150,6 +155,7 @@ public class ProduitStockService {
             }
             entity.setCode(dto.getCode());
         }
+        protection.proteger(dto, entity);
         mapper.updateEntityFromDto(dto, entity);
         appliquerPhoto(entity, photo, supprimerPhoto);
         appliquerFiche(entity, ficheTechnique, supprimerFicheTechnique);
@@ -160,7 +166,7 @@ public class ProduitStockService {
 
     public void delete(String id) {
         // Suppression d'un référentiel : irréversible et visible de tous les écrans.
-        habilitation.exigerControleurOuSuperAdmin("La suppression d'un produit est");
+        habilitation.exiger("stock.catalogue", NiveauDroit.TOUT, "La suppression d'un produit");
         ProduitStock entity = loadOrThrow(id);
         repository.delete(entity);
     }
@@ -183,6 +189,7 @@ public class ProduitStockService {
             throw new IllegalArgumentException("Le prix de vente ne peut pas être négatif");
         }
         ProduitStock entity = loadOrThrow(id);
+        protection.exiger(entity, DroitSensible.CA_SITES, "prixVente");
         entity.setPrixVente(prixVente);
         entity.setUpdatedAt(LocalDateTime.now());
         repository.save(entity);

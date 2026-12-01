@@ -1,5 +1,7 @@
 package com.example.Pointage_Cleanic.Dto.stockv2;
 
+import com.example.Pointage_Cleanic.Enum.comptes.DroitSensible;
+import com.example.Pointage_Cleanic.security.Sensible;
 import com.example.Pointage_Cleanic.Enum.stockv2.AlerteCout;
 import com.example.Pointage_Cleanic.Enum.stockv2.MethodeValorisation;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeProduit;
@@ -25,10 +27,13 @@ public class CoutProduitDto {
     private String categorieLibelle;
     private com.example.Pointage_Cleanic.Enum.stockv2.UniteStock unite;
 
+    @Sensible(DroitSensible.PRIX_ACHAT)
+
     private long coutCourant;
     private MethodeValorisation methodeEffective;
     /** Override explicite du produit (null = hérite du global). */
     private MethodeValorisation methodeProduit;
+    @Sensible(DroitSensible.CA_SITES)
     private Long prixVente;
 
     private Double quantiteTotale;
