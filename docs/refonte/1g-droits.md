@@ -261,7 +261,7 @@ Annexe 1g de `docs/exploitation/basculement-v3.md` : ChangeUnits et rapports att
 | backend | commit de ce compte rendu | B13 et B14 : `CLAUDE.md`, annexe 1g de `basculement-v3.md`, écarts dans `lot-1-conception.md`, ce compte rendu |
 | front | `71bc410`, `a748b04` | J1 à J3 (point d'arrêt 1) |
 
-**Suite complète du backend, sur `c40947a`** : **1 165 tests, 0 échec, 0 ignoré** (`./gradlew test`, seule sur la machine, 15 min). En 1c : 1 169 ; 34 tests de classes supprimées (`User`, `Utilisateur`, contrôleur et dépôts des anciens comptes, claim `modules`, ancien `Droits`) sont partis, ceux de 1g sont arrivés.
+**Suite complète du backend, sur `c40947a`** : **1 165 tests, 0 échec, 0 ignoré** (`./gradlew test`, seule sur la machine, 15 min). En 1c : 1 169. Solde : les tests des classes supprimées (anciens comptes, leurs dépôts et leur contrôleur, claim `modules`, ancien `Droits`, tranche de `LoginController`) sont partis, ceux de 1g sont arrivés.
 
 Le contrat OpenAPI régénéré est dans `../pointage-agents/openapi/pointic-api.json` (non commité côté front : il le sera avec le client généré, étape F1).
 
