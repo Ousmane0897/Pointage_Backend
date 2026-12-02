@@ -46,16 +46,27 @@ class MigrationDroitsIT extends SecuriteITBase {
     /**
      * Écarts admis, chacun justifié. Clé : {@code "route|e-mail"} ou {@code "service:fait|e-mail"}.
      */
-    static final Map<String, String> ECARTS_ADMIS = Map.of(
-            "service:conges.destinataire.rh|orphelin.rh@migration.test",
-            "Compte présent seulement dans « login » avec le rôle RH : l'ancien code lui donnait les droits RH "
-                    + "mais ne le notifiait pas (la liste des validateurs RH lisait « utilisateur »). Après 1g, un "
-                    + "validateur RH est aussi notifié. Cas sans exemple réel attendu ; la migration le signale "
-                    + "dans son rapport (remarque « compte présent seulement dans login »).");
+    /** Point d'arrêt 2 de 1g (02/12, écart 5 sous condition). */
+    static final String SANTE_ECRITURE =
+            "CDC §14 : données de santé visibles par la RH et la personne seulement. Qui écrit une absence doit "
+                    + "voir son type et son motif : l'écriture exige SAISIE sur rh.absences. L'Exploitation "
+                    + "(rh.conges sans rh.absences) garde la lecture des absences, sans les champs de santé.";
+
+    static final Map<String, String> ECARTS_ADMIS = Map.ofEntries(
+            Map.entry("service:conges.destinataire.rh|orphelin.rh@migration.test",
+                    "Compte présent seulement dans « login » avec le rôle RH : l'ancien code lui donnait les droits RH "
+                            + "mais ne le notifiait pas (la liste des validateurs RH lisait « utilisateur »). Après 1g, un "
+                            + "validateur RH est aussi notifié. Cas sans exemple réel attendu ; la migration le signale "
+                            + "dans son rapport (remarque « compte présent seulement dans login »)."),
+            Map.entry("POST /api/temps-presences/absences|exploitation@migration.test", SANTE_ECRITURE),
+            Map.entry("PUT /api/temps-presences/absences/{id}|exploitation@migration.test", SANTE_ECRITURE),
+            Map.entry("DELETE /api/temps-presences/absences/{id}|exploitation@migration.test", SANTE_ECRITURE),
+            Map.entry("POST /api/temps-presences/absences/{id}/justificatif|exploitation@migration.test", SANTE_ECRITURE));
 
     @Autowired ApplicationContext contexte;
     @Autowired ComptesMigration migration;
     @Autowired ArchivageComptesMigration archivage;
+    @Autowired com.example.Pointage_Cleanic.migrations.RevueProfilsMigresMigration revue;
 
     @BeforeEach
     void migrerLeJeu() {
@@ -181,6 +192,46 @@ class MigrationDroitsIT extends SecuriteITBase {
         archivage.executer();
         assertThat(mongoTemplate.count(new Query(), Compte.class)).isEqualTo(comptes);
         assertThat(mongoTemplate.count(new Query(), Profil.class)).isEqualTo(profils);
+    }
+
+    /**
+     * Rapport de revue des MIGRE-* (point d'arrêt 2 du 02/12, ChangeUnit 0028) : chaque profil migré,
+     * ses comptes, ses droits sensibles et le profil standard le plus proche. Écrit aussi dans
+     * {@code build/rapports-1g/revue-profils-migres.txt}.
+     */
+    @Test
+    void rapport_de_revue_des_profils_migres() throws Exception {
+        List<Document> lignes = revue.lignes();
+        StringBuilder r = new StringBuilder("Revue des profils MIGRE-* (ChangeUnit 0028)\n\n");
+        for (Document l : lignes) {
+            r.append(l.getString("code")).append('\n')
+                    .append("  comptes : ").append(l.get("comptes")).append('\n')
+                    .append("  droits sensibles : ").append(l.get("droitsSensibles")).append('\n')
+                    .append("  profil standard le plus proche : ").append(l.getString("profilStandardLePlusProche"))
+                    .append(" (distance ").append(l.get("distance")).append(")\n")
+                    .append("  sensibles en trop : ").append(l.get("sensiblesEnTrop"))
+                    .append(" ; en moins : ").append(l.get("sensiblesEnMoins")).append('\n')
+                    .append("  sous-rubriques en trop : ").append(json(l.get("sousRubriquesEnTrop"))).append('\n')
+                    .append("  sous-rubriques en moins : ").append(json(l.get("sousRubriquesEnMoins"))).append('\n');
+        }
+        Path sortie = Path.of("build/rapports-1g/revue-profils-migres.txt");
+        Files.createDirectories(sortie.getParent());
+        Files.writeString(sortie, r.toString());
+
+        long migres = mongoTemplate.count(new Query(Criteria.where("origine").is(Profil.ORIGINE_MIGRATION)), Profil.class);
+        assertThat(lignes).hasSize((int) migres).isNotEmpty();
+        // null : aucun profil standard ne partage de sous-rubrique (revue manuelle).
+        assertThat(lignes).allSatisfy(l -> assertThat(l.getString("profilStandardLePlusProche"))
+                .isNotIn(Profil.DIRECTION, Profil.ADMIN));
+        Document magasinier = lignes.stream()
+                .filter(l -> l.getList("comptes", String.class).contains("magasinier@migration.test"))
+                .findFirst().orElseThrow();
+        assertThat(magasinier.getString("profilStandardLePlusProche")).isEqualTo("MAGASINIER");
+        assertThat(magasinier.getList("sensiblesEnTrop", String.class)).contains("CA_SITES", "PRIX_ACHAT");
+    }
+
+    private static String json(Object o) {
+        return o instanceof Document d ? d.toJson() : "-";
     }
 
     private static void classer(String cle, String detail, List<String> ecarts, List<String> admis) {

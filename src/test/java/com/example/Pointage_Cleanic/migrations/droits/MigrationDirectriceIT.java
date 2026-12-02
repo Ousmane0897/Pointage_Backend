@@ -150,4 +150,46 @@ class MigrationDirectriceIT extends SecuriteITBase {
                 .contains("GET /api/parametres/comptes", "POST /api/parametres/comptes",
                         "GET /api/parametres/profils", "GET /api/parametres/journal-acces");
     }
+
+    /**
+     * CDC §6.4 : une alerte Terrain non prise en charge « remonte à la Direction » au bout de trente
+     * minutes, et le délai mesuré va jusqu'à « la première action du destinataire ». La Directrice
+     * traite et justifie une alerte escaladée à son niveau (point d'arrêt 2 de 1g, 02/12 :
+     * {@code terrain.alertes} en SAISIE pour DIRECTION, ChangeUnit 0027).
+     */
+    @Test
+    void la_directrice_traite_et_justifie_une_alerte_escaladee() throws Exception {
+        Decisions avant = ComparaisonDecisions.avant();
+        Decisions apres = ComparaisonDecisions.apres(contexte);
+        for (String route : List.of("POST /api/terrain/alertes/{id}/traiter", "POST /api/terrain/alertes/{id}/justifier")) {
+            assertThat(avant.effective(route, DIRECTRICE)).as(route + " avant").isTrue();
+            assertThat(apres.effective(route, DIRECTRICE)).as(route + " après").isTrue();
+        }
+
+        String jeton = jeton(mongoTemplate.findOne(
+                new Query(Criteria.where("identifiants.email").is(DIRECTRICE)), Compte.class));
+        for (String action : List.of("traiter", "justifier")) {
+            com.example.Pointage_Cleanic.entities.terrain.AlerteTerrain alerte = mongoTemplate.save(
+                    com.example.Pointage_Cleanic.entities.terrain.AlerteTerrain.builder()
+                            .type(com.example.Pointage_Cleanic.Enum.terrain.TypeAlerteTerrain.values()[0])
+                            .niveauActuel(com.example.Pointage_Cleanic.Enum.terrain.NiveauEscalade.DIRECTION_GENERALE)
+                            .statut(com.example.Pointage_Cleanic.Enum.terrain.StatutAlerte.ESCALADEE)
+                            .employeNom("Agent escalade").siteNom("Site escalade")
+                            .dateEvenement(java.time.LocalDateTime.now().minusMinutes(45))
+                            .dateDetection(java.time.LocalDateTime.now().minusMinutes(45))
+                            .build());
+            var reponse = mockMvc.perform(avec(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                            .post("/api/terrain/alertes/" + alerte.getId() + "/" + action)
+                            .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                            .content("{\"commentaire\":\"Pris en charge par la Direction\",\"motif\":\"Agent malade, prévenu\"}"),
+                    jeton)).andReturn().getResponse();
+            assertThat(reponse.getStatus()).as(action + " " + reponse.getContentAsString()).isEqualTo(200);
+            com.example.Pointage_Cleanic.entities.terrain.AlerteTerrain lue = mongoTemplate.findById(
+                    alerte.getId(), com.example.Pointage_Cleanic.entities.terrain.AlerteTerrain.class);
+            assertThat(lue.getStatut()).isEqualTo(action.equals("traiter")
+                    ? com.example.Pointage_Cleanic.Enum.terrain.StatutAlerte.TRAITEE
+                    : com.example.Pointage_Cleanic.Enum.terrain.StatutAlerte.JUSTIFIEE);
+            mongoTemplate.remove(lue);
+        }
+    }
 }

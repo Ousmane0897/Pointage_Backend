@@ -184,4 +184,61 @@ class MasquageSensibleIT extends SecuriteITBase {
         assertThat(lire("/api/temps-presences/absences/" + id, jeton(interesse)).get("motif").asText())
                 .isEqualTo("Hospitalisation");
     }
+
+    @Test
+    void qui_ecrit_une_absence_voit_ses_donnees_de_sante() throws Exception {
+        // Écart 5 accepté sous condition (02/12) : la santé n'est pas protégée en écriture, donc
+        // l'écriture est réservée à qui la voit (SAISIE sur rh.absences), jamais à l'aveugle.
+        String agent = "emp-sante-ecriture-1g";
+        mongoTemplate.getCollection("dossiers_employes").deleteMany(new Document("_id", agent));
+        mongoTemplate.getCollection("dossiers_employes").insertOne(new Document("_id", agent).append("matricule", "SANTE-E")
+                .append("nom", "Ndiaye").append("prenom", "Fatou").append("email", "agent.ecriture@cleanic.sn")
+                .append("statut", "ACTIF"));
+        mongoTemplate.remove(new Query(Criteria.where("employeId").is(agent)), RhAbsence.class);
+        String id = mongoTemplate.save(RhAbsence.builder().employeId(agent).nom("Ndiaye").prenom("Fatou")
+                .type(TypeAbsence.MALADIE).motif("Repos médical").dateDebut(LocalDate.now()).dateFin(LocalDate.now())
+                .nombreJours(1).build()).getId();
+        String corps = "{\"employeId\":\"" + agent + "\",\"type\":\"MALADIE\",\"motif\":\"Autre motif\","
+                + "\"dateDebut\":\"" + LocalDate.now() + "\",\"dateFin\":\"" + LocalDate.now() + "\"}";
+        java.util.function.Function<String, org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder> creer =
+                jeton -> (org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder)
+                        avec(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                                .multipart("/api/temps-presences/absences")
+                                .file(new org.springframework.mock.web.MockMultipartFile("absence", "", "application/json",
+                                        corps.getBytes(java.nio.charset.StandardCharsets.UTF_8))), jeton);
+        java.util.function.Function<String, org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder> modifier =
+                jeton -> {
+                    var req = org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                            .multipart("/api/temps-presences/absences/" + id)
+                            .file(new org.springframework.mock.web.MockMultipartFile("absence", "", "application/json",
+                                    corps.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                    req.with(r -> { r.setMethod("PUT"); return r; });
+                    return (org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder) avec(req, jeton);
+                };
+
+        // Les autres sous-rubriques qui ouvrent la lecture des absences, sans rh.absences : santé masquée
+        // (motif_medical_visible_par_la_rh…), donc aucune écriture, même au niveau TOUT.
+        for (String cle : List.of("rh.conges", "rh.dossierEmploye")) {
+            String jeton = jetonCompte("ecrivain." + cle + "@cleanic.sn", Map.of(cle, NiveauDroit.TOUT), Set.of());
+            assertThat(mockMvc.perform(creer.apply(jeton)).andReturn().getResponse().getStatus()).as(cle + " : création").isEqualTo(403);
+            assertThat(mockMvc.perform(modifier.apply(jeton)).andReturn().getResponse().getStatus()).as(cle + " : modification").isEqualTo(403);
+            assertThat(mockMvc.perform(avec(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                    .delete("/api/temps-presences/absences/" + id), jeton)).andReturn().getResponse().getStatus())
+                    .as(cle + " : suppression").isEqualTo(403);
+        }
+
+        // rh.absences en SAISIE : écrit, et voit ce qu'il écrit. Le périmètre de lecture des absences suit
+        // le circuit des congés (RH = VALIDATION sur rh.conges), comme pour un compte RH réel.
+        String rh = jetonCompte("ecrivain.rh.absences@cleanic.sn",
+                Map.of("rh.absences", NiveauDroit.SAISIE, "rh.conges", NiveauDroit.VALIDATION), Set.of());
+        assertThat(lire("/api/temps-presences/absences/" + id, rh).get("motif").asText()).isEqualTo("Repos médical");
+        MockHttpServletResponse modifie = mockMvc.perform(modifier.apply(rh)).andReturn().getResponse();
+        assertThat(modifie.getStatus()).as(modifie.getContentAsString()).isEqualTo(200);
+        assertThat(objectMapper.readTree(modifie.getContentAsString(java.nio.charset.StandardCharsets.UTF_8))
+                .get("motif").asText()).isEqualTo("Autre motif");
+        MockHttpServletResponse cree = mockMvc.perform(creer.apply(rh)).andReturn().getResponse();
+        assertThat(cree.getStatus()).as(cree.getContentAsString()).isEqualTo(201);
+        assertThat(objectMapper.readTree(cree.getContentAsString(java.nio.charset.StandardCharsets.UTF_8))
+                .get("type").asText()).isEqualTo("MALADIE");
+    }
 }

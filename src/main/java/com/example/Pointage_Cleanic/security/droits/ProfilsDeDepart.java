@@ -59,6 +59,9 @@ public final class ProfilsDeDepart {
         m.put("rh.heuresSupplementaires", VALIDATION);
         m.put("productionChimie.ordresFabrication", VALIDATION);
         m.put("terrain.planning", VALIDATION);
+        // CDC §6.4 : une alerte Terrain non prise en charge « remonte à la Direction » ; le destinataire
+        // la traite ou la justifie (point d'arrêt 2 de 1g, 02/12). Ajouté aux bases existantes par la 0027.
+        m.put("terrain.alertes", SAISIE);
         return Map.copyOf(m);
     }
 

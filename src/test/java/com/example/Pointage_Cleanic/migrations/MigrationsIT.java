@@ -54,6 +54,7 @@ class MigrationsIT {
             "0021-propositions-cdc", "0022-valeurs-entreprise",
             "0020-seuils-stock", "0023-listes-choix-initiales",
             "0024-profils-de-depart", "0025-comptes", "0026-archivage-comptes",
+            "0027-decisions-direction", "0028-revue-profils-migres",
             "0106-compteurs-pieces");
     private static final List<String> TOUJOURS = List.of(
             "0007-stock-entrepot-unique", "0008-affectations-sites-complement");

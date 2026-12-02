@@ -22,12 +22,21 @@ import java.util.List;
  * Façade RH 6.2 « Temps & Présences » — CRUD absences + pièce justificative.
  * POST/PUT en multipart (part JSON « absence » + part fichier « fichier » optionnel),
  * sur le modèle de {@code ContratController}. Réutilise {@link RhAbsenceService}.
+ *
+ * <p>Lecture : une des trois sous-rubriques RH (les champs de santé restent masqués sans
+ * {@code rh.absences}). Écriture : {@link #ECRITURE}, SAISIE sur {@code rh.absences} seulement
+ * (1g, point d'arrêt 2 du 02/12, écart 5) : qui écrit une absence voit ses données de santé, et
+ * personne n'écrase un motif médical qu'il ne voit pas (CDC §14, santé visible par la RH et la
+ * personne seulement).
  */
 @PreAuthorize("@droits.peutUnParmi('rh.absences', 'rh.conges', 'rh.dossierEmploye')")
 @RestController
 @RequestMapping("/api/temps-presences/absences")
 @RequiredArgsConstructor
 public class TempsPresencesAbsenceController {
+
+    /** Création, modification, suppression d'une absence et dépôt d'un justificatif. */
+    static final String ECRITURE = "@droits.peut('rh.absences', 'SAISIE')";
 
     private final RhAbsenceService rhAbsenceService;
     private final com.example.Pointage_Cleanic.security.masquage.ProtectionChampsSensibles protection;
@@ -59,6 +68,7 @@ public class TempsPresencesAbsenceController {
         return ResponseEntity.ok(rhAbsenceService.getByEmployeId(employeId));
     }
 
+    @PreAuthorize(ECRITURE)
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<RhAbsenceDto> create(
             @RequestPart("absence") String absenceJson,
@@ -72,6 +82,7 @@ public class TempsPresencesAbsenceController {
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
+    @PreAuthorize(ECRITURE)
     @PutMapping(value = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<RhAbsenceDto> update(
             @PathVariable String id,
@@ -86,12 +97,14 @@ public class TempsPresencesAbsenceController {
         return ResponseEntity.ok(updated);
     }
 
+    @PreAuthorize(ECRITURE)
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable String id) {
         rhAbsenceService.delete(id);
         return ResponseEntity.noContent().build();
     }
 
+    @PreAuthorize(ECRITURE)
     @PostMapping(value = "/{id}/justificatif", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<RhAbsenceDto> uploadJustificatif(
             @PathVariable String id,
