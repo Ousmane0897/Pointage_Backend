@@ -27,13 +27,20 @@ Mesuré par `MigrationDirectriceIT` : le jeu d'avant 1g est migré par le vrai c
 | Vue complète du dossier employé | oui | oui | LECTURE sur `rh.dossierEmploye` |
 | Connexion | oui | oui | compte actif |
 
-**Routes** : 420 comparées ; **327** autorisées avant et après ; **0 différence interdite** (aucune lecture perdue, aucune route de décision perdue, aucune route gagnée) ; **93 différences admises**, toutes de la même règle :
+**Routes** : 420 comparées ; **330** autorisées avant et après ; **0 différence interdite** (aucune lecture perdue, aucune route de décision perdue, aucune route gagnée) ; **90 différences admises** (93 au point d'arrêt 2 : les 3 routes d'alertes Terrain sont rendues, voir ci-dessous), toutes de la même règle, **acceptées le 02/12** :
 
 | Règle | Justification | Routes |
 |---|---|---|
-| `SAISIE_HORS_DECISION` | CDC §13, Direction Générale : « Tout, en lecture. Validation finale. » La saisie courante (créer, modifier, supprimer une fiche ou une pièce hors décision) revient aux profils des modules. | 93 |
+| `SAISIE_HORS_DECISION` | CDC §13, Direction Générale : « Tout, en lecture. Validation finale. » La saisie courante (créer, modifier, supprimer une fiche ou une pièce hors décision) revient aux profils des modules. | 90 |
 
-Par module : formations 14, matériel Terrain 7, contrats 7, phytosanitaire 6, stock chimie 6, dossiers employés 5, contrôles Terrain 4, absences 4, formulations 4, contrôle qualité chimie 4, sanctions 4, sites clients 3, interventions 3, alertes 3, plafonds 3, formats de conditionnement 3, grille salariale 3, déclarations sociales 3, prix de vente et méthode de valorisation d'un article 2, module legacy `employe-complet` 5. Liste complète en annexe A.
+Par module : formations 14, matériel Terrain 7, contrats 7, phytosanitaire 6, stock chimie 6, dossiers employés 5, contrôles Terrain 4, absences 4, formulations 4, contrôle qualité chimie 4, sanctions 4, sites clients 3, interventions 3, plafonds 3, formats de conditionnement 3, grille salariale 3, déclarations sociales 3, prix de vente et méthode de valorisation d'un article 2, module legacy `employe-complet` 5. Liste complète en annexe A.
+
+**Vérifications du 02/12 (CDC d'abord, puis test)** :
+
+| Routes | CDC | Décision | Test |
+|---|---|---|---|
+| `POST /api/terrain/alertes/{id}/traiter`, `/justifier`, `/escalader` | §6.4 : une alerte non prise en charge « remonte à la Direction » au bout de trente minutes ; le délai mesuré va jusqu'à « la première action du destinataire ». Le code escalade jusqu'au niveau `DIRECTION_GENERALE`. | **Rendues à DIRECTION** : `terrain.alertes` en SAISIE (`ProfilsDeDepart`, ChangeUnit `0027` pour une base où la `0024` est passée). `escalader` suit, les droits se réglant par sous-rubrique ; sans effet au niveau le plus haut. | `MigrationDirectriceIT.la_directrice_traite_et_justifie_une_alerte_escaladee` (alerte au niveau Direction, traitée puis justifiée : 200), `DecisionsDirectionMigrationIT` |
+| `PATCH /api/stock/produits/{id}/prix-vente` (et `/valorisation`) | §9.7 : « Catalogue et tarifs : prix public, prix revendeur, remise par quantité » relèvent de la Vente de produits (Commercial). La Direction n'intervient que sur un devis sous la marge nette minimale (§13, circuits) et par la simulation (§4.4, en lecture). | **Restent retirées** : ce n'est pas une décision de Direction. | inchangé (annexe A) |
 
 **Routes retirées par 1g** : `/api/superadmin` (5 routes), remplacées par `/api/parametres/comptes`, ouvertes à la Directrice par ADMIN, comme `/api/parametres/profils` et `/api/parametres/journal-acces`.
 
@@ -54,10 +61,10 @@ Par module : formations 14, matériel Terrain 7, contrats 7, phytosanitaire 6, s
 | Décisions de route comparées | **5 880** (décision effective : route et contrôle de service) |
 | Décisions de service comparées | **224** |
 | Écarts non admis | **0** |
-| Écarts admis | **1** (ci-dessous) |
+| Écarts admis | **5** (ci-dessous) |
 | Routes nouvelles, hors comparaison | 20 (`/api/moi/droits`, `/api/parametres/comptes…`, `/profils…`, `/journal-acces`, `/api/login/rafraichir`, `/deconnexion`) |
 
-Écart admis : `orphelin.rh@migration.test`, compte présent **seulement dans `login`** avec le rôle RH. L'ancien code lui donnait les droits RH mais ne le notifiait pas comme validateur RH (la liste lisait `utilisateur`). Après 1g, un validateur RH est aussi notifié. Aucun cas réel attendu (l'ancien écran créait toujours les deux documents) ; la migration le signale dans son rapport (remarque « compte présent seulement dans login »), que le prestataire renverra.
+Écarts admis : **5** depuis le 02/12. D'abord les 4 routes d'écriture des absences pour `exploitation@migration.test` (`POST`, `PUT`, `DELETE`, `POST …/justificatif`) : condition de l'écart 5, qui écrit une absence doit voir ses données de santé (CDC §14), donc l'écriture exige SAISIE sur `rh.absences` ; l'Exploitation garde la lecture des absences, sans les champs de santé. Ensuite `orphelin.rh@migration.test`, compte présent **seulement dans `login`** avec le rôle RH. L'ancien code lui donnait les droits RH mais ne le notifiait pas comme validateur RH (la liste lisait `utilisateur`). Après 1g, un validateur RH est aussi notifié. Aucun cas réel attendu (l'ancien écran créait toujours les deux documents) ; la migration le signale dans son rapport (remarque « compte présent seulement dans login »), que le prestataire renverra.
 
 Le test vérifie aussi : collections archivées (`archive_login` 15, `archive_utilisateur` 13), chaque compte rattaché à sa fiche, périmètre vide (C6), aucun profil `MIGRE-SUPERADMIN`, rejeu sans effet.
 
@@ -218,12 +225,12 @@ Tests du lot 0 conservés : `SecuriteITBase` garde ses aides (`jetonAvec`, `jeto
 
 ## 6. Écarts avec la conception
 
-Reportés dans `lot-1-conception.md` (D9, « Écarts de la sous-branche 1g ») : 10 acceptés le 01/12 et 6 proposés, à valider ici :
+Reportés dans `lot-1-conception.md` (D9, « Écarts de la sous-branche 1g ») : 10 acceptés le 01/12 et 6 proposés, **acceptés le 02/12** (le 5 sous condition, voir ci-dessous) :
 1. sous-rubrique `rh.congesEquipe` (ancien rôle EXPLOITATION) ;
 2. « agir sur les bons de tous les auteurs » = VALIDATION sur `stock.workflowValidation`, distinct de la validation d'un bon ;
 3. collection `tentatives_connexion` (blocage par identifiant saisi, nécessaire pour l'e-mail inconnu) ;
 4. réglages de connexion en paramètres datés entiers `securite.*` (le type DUREE ne compte qu'en jours et en mois) ;
-5. données de santé masquées en lecture seulement, pas en écriture ;
+5. données de santé masquées en lecture seulement, pas en écriture. **Condition du 02/12** : qui écrit une absence voit sa santé. L'écriture des absences exige SAISIE sur `rh.absences` (`TempsPresencesAbsenceController.ECRITURE`), `rh.conges` et `rh.dossierEmploye` n'ouvrent plus que la lecture ; testé par `MasquageSensibleIT.qui_ecrit_une_absence_voit_ses_donnees_de_sante` ;
 6. paramètres métier des modules laissés sous `parametres.seuils`.
 
 Autres écarts, propres à l'exécution :
@@ -231,7 +238,7 @@ Autres écarts, propres à l'exécution :
 - **Profil ADMIN et paramètres** : le CDC réserve tout « Paramètres et accès » à « la Direction (ou un administrateur qu'elle désigne) » et le paramétrage d'entreprise « à l'administrateur » (§5.7) : ADMIN garde TOUT sur `parametres.seuils`, comme prévu par D9.
 - **Un profil que l'on porte ne se modifie pas** (extension d'« un compte ne modifie pas ses propres droits ») : la Directrice ne peut donc modifier ni DIRECTION ni ADMIN ; un second compte DIRECTION le peut.
 - **DIRECTION lit l'écran des comptes** (LECTURE partout, CDC §13.1) mais ne crée ni ne modifie sans ADMIN.
-- **Commits regroupés** (§2).
+- **Commits regroupés** (§2). Accepté le 02/12, comme les exceptions de niveau (§0.3) et l'extension « un profil que l'on porte ne se modifie pas ».
 
 ## 7. Exploitation
 
@@ -239,12 +246,19 @@ Annexe 1g de `docs/exploitation/basculement-v3.md` : ChangeUnits et rapports att
 
 ## 8. Questions et ce qui reste
 
-**Questions pour ce point d'arrêt** :
+**Décisions du 02/12 (point d'arrêt 2 validé)** :
+- 90 routes de saisie retirées à la Directrice : acceptées (les 3 routes d'alertes Terrain lui sont rendues, §0.1) ;
+- saisie des référentiels en développement : un second compte de développement (EXTERNE, avec date de fin) reçoit les profils des modules ; mode d'emploi dans `CLAUDE.md` (« Compte de développement ») ;
+- double authentification : rien en 1g ;
+- écarts 1 à 6 acceptés, le 5 sous condition (§6).
+
+**Questions posées au point d'arrêt 2 (tranchées)** :
 1. Valider les 6 écarts proposés (§6).
 2. Saisie des référentiels pendant le développement (sites clients, fiches du Personnel) : la Directrice ne la fait plus (§0.1). Option recommandée : un second compte de développement, à qui la Directrice attribue le profil du module concerné ; rien à changer dans le code.
 3. Double authentification : l'étape existe mais reste désactivée jusqu'à 1k (Q3, fournisseur SMS) ; aucune action en 1g.
 
 **Ce qui reste après la phase F** :
+- **revue des profils `MIGRE-*` après la bascule**, pour les remplacer par les profils standard du CDC : plusieurs reproduisent des accès trop larges (le magasinier voit CA_SITES et PRIX_ACHAT). Rapport de la ChangeUnit `0028` (`0028-revue-profils-migres`, renvoyé par le prestataire) : pour chaque profil, ses comptes, ses droits sensibles, le profil standard le plus proche (`ProfilStandardLePlusProche`) et les droits en trop ou en moins ; sur le jeu de test : `build/rapports-1g/revue-profils-migres.txt` ;
 - création automatique du compte agent (`EmployeCree`, 1m) ; double authentification active (1k) ;
 - remplacement de `DossierEmployeResumeDto` ; rapprochement complet des comptes avec les fiches (1d) ;
 - périmètre appliqué aux pièces des modules (dans leur lot) ;
@@ -268,9 +282,9 @@ Le contrat OpenAPI régénéré est dans `../pointage-agents/openapi/pointic-api
 Rien n'est poussé.
 
 
-## Annexe A. Les 93 routes que la Directrice ne fait plus (saisie courante, CDC §13)
+## Annexe A. Les 90 routes que la Directrice ne fait plus (saisie courante, CDC §13)
 
-Autorisées au super-admin avant 1g, refusées à DIRECTION + ADMIN après. Aucune n'est une lecture ni une décision.
+Autorisées au super-admin avant 1g, refusées à DIRECTION + ADMIN après. Aucune n'est une lecture ni une décision. Acceptées le 02/12. Les 3 routes d'alertes Terrain en sont sorties (CDC §6.4) ; le prix de vente et la méthode de valorisation y restent (CDC §9.7 : tarifs fixés par le Commercial).
 
 - `DELETE /api/developpement-rh/formations/besoins/{id}`
 - `DELETE /api/developpement-rh/formations/sessions/{sessionId}`
@@ -324,9 +338,6 @@ Autorisées au super-admin avant 1g, refusées à DIRECTION + ADMIN après. Aucu
 - `POST /api/stock/plafonds`
 - `POST /api/temps-presences/absences`
 - `POST /api/temps-presences/absences/{id}/justificatif`
-- `POST /api/terrain/alertes/{id}/escalader`
-- `POST /api/terrain/alertes/{id}/justifier`
-- `POST /api/terrain/alertes/{id}/traiter`
 - `POST /api/terrain/controles-terrain`
 - `POST /api/terrain/controles-terrain/grilles`
 - `POST /api/terrain/interventions`

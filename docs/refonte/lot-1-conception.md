@@ -396,13 +396,22 @@ Points particuliers :
 9. **Corrections secondaires** : un e-mail inconnu suit le même parcours qu'un compte existant (codes, message, délai, blocage) ; Swagger fermé en prod (`ProfilProdSecuriteIT`) ; amorçage du premier compte Direction sans valeur par défaut, contrôlé par `SecretsRequisVerificateur` quand aucun compte Direction n'existe ; sortie à une date future = désactivation programmée ce jour-là (`dateSortie` ajoutée au dossier) ; cookie `SameSite=Strict` : front et API de production sur le même site, en HTTPS (annexe prestataire).
 10. **`DossierEmployeResumeDto` conservé** en 1g ; jeton d'accès gardé en mémoire côté front.
 
-Proposés en cours de 1g, **à valider au point d'arrêt 2** :
+Proposés en cours de 1g, **acceptés au point d'arrêt 2 (02/12)**, le 15 sous condition :
 11. **Sous-rubrique `rh.congesEquipe`** (dépôt de congés pour ses subordonnés directs) : traduit le rôle EXPLOITATION d'avant 1g, qu'aucune sous-rubrique existante ne portait.
 12. **« Agir sur les documents de tous les auteurs »** (ancien rôle CONTROLEUR_STOCK) = VALIDATION sur `stock.workflowValidation`, distinct de la validation d'un bon (VALIDATION sur `stock.bonsEntree` / `bonsSortie`) : le contrôleur de stock ne validait pas les bons avant 1g.
 13. **Collection `tentatives_connexion`** (échecs par identifiant saisi, TTL) au lieu des champs `echecs` / `verrouilleJusqua` du compte : nécessaire pour qu'un e-mail inconnu soit bloqué comme un compte existant.
 14. **Réglages de connexion en paramètres datés `securite.*`** (nombres entiers en minutes, heures ou secondes) : 3 échecs, fenêtre 15 min, blocage 15 min, inactivité 30 min, jeton d'accès 15 min, session 12 h, grâce 30 s.
-15. **Données de santé** : masquées en lecture (type, précision, motif, justificatif d'une absence) ; **pas** protégées en écriture, pour qu'un responsable qui déclare une absence garde ce qu'il pouvait faire avant 1g.
+15. **Données de santé** : masquées en lecture (type, précision, motif, justificatif d'une absence) ; **pas** protégées en écriture. **Condition du 02/12** : tout porteur d'un droit d'écriture sur les absences voit leurs données de santé. L'écriture d'une absence (création, modification, suppression, justificatif) exige donc SAISIE sur `rh.absences`, ce qui ouvre la lecture de la santé ; `rh.conges` et `rh.dossierEmploye` ne donnent plus que la lecture des absences, sans les champs de santé (CDC §14). Seul compte migré touché : l'Exploitation (4 routes, écart admis dans `MigrationDroitsIT`). Vérifié par `MasquageSensibleIT`.
 16. **Paramètres métier du module** (§13.4) laissés sous `parametres.seuils` en 1g, sans ouverture au niveau TOUT du module.
+
+Acceptés aussi le 02/12 :
+17. **Les 90 routes de saisie retirées à la Directrice** (CDC §13 « Tout, en lecture. Validation finale »), liste en annexe A de `1g-droits.md`. Le prix de vente et la méthode de valorisation d'un article en font partie : le CDC §9.7 place les tarifs dans la Vente de produits (Commercial) ; la Direction n'intervient que sur un devis sous la marge nette minimale (§13, circuits).
+18. **DIRECTION traite les alertes Terrain escaladées** : `terrain.alertes` en SAISIE (CDC §6.4 : une alerte non prise en charge « remonte à la Direction », qui la traite ou la justifie). ChangeUnit `0027` pour les bases où la `0024` est déjà passée. `escalader` s'ouvre avec, les droits se réglant par sous-rubrique (sans effet au niveau le plus haut).
+19. **Saisie des référentiels pendant le développement** : par un second compte (EXTERNE, avec date de fin) qui reçoit les profils des modules ; rien dans le code (`CLAUDE.md`, « Compte de développement »).
+20. **Exceptions de niveau** : validation des comptages d'inventaire en SAISIE ; décisions des congés et annulation d'un jour férié tranchées par le service.
+21. **« Un profil que l'on porte ne se modifie pas »** (extension de l'interdiction de modifier ses propres droits).
+22. **Commits B1 à B12 regroupés** en un seul : la bascule vers `comptes` ne laisse aucun état intermédiaire qui compile.
+23. **Revue des profils `MIGRE-n` après la bascule** : rapport de la ChangeUnit `0028` (profil standard le plus proche, droits en trop), pour remplacer les profils migrés par les profils standard du CDC (plusieurs reproduisent des accès trop larges : le magasinier voit CA_SITES et PRIX_ACHAT).
 
 ### D10 — Moteur de circuits de validation
 
