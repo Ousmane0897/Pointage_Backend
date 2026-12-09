@@ -104,7 +104,24 @@ Il ne reste aucun écran du module `employe-complet` : il a été retiré du fro
 
 ### 2.5 Rattrapage de la base dev (1c et 1g)
 
-À compléter : résultat du `bootRun` sur `refonte/v3` contre `cleanic`, connexion du compte Direction et rapport de `0025`.
+`./gradlew bootRun` le 09/12, code de `refonte/v3` (la branche 1d n'avait alors que de la documentation), contre `cleanic`. Journaux dans `build/rapports-1d/bootrun-cleanic*.log`.
+
+- **ChangeUnits** : 0014 à 0028 et 0110 à 0112, toutes `EXECUTED`, sans erreur (1,4 s au total).
+- **Premier démarrage** : échec après les migrations, parce que le port 8080 est déjà pris par le conteneur Docker local `springboot-backend` (image `projetsencours-springboot`), laissé tel quel. Relancé sur `--server.port=8091` : démarré en 29 s.
+- **Rapport de `0025`** :
+
+  | Compteur | Valeur |
+  |---|---|
+  | `comptesCrees` | 1 |
+  | `directrice` | 1 |
+  | `profilsMigres` | 0 |
+  | `aRelier` | 1 (compte de la Directrice, aucune fiche en base, e-mail masqué) |
+  | rejets | 0 |
+  | remarques | 0 |
+
+  Pour `0026` : `login` est devenu `archive_login` (1 document).
+- **Compte obtenu** : INTERNE, actif, profils DIRECTION + ADMIN, `mustChangePassword = true`, sans `employeId`.
+- **Connexion du compte Direction : non vérifiée (401).** `SUPERADMIN_EMAIL` du `.env` n'est **pas** l'e-mail de l'ancien super-admin migré, et `AmorcageSuperadmin` ne crée rien puisqu'un compte DIRECTION actif existe déjà. Le compte migré garde le mot de passe de l'ancien `login`, que l'équipe ne connaît pas. Aucune modification faite sur la base pour contourner cela. À trancher : voir le §5.
 
 ## 3. Plan de convergence
 
@@ -139,6 +156,7 @@ Un commit par étape, avec `./gradlew test` complet, seul sur la machine, avant 
 ## 5. Ce qui reste (complété au fil de la sous-branche)
 
 - 1d-2 : convergence des copies (catégories B et C), formateur interne.
+- **Base dev, connexion de la Directrice** (§2.5) : le `.env` ne correspond pas au compte migré. Trois sorties possibles : vous vous connectez avec l'ancien mot de passe ; vous alignez `SUPERADMIN_EMAIL` du `.env` ; ou la base dev est remise à zéro, l'amorçage recréant alors le compte depuis le `.env`.
 - **Téléphones en double** : à traiter avant la connexion des agents par téléphone (1m). L'index unique ne porte que des valeurs uniques ; une valeur en double est conservée dans `telephoneOrigine`.
 
 ## 6. Écarts avec la conception

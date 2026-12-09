@@ -21,7 +21,7 @@ const docs = (c, projection) => existe(c) ? db.getCollection(c).find({}, project
 function texte(v) {
   if (v === null || v === undefined) return '';
   return String(v).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ').trim();
+    .replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/[^a-z0-9]+/g, ' ').trim();
 }
 function email(v) {
   const e = v === null || v === undefined ? '' : String(v).replace(/\s+/g, '').toLowerCase();
