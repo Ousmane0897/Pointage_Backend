@@ -91,7 +91,7 @@ public class ProduitStockController {
         return ResponseEntity.ok(service.update(id, dto, photo, ficheTechnique, supprimerPhoto, supprimerFicheTechnique));
     }
 
-    @PreAuthorize("@droits.peut('stock.catalogue')")
+    @PreAuthorize("@droits.peut('stock.catalogue', 'TOUT')")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable String id) {
         service.delete(id);

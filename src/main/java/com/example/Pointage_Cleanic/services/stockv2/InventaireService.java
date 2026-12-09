@@ -1,5 +1,6 @@
 package com.example.Pointage_Cleanic.services.stockv2;
 
+import com.example.Pointage_Cleanic.Enum.comptes.NiveauDroit;
 import com.example.Pointage_Cleanic.Dto.stockv2.ComptagePayload;
 import com.example.Pointage_Cleanic.Dto.stockv2.InventaireDto;
 import com.example.Pointage_Cleanic.Dto.stockv2.InventairePlanifPayload;
@@ -277,7 +278,7 @@ public class InventaireService {
             throw new StockConflitException("Clôture impossible depuis le statut " + inv.getStatut());
         }
         // Seule étape irréversible du workflow : elle applique les écarts au stock réel.
-        habilitation.exigerControleurOuSuperAdmin("La clôture d'un inventaire est");
+        habilitation.exiger("stock.inventaires", NiveauDroit.VALIDATION, "La clôture d'un inventaire");
         Map<String, Object> avant = piecesBon.instantane(inv);
         String utilisateur = currentUser.currentUserNom();
         LocalDateTime now = LocalDateTime.now();
@@ -348,7 +349,7 @@ public class InventaireService {
             if (inv.getStatut() != StatutInventaire.CLOTURE) {
                 throw new StockConflitException("Seul un inventaire CLOTURE peut être annulé (statut actuel : " + inv.getStatut() + ")");
             }
-            habilitation.exigerSuperAdmin("Annulation");
+            habilitation.exiger("stock.inventaires", NiveauDroit.TOUT, "Annulation");
             Map<String, Object> avant = piecesBon.instantane(inv);
             LocalDateTime now = LocalDateTime.now();
             piecesBon.assurer(inv).setAnnulation(piecesBon.annulation(motifNet, now));

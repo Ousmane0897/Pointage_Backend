@@ -19,7 +19,7 @@ import java.util.Set;
 public class CatalogueParametres {
 
     /** Modules propriétaires connus ; un module inconnu dans une requête donne 404. */
-    public static final Set<String> MODULES = Set.of("entreprise", "rh", "terrain", "stock", "productionChimie");
+    public static final Set<String> MODULES = Set.of("entreprise", "rh", "terrain", "stock", "productionChimie", "securite");
 
     private final Map<String, DefinitionParametre> parCle;
 

@@ -1,8 +1,6 @@
 package com.example.Pointage_Cleanic.migrations;
 
 import com.example.Pointage_Cleanic.config.MongoTestContainer;
-import com.example.Pointage_Cleanic.entities.Utilisateur;
-import com.example.Pointage_Cleanic.repositories.UtilisateurRepository;
 import org.bson.Document;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,8 +28,6 @@ class ModulesAutorisesCleanupMigrationIT extends MongoTestContainer {
     @Autowired
     private MongoTemplate mongoTemplate;
 
-    @Autowired
-    private UtilisateurRepository utilisateurRepository;
 
     @BeforeEach
     void clean() {
@@ -54,17 +50,6 @@ class ModulesAutorisesCleanupMigrationIT extends MongoTestContainer {
                         .append("Pointages", true)
                         .append("Stock", false));
         mongoTemplate.getCollection(COLLECTION).insertOne(legacy);
-    }
-
-    @Test
-    void lecture_document_legacy_ne_plante_plus() {
-        insererDocumentLegacy();
-
-        // Les champs inconnus sont ignorés (FAIL_ON_UNKNOWN_PROPERTIES désactivé + converter Mongo tolérant)
-        List<Utilisateur> resultats = utilisateurRepository.findAllByEmail(EMAIL_LEGACY);
-
-        assertThat(resultats).hasSize(1);
-        assertThat(resultats.get(0).getModulesAutorises().isDashboard()).isTrue();
     }
 
     @Test

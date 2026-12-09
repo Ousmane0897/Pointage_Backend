@@ -47,6 +47,12 @@ logging:
     org.springframework.data.mongodb.core.MongoTemplate: INFO
     com.example: INFO
 
+# Cookie du jeton de rafraîchissement en HTTPS seulement (lot 1 / 1g). SameSite=Strict : le front
+# et l'API doivent être sur le même site (même domaine principal), voir basculement-v3.md, annexe 1g.
+securite:
+  cookie:
+    secure: true
+
 server:
   # Derrière nginx/docker : l'IP cliente (limite de débit du pointage public) vient de
   # X-Forwarded-For uniquement si la requête arrive d'un mandataire interne (RemoteIpValve).

@@ -41,6 +41,12 @@ const UNIQUES = [
   ['registre_pieces', 'type_numero_unique', { type: 1, numero: 1 }, { numero: { $type: 'string' } }],
   ['parametres', 'cle_dateEffet_unique', { cle: 1, dateEffet: 1 }, { annulee: false }],
   ['listes_choix', 'liste_code_unique', { liste: 1, code: 1 }, null],
+  ['comptes', 'email_unique', { 'identifiants.email': 1 }, { 'identifiants.email': { $type: 'string' } }],
+  ['comptes', 'telephone_unique', { 'identifiants.telephone': 1 }, { 'identifiants.telephone': { $type: 'string' } }],
+  ['comptes', 'employeId_unique', { employeId: 1 }, { employeId: { $type: 'string' } }],
+  ['comptes', 'appareil_empreinte_unique', { 'appareil.empreinte': 1 }, { 'appareil.empreinte': { $type: 'string' } }],
+  ['profils', 'code_unique', { code: 1 }, { code: { $type: 'string' } }],
+  ['jetons_rafraichissement', 'hash_unique', { hash: 1 }, null],
 ];
 
 let bloquants = 0;

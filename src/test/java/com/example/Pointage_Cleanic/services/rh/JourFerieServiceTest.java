@@ -52,8 +52,7 @@ class JourFerieServiceTest {
 
     @BeforeEach
     void rhParDefaut() {
-        when(identite.estRh()).thenReturn(true);
-        when(identite.estSuperAdmin()).thenReturn(false);
+        when(identite.peutCreerPourAutrui()).thenReturn(true);
         when(repository.save(any(JourFerie.class))).thenAnswer(i -> i.getArgument(0));
         when(repository.saveAll(anyList())).thenAnswer(i -> i.getArgument(0));
         when(repository.findByDate(any())).thenReturn(Optional.empty());
@@ -85,7 +84,7 @@ class JourFerieServiceTest {
 
     @Test
     void un_profil_sans_droit_ne_peut_pas_creer_de_ferie() {
-        when(identite.estRh()).thenReturn(false);
+        when(identite.peutCreerPourAutrui()).thenReturn(false);
 
         assertThatThrownBy(() -> service.creer(dto(PREMIER_MAI_2026, "Fête du Travail")))
                 .isInstanceOf(CongeAccesRefuseException.class);
@@ -94,15 +93,14 @@ class JourFerieServiceTest {
 
     @Test
     void le_super_admin_peut_creer_un_ferie() {
-        when(identite.estRh()).thenReturn(false);
-        when(identite.estSuperAdmin()).thenReturn(true);
+        when(identite.peutCreerPourAutrui()).thenReturn(true);
 
         assertThat(service.creer(dto(PREMIER_MAI_2026, "Fête du Travail"))).isNotNull();
     }
 
     @Test
     void la_lecture_n_exige_aucun_role() {
-        when(identite.estRh()).thenReturn(false);
+        when(identite.peutCreerPourAutrui()).thenReturn(false);
         when(repository.findByDateBetween(any(), any()))
                 .thenReturn(List.of(entity(PREMIER_MAI_2026, "Fête du Travail", true)));
 
@@ -229,7 +227,7 @@ class JourFerieServiceTest {
 
     @Test
     void un_profil_sans_droit_ne_peut_pas_annuler() {
-        when(identite.estRh()).thenReturn(false);
+        when(identite.peutCreerPourAutrui()).thenReturn(false);
 
         assertThatThrownBy(() -> service.annuler("x", "Saisi par erreur"))
                 .isInstanceOf(CongeAccesRefuseException.class);

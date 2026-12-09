@@ -55,7 +55,7 @@ public class TempsPresencesJourFerieController {
      * ici et dans le service).
      */
     @PostMapping("/{id}/annuler")
-    @PreAuthorize("@droits.peutUnParmi('rh.*')")
+    @PreAuthorize("@droits.peutUnParmi('rh.*') and @droits.verifieParLeService('TOUT')")
     public ResponseEntity<JourFerieDto> annuler(@PathVariable String id, @RequestBody Map<String, String> corps) {
         return ResponseEntity.ok(jourFerieService.annuler(id, corps == null ? null : corps.get("motif")));
     }

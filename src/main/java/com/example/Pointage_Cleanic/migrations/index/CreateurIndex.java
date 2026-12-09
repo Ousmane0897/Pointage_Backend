@@ -74,6 +74,9 @@ public class CreateurIndex {
             if (attendu.filtrePartiel() != null) {
                 options.partialFilterExpression(attendu.filtrePartiel());
             }
+            if (attendu.expireApresSecondes() != null) {
+                options.expireAfter(attendu.expireApresSecondes(), java.util.concurrent.TimeUnit.SECONDS);
+            }
             collection.createIndex(attendu.cles(), options);
             crees++;
         }
@@ -128,7 +131,11 @@ public class CreateurIndex {
                 ? filtreEnBase == null
                 : attendu.filtrePartiel().equals(filtreEnBase);
         boolean clesIdentiques = attendu.estTexte() || attendu.cles().equals(enBase.get("key", Document.class));
-        return uniqueEnBase == attendu.unique() && filtreIdentique && clesIdentiques;
+        Object ttlEnBase = enBase.get("expireAfterSeconds");
+        boolean ttlIdentique = attendu.expireApresSecondes() == null
+                ? ttlEnBase == null
+                : ttlEnBase instanceof Number n && n.longValue() == attendu.expireApresSecondes();
+        return uniqueEnBase == attendu.unique() && filtreIdentique && clesIdentiques && ttlIdentique;
     }
 
     /** Valeurs présentes plusieurs fois, dans le périmètre de l'index (échantillon). */

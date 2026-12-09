@@ -61,8 +61,10 @@ class DossierEmployeAffectationServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new DossierEmployeService(repository, mapper, mongoTemplate, CLOCK,
-                com.example.Pointage_Cleanic.services.parametres.ParametresDeTest.defauts().service());
+        service = new DossierEmployeService(repository, mapper,
+                com.example.Pointage_Cleanic.security.DoublesDroits.protectionNeutre(),
+                com.example.Pointage_Cleanic.security.DoublesDroits.perimetreNeutre(), mongoTemplate, CLOCK,
+                null, null, com.example.Pointage_Cleanic.services.parametres.ParametresDeTest.defauts().service());
 
         when(mapper.toEntity(any(DossierEmployeDto.class))).thenAnswer(inv -> {
             DossierEmployeDto dto = inv.getArgument(0);

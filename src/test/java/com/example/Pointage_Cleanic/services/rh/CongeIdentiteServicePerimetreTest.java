@@ -1,6 +1,8 @@
 package com.example.Pointage_Cleanic.services.rh;
 
+import com.example.Pointage_Cleanic.Enum.comptes.NiveauDroit;
 import com.example.Pointage_Cleanic.entities.rh.DossierEmploye;
+import com.example.Pointage_Cleanic.security.Droits;
 import com.example.Pointage_Cleanic.repositories.rh.DossierEmployeRepository;
 import com.example.Pointage_Cleanic.services.terrain.CurrentUserProvider;
 import org.junit.jupiter.api.Test;
@@ -12,6 +14,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -35,11 +38,19 @@ class CongeIdentiteServicePerimetreTest {
 
     @Mock private CurrentUserProvider currentUserProvider;
     @Mock private DossierEmployeRepository dossierEmployeRepository;
+    @Mock private Droits droits;
 
     @InjectMocks private CongeIdentiteService service;
 
+    /**
+     * Rôles d'avant 1g, traduits en droits (migration 0025) : RH = VALIDATION sur rh.conges ;
+     * SUPERADMIN = la Direction (VALIDER_EN_DERNIER) ; EXPLOITATION = SAISIE sur rh.congesEquipe.
+     */
     private void connecte(String role) {
-        when(currentUserProvider.currentRole()).thenReturn(role);
+        lenient().when(droits.peut(CongeIdentiteService.CLE_CONGES, NiveauDroit.VALIDATION)).thenReturn("RH".equals(role));
+        lenient().when(droits.valideEnDernier()).thenReturn("SUPERADMIN".equals(role));
+        lenient().when(droits.peut(CongeIdentiteService.CLE_CONGES_EQUIPE, NiveauDroit.SAISIE))
+                .thenReturn("EXPLOITATION".equals(role));
     }
 
     private void rattacheA(String employeId) {
@@ -117,13 +128,13 @@ class CongeIdentiteServicePerimetreTest {
 
     @Test
     void le_role_n_est_lu_qu_une_fois_par_resolution() {
-        // currentRole() interroge Mongo : le périmètre doit être résolu en une passe et
+        // Les droits sont relus en base : le périmètre doit être résolu en une passe et
         // circuler ensuite en variable locale, jamais recalculé dans un stream de filtrage.
         connecte("RH");
 
         service.perimetreLecture();
 
-        verify(currentUserProvider, times(1)).currentRole();
+        verify(droits, times(1)).peut(CongeIdentiteService.CLE_CONGES, NiveauDroit.VALIDATION);
     }
 
     // ─── Périmètre de dépôt ───────────────────────────────────────────────────

@@ -57,10 +57,12 @@ class DossierEmployeBulkImportServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new DossierEmployeService(repository, mapper, mongoTemplate,
+        service = new DossierEmployeService(repository, mapper,
+                com.example.Pointage_Cleanic.security.DoublesDroits.protectionNeutre(),
+                com.example.Pointage_Cleanic.security.DoublesDroits.perimetreNeutre(), mongoTemplate,
                 Clock.fixed(LocalDate.of(2026, 9, 4).atStartOfDay(ZoneId.of("Africa/Dakar"))
                         .toInstant(), ZoneId.of("Africa/Dakar")),
-                com.example.Pointage_Cleanic.services.parametres.ParametresDeTest.defauts().service());
+                null, null, com.example.Pointage_Cleanic.services.parametres.ParametresDeTest.defauts().service());
 
         // Mapper mock : copie les champs du DTO vers l'entité (suffisant pour valider le flux).
         when(mapper.toEntity(any(com.example.Pointage_Cleanic.Dto.rh.DossierEmployeDto.class)))
@@ -274,10 +276,12 @@ class DossierEmployeBulkImportServiceTest {
     @Test
     void import_batch_trop_grand_leve_illegal_argument() {
         // Lot 1 / 1c : la limite est le paramètre daté rh.import.bulkMaxSize.
-        service = new DossierEmployeService(repository, mapper, mongoTemplate,
+        service = new DossierEmployeService(repository, mapper,
+                com.example.Pointage_Cleanic.security.DoublesDroits.protectionNeutre(),
+                com.example.Pointage_Cleanic.security.DoublesDroits.perimetreNeutre(), mongoTemplate,
                 Clock.fixed(LocalDate.of(2026, 9, 4).atStartOfDay(ZoneId.of("Africa/Dakar")).toInstant(),
                         ZoneId.of("Africa/Dakar")),
-                com.example.Pointage_Cleanic.services.parametres.ParametresDeTest.defauts().fixer("rh.import.bulkMaxSize", 5).service());
+                null, null, com.example.Pointage_Cleanic.services.parametres.ParametresDeTest.defauts().fixer("rh.import.bulkMaxSize", 5).service());
         List<DossierEmployeBulkLigneDto> lignes = new ArrayList<>();
         for (int i = 0; i < 6; i++) lignes.add(ligneValide("M" + i));
         DossierEmployeBulkImportRequest req =

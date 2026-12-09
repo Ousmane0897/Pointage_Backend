@@ -384,6 +384,35 @@ Points particuliers :
 
 **Conséquences.** L'écran `front:adminPage/gestion-privilege/` est réécrit en deux écrans, Profils (matrice profil × rubrique avec « Détail n/N » et aperçu du menu de chaque profil, CDC §13.1) et Comptes ; les 49 specs front cassés du lot 0 sur ces écrans (lot 0 §1) seront remplacés, pas réparés.
 
+**Écarts de la sous-branche 1g** (compte rendu : `docs/refonte/1g-droits.md`). Acceptés le 01/12 (plan validé, corrections C1 à C7 et corrections secondaires) :
+1. **DIRECTION n'est pas seulement en LECTURE** (C1) : elle porte aussi VALIDATION ou TOUT sur les sous-rubriques où le super-admin prenait une décision avant 1g (bons, inventaires, catalogue, bulletins, évaluations, documents, heures supplémentaires, ordres de fabrication, planning, chantiers ; étape Direction des congés par `VALIDER_EN_DERNIER`). Avec 5 niveaux ordonnés, VALIDATION et TOUT incluent la saisie sur ces sous-rubriques. `MigrationDirectriceIT` compare le super-admin d'avant et DIRECTION + ADMIN route par route : seules les saisies courantes hors décision sont perdues (CDC §13 « Tout, en lecture »).
+2. **Pas de profil `MIGRE-SUPERADMIN`** : le compte super-admin est celui de la Directrice, DIRECTION + ADMIN (décision du 01/12).
+3. **Droits sensibles des profils `MIGRE-n`** : ceux qui reproduisent la visibilité d'avant 1g (SALAIRES avec la paie, la grille ou le dossier ; PRIX_ACHAT et CA_SITES avec le Stock ; EXPORTER pour tout compte qui a un droit). « Jamais par défaut » vaut pour les profils créés ensuite.
+4. **Masquage aussi en écriture** (C2) : une valeur absente conserve celle de la base ; une valeur envoyée sans le droit renvoie 403 `CHAMP_SENSIBLE`. **Exports** (C7) : colonnes sensibles vides, routes d'export sous `EXPORTER`.
+5. **Jeton de rafraîchissement** (C3) : collection `jetons_rafraichissement` (§2.1) ; période de grâce de 30 s (paramètre daté) pendant laquelle un jeton déjà utilisé renvoie le même successeur (plusieurs onglets) ; inactivité mesurée avec une marge égale à la durée du jeton d'accès.
+6. **Migration en deux ChangeUnits** (C4) : `0025` copie en transaction, `0026` renomme `login` et `utilisateur` en `archive_*` hors transaction ; retour arrière décrit pour le prestataire (annexe 1g de `docs/exploitation/basculement-v3.md`).
+7. **Niveaux explicites** (C5) sur toute route qui valide, approuve, refuse, annule ou clôture (`NiveauxExplicitesArchTest`) ; la décision d'un congé est tranchée par le circuit (`@droits.verifieParLeService('VALIDATION')`).
+8. **Périmètre vide = tous les sites** (C6) ; les comptes migrés ont un périmètre vide.
+9. **Corrections secondaires** : un e-mail inconnu suit le même parcours qu'un compte existant (codes, message, délai, blocage) ; Swagger fermé en prod (`ProfilProdSecuriteIT`) ; amorçage du premier compte Direction sans valeur par défaut, contrôlé par `SecretsRequisVerificateur` quand aucun compte Direction n'existe ; sortie à une date future = désactivation programmée ce jour-là (`dateSortie` ajoutée au dossier) ; cookie `SameSite=Strict` : front et API de production sur le même site, en HTTPS (annexe prestataire).
+10. **`DossierEmployeResumeDto` conservé** en 1g ; jeton d'accès gardé en mémoire côté front.
+
+Proposés en cours de 1g, **acceptés au point d'arrêt 2 (02/12)**, le 15 sous condition :
+11. **Sous-rubrique `rh.congesEquipe`** (dépôt de congés pour ses subordonnés directs) : traduit le rôle EXPLOITATION d'avant 1g, qu'aucune sous-rubrique existante ne portait.
+12. **« Agir sur les documents de tous les auteurs »** (ancien rôle CONTROLEUR_STOCK) = VALIDATION sur `stock.workflowValidation`, distinct de la validation d'un bon (VALIDATION sur `stock.bonsEntree` / `bonsSortie`) : le contrôleur de stock ne validait pas les bons avant 1g.
+13. **Collection `tentatives_connexion`** (échecs par identifiant saisi, TTL) au lieu des champs `echecs` / `verrouilleJusqua` du compte : nécessaire pour qu'un e-mail inconnu soit bloqué comme un compte existant.
+14. **Réglages de connexion en paramètres datés `securite.*`** (nombres entiers en minutes, heures ou secondes) : 3 échecs, fenêtre 15 min, blocage 15 min, inactivité 30 min, jeton d'accès 15 min, session 12 h, grâce 30 s.
+15. **Données de santé** : masquées en lecture (type, précision, motif, justificatif d'une absence) ; **pas** protégées en écriture. **Condition du 02/12** : tout porteur d'un droit d'écriture sur les absences voit leurs données de santé. L'écriture d'une absence (création, modification, suppression, justificatif) exige donc SAISIE sur `rh.absences`, ce qui ouvre la lecture de la santé ; `rh.conges` et `rh.dossierEmploye` ne donnent plus que la lecture des absences, sans les champs de santé (CDC §14). Seul compte migré touché : l'Exploitation (4 routes, écart admis dans `MigrationDroitsIT`). Vérifié par `MasquageSensibleIT`.
+16. **Paramètres métier du module** (§13.4) laissés sous `parametres.seuils` en 1g, sans ouverture au niveau TOUT du module.
+
+Acceptés aussi le 02/12 :
+17. **Les 90 routes de saisie retirées à la Directrice** (CDC §13 « Tout, en lecture. Validation finale »), liste en annexe A de `1g-droits.md`. Le prix de vente et la méthode de valorisation d'un article en font partie : le CDC §9.7 place les tarifs dans la Vente de produits (Commercial) ; la Direction n'intervient que sur un devis sous la marge nette minimale (§13, circuits).
+18. **DIRECTION traite les alertes Terrain escaladées** : `terrain.alertes` en SAISIE (CDC §6.4 : une alerte non prise en charge « remonte à la Direction », qui la traite ou la justifie). ChangeUnit `0027` pour les bases où la `0024` est déjà passée. `escalader` s'ouvre avec, les droits se réglant par sous-rubrique (sans effet au niveau le plus haut).
+19. **Saisie des référentiels pendant le développement** : par un second compte (EXTERNE, avec date de fin) qui reçoit les profils des modules ; rien dans le code (`CLAUDE.md`, « Compte de développement »).
+20. **Exceptions de niveau** : validation des comptages d'inventaire en SAISIE ; décisions des congés et annulation d'un jour férié tranchées par le service.
+21. **« Un profil que l'on porte ne se modifie pas »** (extension de l'interdiction de modifier ses propres droits).
+22. **Commits B1 à B12 regroupés** en un seul : la bascule vers `comptes` ne laisse aucun état intermédiaire qui compile.
+23. **Revue des profils `MIGRE-n` après la bascule** : rapport de la ChangeUnit `0028` (profil standard le plus proche, droits en trop), pour remplacer les profils migrés par les profils standard du CDC (plusieurs reproduisent des accès trop larges : le magasinier voit CA_SITES et PRIX_ACHAT).
+
 ### D10 — Moteur de circuits de validation
 
 **Contexte.** Les circuits sont codés écran par écran (F005) :
@@ -593,6 +622,8 @@ Il n'existe ni annulation d'import (F015), ni export Word, ni filtrage des expor
 |---|---|---|---|
 | `comptes` | type, modeConnexion, identifiants.email, identifiants.telephone, employeId, profilIds, perimetre, appareil.empreinte, statut d'activation, actif, dateExpiration, verrouilleJusqua, version | employeId → `dossiers_employes`, profilIds → `profils`, perimetre → `sites_clients`, `magasins` | email unique sparse ; telephone unique sparse ; employeId unique sparse ; appareil.empreinte unique sparse ; (actif, type) |
 | `profils` | code, libellé, nature (METIER, TECHNIQUE), droits{}, droitsSensibles[], doubleAuthentification | — | code unique |
+| `jetons_rafraichissement` (1g, C3) | compteId, famille, hash, debutSession, derniereActivite, expireLe, utiliseLe, successeurChiffre, revoque | compte | hash unique ; famille ; (compteId, revoque) ; expireLe (TTL) |
+| `tentatives_connexion` (1g, proposé) | _id = identifiant saisi, echecs, premierEchecLe, verrouilleJusqua, expireLe | — | expireLe (TTL) |
 | `codes_usage_unique` | compteId, usage (ACTIVATION, DEUXIEME_FACTEUR, DEFI), hash, expireLe, essais | compte | (compteId, usage) ; expireLe (TTL) |
 | `magasins` | code, libellé, type, siteId, actif, version | site | code unique ; siteId sparse |
 | `compteurs_pieces` | _id `TYPE-EXERCICE`, compteur | — | _id |

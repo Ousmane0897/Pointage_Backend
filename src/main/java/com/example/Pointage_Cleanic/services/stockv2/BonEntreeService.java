@@ -1,5 +1,6 @@
 package com.example.Pointage_Cleanic.services.stockv2;
 
+import com.example.Pointage_Cleanic.Enum.comptes.NiveauDroit;
 import com.example.Pointage_Cleanic.Dto.stockv2.BonEntreeDto;
 import com.example.Pointage_Cleanic.Dto.stockv2.BonEntreePayload;
 import com.example.Pointage_Cleanic.Dto.stockv2.DecisionPayload;
@@ -141,7 +142,7 @@ public class BonEntreeService {
         return executeur.executer(() -> {
             BonEntree bon = loadOrThrow(id);
             exigerBrouillon(bon, "modifié");
-            habilitation.exigerCreateurOuControleur(bon.getCreeParEmail(), "Cette action");
+            habilitation.exigerCreateurOuGestionnaire(bon.getCreeParEmail(), "Cette action");
             String siteNom = referentielSite.valideEtCharge(payload.getSiteDestinationId()).getNom();
             List<LigneBon> lignes = support.denormaliserLignes(payload.getLignes());
             DemandeurRef demandeur = support.resoudreDemandeur(payload.getDemandeurId());
@@ -175,7 +176,7 @@ public class BonEntreeService {
         return executeur.executer(() -> {
             BonEntree bon = loadOrThrow(id);
             exigerBrouillon(bon, "abandonné");
-            habilitation.exigerCreateurOuControleur(bon.getCreeParEmail(), "Cette action");
+            habilitation.exigerCreateurOuGestionnaire(bon.getCreeParEmail(), "Cette action");
             Map<String, Object> avant = piecesBon.instantane(bon);
             LocalDateTime now = LocalDateTime.now();
             piecesBon.assurer(bon).setAbandon(Abandon.builder().par(piecesBon.auteurCourant()).le(now).build());
@@ -198,7 +199,7 @@ public class BonEntreeService {
         if (bon.getStatut() != StatutBon.BROUILLON) {
             throw new StockConflitException("Seul un bon en BROUILLON peut être soumis (statut actuel : " + bon.getStatut() + ")");
         }
-        habilitation.exigerCreateurOuControleur(bon.getCreeParEmail(), "Cette action");
+        habilitation.exigerCreateurOuGestionnaire(bon.getCreeParEmail(), "Cette action");
         Map<String, Object> avant = piecesBon.instantane(bon);
         LocalDateTime now = LocalDateTime.now();
         PieceBase piece = piecesBon.assurer(bon);
@@ -227,7 +228,7 @@ public class BonEntreeService {
             throw new StockConflitException("Seul un bon SOUMIS peut être validé (statut actuel : " + bon.getStatut() + ")");
         }
         // Décision qui engage le stock : super-administrateur seul, comme pour les sorties.
-        habilitation.exigerSuperAdmin("Validation");
+        habilitation.exiger("stock.bonsEntree", NiveauDroit.VALIDATION, "Validation");
         String commentaire = decision == null ? null : decision.getCommentaire();
         Map<String, Object> avant = piecesBon.instantane(bon);
 
@@ -261,7 +262,7 @@ public class BonEntreeService {
         if (bon.getStatut() != StatutBon.SOUMIS) {
             throw new StockConflitException("Seul un bon SOUMIS peut être refusé (statut actuel : " + bon.getStatut() + ")");
         }
-        habilitation.exigerSuperAdmin("Refus");
+        habilitation.exiger("stock.bonsEntree", NiveauDroit.VALIDATION, "Refus");
         if (decision == null || decision.getCommentaire() == null || decision.getCommentaire().isBlank()) {
             throw new IllegalArgumentException("Le commentaire de refus est obligatoire");
         }
@@ -295,7 +296,7 @@ public class BonEntreeService {
             if (bon.getStatut() != StatutBon.EFFECTIF) {
                 throw new StockConflitException("Seul un bon EFFECTIF peut être annulé (statut actuel : " + bon.getStatut() + ")");
             }
-            habilitation.exigerSuperAdmin("Annulation");
+            habilitation.exiger("stock.bonsEntree", NiveauDroit.TOUT, "Annulation");
             contrePassement.verifierRetraitPossible(bon.getId());
             Map<String, Object> avant = piecesBon.instantane(bon);
             LocalDateTime now = LocalDateTime.now();

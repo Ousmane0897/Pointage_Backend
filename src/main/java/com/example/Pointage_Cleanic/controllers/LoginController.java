@@ -1,166 +1,197 @@
 package com.example.Pointage_Cleanic.controllers;
 
 import com.example.Pointage_Cleanic.Dto.AuthRequest;
-import com.example.Pointage_Cleanic.Dto.AuthResponse;
-import com.example.Pointage_Cleanic.Dto.AuthResponse2;
 import com.example.Pointage_Cleanic.Dto.ChangePasswordRequest;
-import com.example.Pointage_Cleanic.entities.GestionModules.ModulesAutorises;
-import com.example.Pointage_Cleanic.entities.Utilisateur;
-import com.example.Pointage_Cleanic.entities.User;
-import com.example.Pointage_Cleanic.repositories.*;
+import com.example.Pointage_Cleanic.Enum.comptes.TypeEvenementAcces;
+import com.example.Pointage_Cleanic.entities.comptes.Compte;
+import com.example.Pointage_Cleanic.repositories.comptes.CompteRepository;
+import com.example.Pointage_Cleanic.security.JetonsRafraichissement;
+import com.example.Pointage_Cleanic.security.JetonsRafraichissement.Emis;
+import com.example.Pointage_Cleanic.security.JetonsRafraichissement.RafraichissementRefuse;
 import com.example.Pointage_Cleanic.security.JwtUtil;
-import com.example.Pointage_Cleanic.services.MyUserDetailsService;
-import com.example.Pointage_Cleanic.services.rh.CongeModuleEnricher;
+import com.example.Pointage_Cleanic.services.comptes.JournalAcces;
+import com.example.Pointage_Cleanic.services.comptes.ServiceDroits;
+import com.example.Pointage_Cleanic.services.comptes.VerrouillageConnexion;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.security.Principal;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Optional;
 
+/**
+ * Connexion par e-mail et mot de passe (lot 1 / 1g, D9, D6, F018).
+ *
+ * <ul>
+ *   <li>{@code POST /api/login} (public) : jeton d'accès court dans le corps ({@code {token}},
+ *       contrat conservé, plus {@code mustChangePassword}) et jeton de rafraîchissement dans le
+ *       cookie HttpOnly {@code pointic_rt} (SameSite=Strict, chemin {@code /api/login}) ;</li>
+ *   <li>un identifiant inconnu suit le même parcours qu'un compte existant : même code, même
+ *       message, même délai (vérification BCrypt factice de Spring), échecs comptés pareil ;</li>
+ *   <li>3 échecs en 15 min : identifiant verrouillé 15 min, 423 {@code COMPTE_VERROUILLE} ;</li>
+ *   <li>compte désactivé : 403 {@code COMPTE_DESACTIVE}, seulement après un mot de passe juste ;</li>
+ *   <li>{@code POST /api/login/rafraichir} (public, cookie) et {@code POST /api/login/deconnexion}
+ *       (public, cookie) ;</li>
+ *   <li>{@code POST /api/login/change-password} (authentifié) : e-mail du jeton, jamais du corps.</li>
+ * </ul>
+ * Chaque événement va au journal des accès.
+ */
 @RestController
 @RequestMapping("/api/login")
 @RequiredArgsConstructor
 public class LoginController {
 
+    public static final String COOKIE = "pointic_rt";
+    static final String MESSAGE_ECHEC = "Identifiant ou mot de passe incorrect.";
+    static final String MESSAGE_VERROU = "Trop d'essais : connexion bloquée temporairement. Réessayez plus tard.";
+
     private final AuthenticationManager authenticationManager;
     private final JwtUtil jwtUtil;
-    private final MyUserDetailsService userDetailsService;
-    private final LoginRepository loginRepository;
-    private final UserRepository userRepository;
+    private final CompteRepository compteRepository;
     private final PasswordEncoder passwordEncoder;
-    private final UtilisateurRepository utilisateurRepository;
-    private final CongeModuleEnricher congeModuleEnricher;
+    private final VerrouillageConnexion verrouillage;
+    private final JournalAcces journal;
+    private final JetonsRafraichissement jetons;
+    private final ServiceDroits serviceDroits;
+    private final Clock clock;
 
+    @Value("${securite.cookie.secure:false}")
+    private boolean cookieSecure;
+
+    /**
+     * Double authentification (D9, Q14) : le modèle et l'étape sont posés en 1g ; l'envoi du code
+     * par SMS arrive en 1k. Désactivée tant que la propriété vaut {@code false}.
+     */
+    @Value("${securite.double-authentification.active:false}")
+    private boolean doubleAuthentificationActive;
 
     @PostMapping
     public ResponseEntity<?> login(@RequestBody AuthRequest authRequest) {
-
+        String identifiant = Compte.normaliserEmail(authRequest.getEmail());
+        if (verrouillage.verrouilleJusqua(identifiant).isPresent()) {
+            journal.connexion(TypeEvenementAcces.CONNEXION_COMPTE_VERROUILLE, identifiant, null, "identifiant verrouillé");
+            return erreur(HttpStatus.LOCKED, "COMPTE_VERROUILLE", MESSAGE_VERROU);
+        }
         try {
-            authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(authRequest.getEmail(), authRequest.getPassword())
-            );
+            authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(
+                    identifiant == null ? "" : identifiant, authRequest.getPassword() == null ? "" : authRequest.getPassword()));
+        } catch (DisabledException e) {
+            String compteId = compteRepository.findByIdentifiantsEmail(identifiant).map(Compte::getId).orElse(null);
+            journal.connexion(TypeEvenementAcces.CONNEXION_COMPTE_DESACTIVE, identifiant, compteId, "compte inactif");
+            return erreur(HttpStatus.FORBIDDEN, "COMPTE_DESACTIVE",
+                    "Votre compte est désactivé. Adressez-vous à votre administrateur.");
         } catch (BadCredentialsException e) {
-            return ResponseEntity.status(401).body("Incorrect username or password");
+            boolean verrouille = verrouillage.enregistrerEchec(identifiant);
+            if (verrouille) {
+                journal.connexion(TypeEvenementAcces.VERROUILLAGE, identifiant, null, "seuil d'échecs atteint");
+                return erreur(HttpStatus.LOCKED, "COMPTE_VERROUILLE", MESSAGE_VERROU);
+            }
+            journal.connexion(TypeEvenementAcces.CONNEXION_ECHOUEE, identifiant, null, "identifiants invalides");
+            return erreur(HttpStatus.UNAUTHORIZED, "IDENTIFIANTS_INVALIDES", MESSAGE_ECHEC);
         }
 
-        UserDetails userDetails = userDetailsService.loadUserByUsername(authRequest.getEmail());
-
-
-        // First try to find in Utilisateurs
-        Optional<Utilisateur> utilisateur = utilisateurRepository.findByEmail(authRequest.getEmail());
-
-        if (utilisateur.isPresent()) {
-            Utilisateur utilisateur1 = utilisateur.get();
-            ModulesAutorises modules = congeModuleEnricher.enrichir(
-                    utilisateur1.getModulesAutorises(), utilisateur1.getEmail());
-            String jwt = jwtUtil.generateToken(userDetails,utilisateur1.getPrenom(), utilisateur1.getNom(), utilisateur1.getRole(), utilisateur1.getEmail(), utilisateur1.getPoste(), utilisateur1.isMustChangePassword(), modules );
-            return ResponseEntity.ok(new AuthResponse(jwt));
+        Compte compte = compteRepository.findByIdentifiantsEmail(identifiant).orElseThrow();
+        verrouillage.reinitialiser(identifiant);
+        if (doubleAuthentificationActive && compte.isDoubleAuthentification()) {
+            // Étape du second facteur (code SMS) : livrée en 1k ; aucun jeton avant le code.
+            return ResponseEntity.status(HttpStatus.ACCEPTED).body(Map.of("deuxiemeFacteurRequis", true));
         }
+        compte.setDerniereConnexion(clock.instant());
+        compteRepository.save(compte);
+        journal.connexion(TypeEvenementAcces.CONNEXION_REUSSIE, identifiant, compte.getId(), null);
+        return reponseAvecJetons(compte, jetons.emettre(compte));
+    }
 
-//        // Then try to find in SuperAdmin§
-          Optional<User> userOpt = loginRepository.findByEmail(authRequest.getEmail());
-          if (userOpt.isPresent()) {
-              User user = userOpt.get();
-              String jwt = jwtUtil.generateToken2(userDetails, user.getRole(), user.getEmail(), user.isMustChangePassword());
-              return ResponseEntity.ok(new AuthResponse(jwt));
-          }
+    @PostMapping("/rafraichir")
+    public ResponseEntity<?> rafraichir(@CookieValue(name = COOKIE, required = false) String cookie) {
+        try {
+            Emis emis = jetons.rafraichir(cookie);
+            return reponseAvecJetons(emis.compte(), emis);
+        } catch (RafraichissementRefuse e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO).toString())
+                    .body(Map.of("error", "SESSION_EXPIREE", "message", e.getMessage()));
+        }
+    }
 
-        // If email not found in either repo
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body("User not found");
+    @PostMapping("/deconnexion")
+    public ResponseEntity<Void> deconnexion(@CookieValue(name = COOKIE, required = false) String cookie) {
+        jetons.revoquer(cookie).ifPresent(compteId ->
+                journal.connexion(TypeEvenementAcces.DECONNEXION, null, compteId, null));
+        return ResponseEntity.noContent()
+                .header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO).toString())
+                .build();
     }
 
     /**
-     * Changement de mot de passe d'un compte connecté (dont la première connexion,
-     * {@code mustChangePassword=true}). Route <b>authentifiée</b> : l'e-mail est celui du JWT,
-     * jamais celui du corps — sinon n'importe qui pourrait viser un autre compte.
+     * Changement de mot de passe du compte connecté (dont la première connexion,
+     * {@code mustChangePassword}). Renvoie un nouveau jeton d'accès.
      */
     @PostMapping("/change-password")
     public ResponseEntity<?> changePassword(@RequestBody ChangePasswordRequest request, Principal principal) {
-
         if (principal == null || principal.getName() == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Authentification requise"));
         }
-        String email = principal.getName();
-        String oldPass = request.getOldPassword();
-        String newPass = request.getNewPassword();
-        String confirmPass = request.getConfirmPassword();
-
-        Optional<User> loginOpt = userRepository.findByEmail(email);
-        Optional<Utilisateur> utilOpt = utilisateurRepository.findByEmail(email);
-
-        if (loginOpt.isEmpty() && utilOpt.isEmpty()) {
+        Compte compte = compteRepository.findByIdentifiantsEmail(Compte.normaliserEmail(principal.getName())).orElse(null);
+        if (compte == null) {
             return ResponseEntity.badRequest().body(Map.of("message", "Utilisateur introuvable"));
         }
-
-        User login = loginOpt.orElse(null);
-        Utilisateur util = utilOpt.orElse(null);
-
-        // Vérification ancien mot de passe (selon la table où il existe)
-        String storedPassword = login != null ? login.getPassword() : util.getPassword();
-
-        if (!passwordEncoder.matches(oldPass, storedPassword)) {
+        String nouveau = request.getNewPassword();
+        if (request.getOldPassword() == null || compte.getMotDePasseHash() == null
+                || !passwordEncoder.matches(request.getOldPassword(), compte.getMotDePasseHash())) {
             return ResponseEntity.badRequest().body(Map.of("message", "L'ancien mot de passe est incorrect."));
         }
-
-        if (!newPass.equals(confirmPass)) {
+        if (nouveau == null || !nouveau.equals(request.getConfirmPassword())) {
             return ResponseEntity.badRequest().body(Map.of("message", "Les mots de passe ne correspondent pas."));
         }
-
-        if (newPass.length() < 6) {
+        if (nouveau.length() < 6) {
             return ResponseEntity.badRequest().body(Map.of("message", "Le mot de passe doit contenir au moins 6 caractères."));
         }
-
-        String encoded = passwordEncoder.encode(newPass);
-
-        // 🔥 Mise à jour synchronisée
-        if (login != null) {
-            login.setPassword(encoded);
-            login.setMustChangePassword(false);
-            userRepository.save(login);
-        }
-
-        if (util != null) {
-            util.setPassword(encoded);
-            util.setMustChangePassword(false);
-            utilisateurRepository.save(util);
-        }
-
-        // Recharger UserDetails
-        UserDetails updatedDetails = userDetailsService.loadUserByUsername(email);
-
-        // Choisir token selon type d’utilisateur
-        String jwt;
-        if (util != null) {
-            jwt = jwtUtil.generateToken(
-                    updatedDetails,
-                    util.getPrenom(),
-                    util.getNom(),
-                    util.getRole(),
-                    util.getEmail(),
-                    util.getPoste(),
-                    util.isMustChangePassword(),
-                    util.getModulesAutorises()
-            );
-        } else {
-            jwt = jwtUtil.generateToken2(
-                    updatedDetails,
-                    login.getRole(),
-                    login.getEmail(),
-                    login.isMustChangePassword()
-            );
-        }
-
+        compte.setMotDePasseHash(passwordEncoder.encode(nouveau));
+        compte.setMustChangePassword(false);
+        compteRepository.save(compte);
+        serviceDroits.invalider(compte.email());
         return ResponseEntity.ok(Map.of(
                 "message", "Mot de passe changé avec succès.",
-                "token", jwt
-        ));
+                "token", jwtUtil.jetonAcces(compte)));
+    }
+
+    private ResponseEntity<?> reponseAvecJetons(Compte compte, Emis emis) {
+        Map<String, Object> corps = new LinkedHashMap<>();
+        corps.put("token", jwtUtil.jetonAcces(compte));
+        corps.put("mustChangePassword", compte.isMustChangePassword());
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, cookie(emis.jeton(), emis.dureeRestante()).toString())
+                .body(corps);
+    }
+
+    private ResponseCookie cookie(String valeur, Duration duree) {
+        return ResponseCookie.from(COOKIE, valeur)
+                .httpOnly(true)
+                .secure(cookieSecure)
+                .sameSite("Strict")
+                .path("/api/login")
+                .maxAge(duree)
+                .build();
+    }
+
+    private static ResponseEntity<Map<String, String>> erreur(HttpStatus statut, String code, String message) {
+        return ResponseEntity.status(statut).body(Map.of("error", code, "message", message));
     }
 }

@@ -92,6 +92,9 @@ public class DossierEmploye {
     private String superieurHierarchiqueNom;
     private Integer dureeEssaiMois;
 
+    /** Date de sortie (statut SORTI, lot 1 / 1g) : le compte est désactivé ce jour-là. */
+    private java.time.LocalDate dateSortie;
+
     // Rythme de travail hebdomadaire : une des valeurs de l'enum JoursTravail
     // (LUN_VEN, LUN_SAM, LUN_DIM). Nullable — les dossiers historiques ne le
     // portent pas ; le défaut (LUN_VEN) est appliqué côté frontend, pas ici.

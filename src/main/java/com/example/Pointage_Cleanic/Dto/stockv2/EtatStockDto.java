@@ -1,5 +1,7 @@
 package com.example.Pointage_Cleanic.Dto.stockv2;
 
+import com.example.Pointage_Cleanic.Enum.comptes.DroitSensible;
+import com.example.Pointage_Cleanic.security.Sensible;
 import com.example.Pointage_Cleanic.Enum.stockv2.StatutStock;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeProduit;
 import com.example.Pointage_Cleanic.Enum.stockv2.UniteStock;
@@ -32,6 +34,7 @@ public class EtatStockDto {
     private double quantite;
     private double seuilAlerte;
     private StatutStock statut;
+    @Sensible(DroitSensible.PRIX_ACHAT)
     private long prixUnitaire;
     private double valeur;
     private LocalDateTime dateMaj;

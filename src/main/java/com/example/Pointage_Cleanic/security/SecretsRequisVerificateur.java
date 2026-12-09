@@ -59,6 +59,33 @@ public class SecretsRequisVerificateur implements EnvironmentPostProcessor, Orde
         }
     }
 
+    /** Variables de l'amorçage du premier compte Direction (lot 1 / 1g). */
+    static final List<String> SECRETS_AMORCAGE = List.of("SUPERADMIN_EMAIL", "SUPERADMIN_INITIAL_PASSWORD");
+
+    /**
+     * Amorçage du premier compte Direction (lot 1 / 1g) : appelé par {@code AmorcageSuperadmin}
+     * <b>seulement quand la base n'a aucun compte DIRECTION actif</b> (il faut la base pour le
+     * savoir, d'où un appel après le démarrage du contexte et non dans
+     * {@link #postProcessEnvironment}). En profil {@code prod}, une variable absente ou vide refuse
+     * le démarrage ; ailleurs, la liste des manquantes est renvoyée (l'amorçage est sauté).
+     */
+    public static List<String> verifierAmorcage(org.springframework.core.env.Environment environment) {
+        List<String> manquants = SECRETS_AMORCAGE.stream()
+                .filter(nom -> {
+                    String valeur = environment.getProperty(nom);
+                    return valeur == null || valeur.isBlank();
+                })
+                .toList();
+        boolean prod = Arrays.stream(environment.getActiveProfiles()).anyMatch("prod"::equalsIgnoreCase);
+        if (prod && !manquants.isEmpty()) {
+            throw new IllegalStateException(
+                    "Démarrage refusé (profil prod) : aucun compte Direction actif en base et variable(s) d'amorçage "
+                            + "absente(s) ou vide(s) : " + String.join(", ", manquants)
+                            + ". Renseignez-les dans le fichier .env du serveur (modèle : .env.example).");
+        }
+        return manquants;
+    }
+
     @Override
     public int getOrder() {
         return Ordered.LOWEST_PRECEDENCE;

@@ -42,8 +42,8 @@ public class JwtChannelInterceptor implements ChannelInterceptor {
             String jeton = entete.substring(7);
             String email = jwtUtil.extractUsername(jeton);
             UserDetails utilisateur = userDetailsService.loadUserByUsername(email);
-            if (!jwtUtil.validateToken(jeton, utilisateur)) {
-                throw new AccessDeniedException("Connexion WebSocket refusée : jeton invalide.");
+            if (!jwtUtil.validateToken(jeton, utilisateur) || !utilisateur.isEnabled()) {
+                throw new AccessDeniedException("Connexion WebSocket refusée : jeton invalide ou compte désactivé.");
             }
             accessor.setUser(new UsernamePasswordAuthenticationToken(
                     utilisateur, null, utilisateur.getAuthorities()));

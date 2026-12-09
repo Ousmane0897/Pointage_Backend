@@ -354,7 +354,7 @@ public class CongeWorkflowService {
         }
 
         // Niveau 1 : demandes des subordonnés directs (sauf super-admin, qui voit tout).
-        if (niveaux.equals(List.of(NiveauValidationConge.SUPERIEUR)) && !identite.estSuperAdmin()) {
+        if (niveaux.equals(List.of(NiveauValidationConge.SUPERIEUR)) && !identite.estDirection()) {
             String moi = identite.employeIdCourant();
             if (moi == null) {
                 return new PageImpl<>(List.of(), pageable, 0);
@@ -371,7 +371,7 @@ public class CongeWorkflowService {
                 .map(e -> decorer(mapper.toDto(e)));
 
         // Un supérieur non super-admin ne doit voir que ses subordonnés dans la file « toutes ».
-        if (!identite.estSuperAdmin() && niveaux.contains(NiveauValidationConge.SUPERIEUR)) {
+        if (!identite.estDirection() && niveaux.contains(NiveauValidationConge.SUPERIEUR)) {
             String moi = identite.employeIdCourant();
             List<DemandeCongeDto> filtre = resultat.getContent().stream()
                     .filter(d -> d.getNiveauCourant() != NiveauValidationConge.SUPERIEUR
@@ -389,7 +389,7 @@ public class CongeWorkflowService {
         }
 
         List<NiveauValidationConge> validables = identite.niveauxValidables();
-        boolean superAdmin = identite.estSuperAdmin();
+        boolean superAdmin = identite.estDirection();
         String moi = identite.employeIdCourant();
 
         for (NiveauValidationConge n : validables) {
@@ -441,7 +441,7 @@ public class CongeWorkflowService {
         if (niveau.isEmpty()) {
             return false;
         }
-        if (identite.estSuperAdmin()) {
+        if (identite.estDirection()) {
             return true;
         }
         return switch (niveau.get()) {

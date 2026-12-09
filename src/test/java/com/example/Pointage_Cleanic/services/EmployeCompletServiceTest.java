@@ -22,6 +22,9 @@ import static org.mockito.Mockito.*;
 @ExtendWith(org.mockito.junit.jupiter.MockitoExtension.class)
 class EmployeCompletServiceTest {
 
+    @Mock
+    private com.example.Pointage_Cleanic.security.masquage.ProtectionChampsSensibles protection;
+
     @InjectMocks
     private EmployeCompletService service;
 

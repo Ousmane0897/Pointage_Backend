@@ -85,7 +85,7 @@ public class PlanningController {
      * <p>Remplace l'ancien {@code DELETE /affectations/{id}}, supprimé le 2026-07-21 : une
      * affectation ne se supprime pas, elle s'annule — sinon la traçabilité serait contournable.
      */
-    @PreAuthorize("@droits.peut('terrain.planning')")
+    @PreAuthorize("@droits.peut('terrain.planning', 'VALIDATION')")
     @PostMapping("/affectations/{id}/annuler")
     public AffectationAgentDto annuler(@PathVariable String id,
                                        @RequestBody(required = false) AnnulationAffectationRequest body) {

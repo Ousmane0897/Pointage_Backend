@@ -1,5 +1,11 @@
 package com.example.Pointage_Cleanic.migrations.index;
 
+import com.example.Pointage_Cleanic.entities.comptes.CodeUsageUnique;
+import com.example.Pointage_Cleanic.entities.comptes.Compte;
+import com.example.Pointage_Cleanic.entities.comptes.EntreeAcces;
+import com.example.Pointage_Cleanic.entities.comptes.JetonRafraichissement;
+import com.example.Pointage_Cleanic.entities.comptes.Profil;
+import com.example.Pointage_Cleanic.entities.comptes.TentativeConnexion;
 import com.example.Pointage_Cleanic.entities.EmployeComplet;
 import com.example.Pointage_Cleanic.entities.audit.EntreeAudit;
 import com.example.Pointage_Cleanic.entities.evenements.EvenementConsomme;
@@ -86,6 +92,7 @@ public final class IndexesAttendus {
     public static final String REGISTRE = "registre";
     public static final String PARAMETRES = "parametres";
     public static final String LISTES_CHOIX = "listes-choix";
+    public static final String COMPTES = "comptes";
 
     private static final List<IndexAttendu> TOUS = construire();
 
@@ -229,6 +236,25 @@ public final class IndexesAttendus {
         l.add(unique(LISTES_CHOIX, ElementListe.class, "liste_code_unique", cles("liste", 1, "code", 1), null));
         l.add(simple(LISTES_CHOIX, ElementListe.class, "liste_actif_ordre", cles("liste", 1, "actif", 1, "ordre", 1)));
 
+        // ---- Comptes, profils, jetons, journal des accès (lot 1 / 1g, D9, D6) : ChangeUnit 0112 ----
+        l.add(uniqueTexte(COMPTES, Compte.class, "email_unique", "identifiants.email"));
+        l.add(uniqueTexte(COMPTES, Compte.class, "telephone_unique", "identifiants.telephone"));
+        l.add(uniqueTexte(COMPTES, Compte.class, "employeId_unique", "employeId"));
+        l.add(uniqueTexte(COMPTES, Compte.class, "appareil_empreinte_unique", "appareil.empreinte"));
+        l.add(simple(COMPTES, Compte.class, "actif_type", cles("actif", 1, "type", 1)));
+        l.add(simple(COMPTES, Compte.class, "profilIds", cles("profilIds", 1)));
+        l.add(uniqueTexte(COMPTES, Profil.class, "code_unique", "code"));
+        l.add(unique(COMPTES, JetonRafraichissement.class, "hash_unique", cles("hash", 1), null));
+        l.add(simple(COMPTES, JetonRafraichissement.class, "famille", cles("famille", 1)));
+        l.add(simple(COMPTES, JetonRafraichissement.class, "compteId_revoque", cles("compteId", 1, "revoque", 1)));
+        l.add(ttl(COMPTES, JetonRafraichissement.class, "expireLe_ttl", "expireLe"));
+        l.add(ttl(COMPTES, TentativeConnexion.class, "expireLe_ttl", "expireLe"));
+        l.add(simple(COMPTES, CodeUsageUnique.class, "compteId_usage", cles("compteId", 1, "usage", 1)));
+        l.add(ttl(COMPTES, CodeUsageUnique.class, "expireLe_ttl", "expireLe"));
+        l.add(simple(COMPTES, EntreeAcces.class, "compteId_le", cles("compteId", 1, "le", -1)));
+        l.add(simple(COMPTES, EntreeAcces.class, "ip_le", cles("ip", 1, "le", -1)));
+        l.add(simple(COMPTES, EntreeAcces.class, "le", cles("le", -1)));
+
         return List.copyOf(l);
     }
 
@@ -238,6 +264,11 @@ public final class IndexesAttendus {
 
     private static IndexAttendu unique(String module, Class<?> entite, String nom, Document cles, Document filtre) {
         return new IndexAttendu(module, collection(entite), nom, cles, true, filtre);
+    }
+
+    /** Index TTL : le document est effacé par MongoDB à la date portée par le champ. */
+    private static IndexAttendu ttl(String module, Class<?> entite, String nom, String champ) {
+        return new IndexAttendu(module, collection(entite), nom, cles(champ, 1), false, null, 0L);
     }
 
     /** Unique sur un champ texte facultatif : seuls les documents où il est une chaîne comptent. */

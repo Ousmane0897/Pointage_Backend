@@ -39,6 +39,9 @@ jwt:
   secret: ${JWT_SECRET}
 
 springdoc:
+  # Réponses déclarées en JSON (et non */*) : le client généré du front (ng-openapi-gen, 1g) les lit
+  # comme des objets typés au lieu de blobs.
+  default-produces-media-type: application/json
   api-docs:
     path: /v3/api-docs
   swagger-ui:
@@ -70,6 +73,15 @@ app:
 # datés depuis le lot 1 / 1c (rh.pointage.toleranceRetardMinutes, rh.import.bulkMaxSize, « Seuils et
 # listes »). Les anciennes propriétés rh.pointage.tolerance-retard-minutes et rh.import.bulk.max-size
 # (ou leurs variables d'environnement) ne sont plus lues qu'une fois, par la ChangeUnit 0019.
+
+# Connexion (lot 1 / 1g) : cookie du jeton de rafraîchissement (Secure en prod, voir
+# application-prod.yml) ; double authentification par SMS désactivée jusqu'à 1k (le fournisseur
+# SMS n'existe pas encore, Q3). Les durées (jeton, session, blocage) sont des paramètres datés securite.*.
+securite:
+  cookie:
+    secure: false
+  double-authentification:
+    active: false
 
 pointage:
   # Limite de débit du pointage public POST /api/pointages (PointageLimiteurDebit, fenêtre

@@ -56,11 +56,13 @@ class ConnexionSecuriteIT extends SecuriteITBase {
                 .andExpect(status().isBadRequest());
     }
 
+    /** Depuis 1g : la liste des comptes ne contient aucune empreinte de mot de passe. */
     @Test
-    void get_superadmin_ne_contient_aucun_mot_de_passe() throws Exception {
-        jetonSansDroit(); // au moins un utilisateur en base
-        mockMvc.perform(avec(get("/api/superadmin"), jetonSuperAdmin()))
+    void liste_des_comptes_ne_contient_aucun_mot_de_passe() throws Exception {
+        jetonSansDroit(); // au moins un compte en base
+        mockMvc.perform(avec(get("/api/parametres/comptes"), jetonSuperAdmin()))
                 .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("motDePasse"))))
                 .andExpect(content().string(not(containsString("password"))));
     }
 }

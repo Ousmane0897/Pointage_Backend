@@ -70,6 +70,7 @@ public class InventaireController {
      * L'inventaire est conservé (statut ANNULE, motif tracé) et ses ajustements sont contre-passés.
      * Super-administrateur, motif de 10 caractères minimum.
      */
+    @PreAuthorize("@droits.peut('stock.inventaires', 'TOUT')")
     @PostMapping("/{id}/annuler")
     public InventaireDto annuler(@PathVariable String id, @RequestBody(required = false) MotifPayload payload) {
         return service.annuler(id, payload == null ? null : payload.getMotif());
@@ -85,11 +86,13 @@ public class InventaireController {
         return ResponseEntity.ok(service.enregistrerComptage(id, payload));
     }
 
+    @PreAuthorize("@droits.peut('stock.inventaires', 'SAISIE')")
     @PostMapping("/{id}/validation")
     public ResponseEntity<InventaireDto> valider(@PathVariable String id) {
         return ResponseEntity.ok(service.valider(id));
     }
 
+    @PreAuthorize("@droits.peut('stock.inventaires', 'VALIDATION')")
     @PostMapping("/{id}/cloture")
     public ResponseEntity<InventaireDto> cloturer(@PathVariable String id) {
         return ResponseEntity.ok(service.cloturer(id));

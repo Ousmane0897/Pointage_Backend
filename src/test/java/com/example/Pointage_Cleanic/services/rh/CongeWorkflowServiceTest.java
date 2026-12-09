@@ -97,19 +97,19 @@ class CongeWorkflowServiceTest {
     private void connecteSuperieur() {
         when(identite.employeIdCourant()).thenReturn(MOI);
         when(identite.estRh()).thenReturn(false);
-        when(identite.estSuperAdmin()).thenReturn(false);
+        when(identite.estDirection()).thenReturn(false);
     }
 
     private void connecteRh() {
         when(identite.employeIdCourant()).thenReturn("emp-rh");
         when(identite.estRh()).thenReturn(true);
-        when(identite.estSuperAdmin()).thenReturn(false);
+        when(identite.estDirection()).thenReturn(false);
     }
 
     private void connecteSuperAdmin() {
         when(identite.employeIdCourant()).thenReturn("emp-dg");
         when(identite.estRh()).thenReturn(false);
-        when(identite.estSuperAdmin()).thenReturn(true);
+        when(identite.estDirection()).thenReturn(true);
     }
 
     // ─── Création ─────────────────────────────────────────────────────────────

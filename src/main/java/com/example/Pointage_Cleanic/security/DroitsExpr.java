@@ -17,11 +17,17 @@ public final class DroitsExpr {
             "@droits.peutUnParmi('rh.*', 'terrain.*', 'stock.*', 'productionChimie.*', 'dashboard')";
 
     /**
-     * Saisie des paramètres datés et des listes de choix (lot 1 / 1c). Le droit cible est
-     * {@code parametres.seuils} (niveau SAISIE, D7/D9), déclaré au catalogue et branché en 1g ;
-     * en attendant (Q2 non tranchée), la saisie est réservée au super-admin.
+     * Saisie des paramètres datés et des listes de choix (lot 1 / 1c, D7). Branché en 1g sur le
+     * droit {@code parametres.seuils} au niveau SAISIE (profil ADMIN ; Q2 tranchée le 01/12 : la
+     * Directrice Générale, ou le compte à qui elle attribue ADMIN). Fin de la garde super-admin.
      */
-    public static final String PARAMETRES_SAISIE = "@droits.estSuperAdmin()";
+    public static final String PARAMETRES_SAISIE = "@droits.peut('parametres.seuils', 'SAISIE')";
+
+    /**
+     * Annulation d'une version de paramètre, clôture d'un élément de liste (décisions de
+     * paramétrage, niveau TOUT explicite, décision C5).
+     */
+    public static final String PARAMETRES_DECISION = "@droits.peut('parametres.seuils', 'TOUT')";
 
     /** Vues superviseur des pointages kiosque (aujourd'hui, historique, exports). */
     public static final String POINTAGES_SUPERVISION =

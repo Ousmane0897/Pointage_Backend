@@ -12,6 +12,9 @@ public final class TypesEvenement {
     public static final String PIECE_ANNULEE = "PIECE_ANNULEE";
     public static final String PIECE_ABANDONNEE = "PIECE_ABANDONNEE";
 
+    /** Sortie d'un employé (statut SORTI, lot 1 / 1g, F010) : payload {@code employeId}, {@code dateSortie}. */
+    public static final String EMPLOYE_SORTI = "EMPLOYE_SORTI";
+
     private TypesEvenement() {
     }
 }

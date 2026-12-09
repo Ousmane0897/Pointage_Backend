@@ -74,6 +74,7 @@ public class BulletinPaieController {
         return ResponseEntity.noContent().build();
     }
 
+    @PreAuthorize("@droits.peut('rh.calculBulletin', 'VALIDATION')")
     @PutMapping("/{id}/valider")
     public ResponseEntity<BulletinPaieDto> valider(
             @PathVariable String id,
@@ -87,6 +88,7 @@ public class BulletinPaieController {
         return ResponseEntity.ok(bulletinPaieService.marquerPaye(id));
     }
 
+    @PreAuthorize("@droits.peut('rh.calculBulletin', 'TOUT')")
     @PutMapping("/{id}/annuler")
     public ResponseEntity<BulletinPaieDto> annuler(
             @PathVariable String id,

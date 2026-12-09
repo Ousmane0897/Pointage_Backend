@@ -70,6 +70,7 @@ public class EvaluationPeriodiqueController {
         return ResponseEntity.ok(evaluationService.evaluerManager(id, req));
     }
 
+    @PreAuthorize("@droits.peut('rh.evaluations', 'VALIDATION')")
     @PutMapping("/{id}/valider")
     public ResponseEntity<EvaluationPeriodiqueDto> valider(
             @PathVariable String id, @RequestBody ValidationEvaluationRequest req

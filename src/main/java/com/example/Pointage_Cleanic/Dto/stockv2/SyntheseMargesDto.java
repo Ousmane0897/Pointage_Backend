@@ -1,5 +1,7 @@
 package com.example.Pointage_Cleanic.Dto.stockv2;
 
+import com.example.Pointage_Cleanic.Enum.comptes.DroitSensible;
+import com.example.Pointage_Cleanic.security.Sensible;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeProduit;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -19,7 +21,9 @@ import java.util.List;
 public class SyntheseMargesDto {
 
     private List<LigneMarge> lignes;
+    @Sensible(DroitSensible.CA_SITES)
     private long margeGlobaleTotale;
+    @Sensible(DroitSensible.CA_SITES)
     private long chiffreAffaires;
     private long coutTotal;
     private double tauxMargeMoyen;
@@ -41,11 +45,14 @@ public class SyntheseMargesDto {
         private String produitLibelle;
         private TypeProduit typeProduit;
         private String categorieLibelle;
+        @Sensible(DroitSensible.CA_SITES)
         private long prixVente;
         private long coutRevient;
+        @Sensible(DroitSensible.CA_SITES)
         private long margeUnitaire;
         private double tauxMarge;
         private double quantiteVendue;
+        @Sensible(DroitSensible.CA_SITES)
         private long margeGlobale;
         private boolean rentable;
     }

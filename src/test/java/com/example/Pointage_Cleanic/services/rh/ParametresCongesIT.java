@@ -119,7 +119,7 @@ class ParametresCongesIT extends SecuriteITBase {
                 "joursParEnfant", 2, "dateEffet", demain.toString(), "motif", "Accord d'entreprise 2027"));
 
         mockMvc.perform(avec(put("/api/temps-presences/conges/parametres"),
-                        jetonUtilisateur("rh.conges@cleanic.sn", com.example.Pointage_Cleanic.Enum.RoleAdmin.RH,
+                        jetonUtilisateur("rh.conges@cleanic.sn", "RH",
                                 "{\"rh\":{\"congesParametres\":true}}", true))
                         .contentType(MediaType.APPLICATION_JSON).content(corps))
                 .andExpect(status().isForbidden());

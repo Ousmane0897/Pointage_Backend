@@ -53,6 +53,8 @@ class MigrationsIT {
             "0018-parametrage-valorisation", "0019-proprietes-application",
             "0021-propositions-cdc", "0022-valeurs-entreprise",
             "0020-seuils-stock", "0023-listes-choix-initiales",
+            "0024-profils-de-depart", "0025-comptes", "0026-archivage-comptes",
+            "0027-decisions-direction", "0028-revue-profils-migres",
             "0106-compteurs-pieces");
     private static final List<String> TOUJOURS = List.of(
             "0007-stock-entrepot-unique", "0008-affectations-sites-complement");
@@ -163,9 +165,9 @@ class MigrationsIT {
         // Premier démarrage, puis jeu représentatif de données déjà au format courant.
         demarrer(nom, contexte -> {
             MongoTemplate mongo = contexte.getBean(MongoTemplate.class);
-            mongo.insert(new Document("email", "rh@exemple.invalid")
-                    .append("modulesAutorises", new Document("rh", new Document("dossierEmploye", true)
-                            .append("conges", false))), "utilisateur");
+            // Format courant des comptes depuis 1g : collection comptes (login et utilisateur archivées).
+            mongo.insert(new Document("identifiants", new Document("email", "rh@exemple.invalid"))
+                    .append("type", "INTERNE").append("actif", true).append("profilIds", List.of()), "comptes");
             mongo.insert(DossierEmploye.builder()
                     .matricule("M-001").nom("Diop").prenom("Awa")
                     .agentId("1234").dateCreationAgentId(LocalDateTime.of(2026, 1, 5, 8, 0))
@@ -212,7 +214,10 @@ class MigrationsIT {
 
         demarrer(nom);
 
-        Document modules = db.getCollection("utilisateur").find().first().get("modulesAutorises", Document.class);
+        // 1g : utilisateur archivée par 0026 après la copie vers comptes (0025).
+        assertThat(db.getCollection("comptes").countDocuments(new Document("identifiants.email", "x@exemple.invalid")))
+                .isEqualTo(1);
+        Document modules = db.getCollection("archive_utilisateur").find().first().get("modulesAutorises", Document.class);
         assertThat(modules.get("rh")).isInstanceOf(Document.class);
         assertThat(modules.get("rh", Document.class).getBoolean("dossierEmploye")).isTrue();
         assertThat(modules).doesNotContainKey("Stock");

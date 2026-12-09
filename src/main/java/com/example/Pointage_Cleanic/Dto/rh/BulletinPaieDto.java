@@ -1,5 +1,7 @@
 package com.example.Pointage_Cleanic.Dto.rh;
 
+import com.example.Pointage_Cleanic.Enum.comptes.DroitSensible;
+import com.example.Pointage_Cleanic.security.Sensible;
 import com.example.Pointage_Cleanic.Enum.rh.StatutBulletin;
 import com.example.Pointage_Cleanic.entities.rh.AvanceCategorie;
 import com.example.Pointage_Cleanic.entities.rh.LigneBulletin;
@@ -30,8 +32,10 @@ public class BulletinPaieDto {
     private String poste;
     private String departement;
     private String categorieCode;
+    @Sensible(DroitSensible.SALAIRES)
     private String numeroIpres;
     private String numeroCss;
+    @Sensible(DroitSensible.SALAIRES)
     private String rib;
     private String banque;
 
@@ -52,13 +56,18 @@ public class BulletinPaieDto {
     private Long totalAvances;
     private Long totalRetenues;
 
+    @Sensible(DroitSensible.SALAIRES)
+
     private Long salaireBrut;
     private Long totalCotisationsSalariales;
     private Long totalCotisationsPatronales;
     private Long impotRevenu;
     private Long trimf;
+    @Sensible(DroitSensible.SALAIRES)
     private Long netAPayer;
     private Long coutTotalEmployeur;
+
+    @Sensible(DroitSensible.SALAIRES)
 
     private Long cumulBrutAnnuel;
     private Long cumulNetAnnuel;

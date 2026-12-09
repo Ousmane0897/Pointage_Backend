@@ -78,9 +78,11 @@ public class SecurityConfig {
                         // 🔹 Pointage public du kiosque (sans jeton, limité par PointageLimiteurDebit)
                         .requestMatchers(HttpMethod.POST, "/api/pointages").permitAll()
 
-                        // 🔹 Connexion : seul le POST est public. change-password exige le JWT
-                        // (fallback anyRequest), GET/DELETE /api/login ont été supprimés.
+                        // 🔹 Connexion : POST public. Rafraîchissement et déconnexion (lot 1 / 1g)
+                        // publics aussi : ils lisent le cookie HttpOnly pointic_rt, pas le JWT.
+                        // change-password exige le JWT (fallback anyRequest).
                         .requestMatchers(HttpMethod.POST, "/api/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/login/rafraichir", "/api/login/deconnexion").permitAll()
 
                         // 🔹 Autres routes publiques
                         .requestMatchers(
@@ -121,6 +123,10 @@ public class SecurityConfig {
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
         provider.setUserDetailsService(userDetailsService);
         provider.setPasswordEncoder(passwordEncoder());
+        // Lot 1 / 1g : l'état du compte (désactivé, expiré, sorti) n'est vérifié qu'APRÈS le mot
+        // de passe, pour qu'une saisie au hasard n'apprenne rien sur un compte.
+        provider.setPreAuthenticationChecks(details -> { });
+        provider.setPostAuthenticationChecks(new org.springframework.security.authentication.AccountStatusUserDetailsChecker());
         return provider;
     }
 

@@ -1,5 +1,7 @@
 package com.example.Pointage_Cleanic.Dto.stockv2;
 
+import com.example.Pointage_Cleanic.Enum.comptes.DroitSensible;
+import com.example.Pointage_Cleanic.security.Sensible;
 import com.example.Pointage_Cleanic.Enum.stockv2.GraviteDerive;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeDerive;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -32,6 +34,7 @@ public class RapportTableauBordFinancierDto {
         private long valeurStock;
         private long valeurConsommeeMois;
         private long coutMoyenParSite;
+        @Sensible(DroitSensible.CA_SITES)
         private long margeGlobale;
         private double tauxMargeMoyen;
         private int nbDerives;

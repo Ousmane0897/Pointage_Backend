@@ -127,6 +127,20 @@ public final class DefinitionsParametres {
         }
     }
 
+    /** Connexion, session et jetons (lot 1 / 1g, D6 et F018). */
+    public static final class Securite {
+        public static final String ECHECS_AVANT_BLOCAGE = "securite.connexion.echecsAvantBlocage";
+        public static final String FENETRE_ECHECS_MINUTES = "securite.connexion.fenetreEchecsMinutes";
+        public static final String DUREE_BLOCAGE_MINUTES = "securite.connexion.dureeBlocageMinutes";
+        public static final String INACTIVITE_MINUTES = "securite.session.inactiviteMinutes";
+        public static final String DUREE_ACCES_MINUTES = "securite.jeton.dureeAccesMinutes";
+        public static final String DUREE_SESSION_HEURES = "securite.jeton.dureeSessionHeures";
+        public static final String GRACE_RAFRAICHISSEMENT_SECONDES = "securite.jeton.graceRafraichissementSecondes";
+
+        private Securite() {
+        }
+    }
+
     private DefinitionsParametres() {
     }
 
@@ -139,6 +153,7 @@ public final class DefinitionsParametres {
         escalade(l);
         productionChimie(l);
         stock(l);
+        securite(l);
         return List.copyOf(l);
     }
 
@@ -190,6 +205,31 @@ public final class DefinitionsParametres {
                 .libelle("Destinataires des alertes par niveau d'escalade")
                 .defaut(personne).lueA(detection).saisieDansModule(ecran)
                 .controle(DefinitionsParametres::controlerDestinataires).construire());
+    }
+
+    /**
+     * Connexion, session et jetons (lot 1 / 1g) : blocage après 3 échecs en 15 min pour 15 min
+     * (D6, CDC §14), déconnexion après 30 min d'inactivité, jeton d'accès de 15 min (F018), session
+     * de 12 h au plus, période de grâce du rafraîchissement de 30 s (deux onglets, décision C3).
+     * Lus à la date de la connexion ou de la requête.
+     */
+    private static void securite(List<DefinitionParametre> l) {
+        String lueA = "date de la connexion ou du rafraîchissement";
+        l.add(DefinitionParametre.de(Securite.ECHECS_AVANT_BLOCAGE, "securite", ENTIER)
+                .libelle("Échecs de connexion avant blocage").bornes(1.0, 20.0).defaut(3L).lueA(lueA).construire());
+        l.add(DefinitionParametre.de(Securite.FENETRE_ECHECS_MINUTES, "securite", ENTIER)
+                .libelle("Fenêtre de comptage des échecs").unite("min").bornes(1.0, 1440.0).defaut(15L).lueA(lueA).construire());
+        l.add(DefinitionParametre.de(Securite.DUREE_BLOCAGE_MINUTES, "securite", ENTIER)
+                .libelle("Durée du blocage après trop d'échecs").unite("min").bornes(1.0, 1440.0).defaut(15L).lueA(lueA).construire());
+        l.add(DefinitionParametre.de(Securite.INACTIVITE_MINUTES, "securite", ENTIER)
+                .libelle("Déconnexion après inactivité").unite("min").bornes(5.0, 480.0).defaut(30L).lueA(lueA).construire());
+        l.add(DefinitionParametre.de(Securite.DUREE_ACCES_MINUTES, "securite", ENTIER)
+                .libelle("Durée du jeton d'accès").unite("min").bornes(1.0, 60.0).defaut(15L).lueA(lueA).construire());
+        l.add(DefinitionParametre.de(Securite.DUREE_SESSION_HEURES, "securite", ENTIER)
+                .libelle("Durée maximale d'une session").unite("h").bornes(1.0, 72.0).defaut(12L).lueA(lueA).construire());
+        l.add(DefinitionParametre.de(Securite.GRACE_RAFRAICHISSEMENT_SECONDES, "securite", ENTIER)
+                .libelle("Période de grâce du rafraîchissement (plusieurs onglets)").unite("s").bornes(0.0, 300.0)
+                .defaut(30L).lueA(lueA).construire());
     }
 
     private static void minutes(List<DefinitionParametre> l, String cle, String libelle, long defaut, String lueA) {

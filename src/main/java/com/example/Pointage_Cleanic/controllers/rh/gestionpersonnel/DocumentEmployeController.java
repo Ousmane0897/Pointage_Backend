@@ -80,6 +80,7 @@ public class DocumentEmployeController {
         return ResponseEntity.ok(service.modifier(id, request));
     }
 
+    @PreAuthorize("@droits.peut('rh.documents', 'VALIDATION')")
     @PutMapping("/{id}/valider")
     public ResponseEntity<DocumentEmployeDto> valider(
             @PathVariable String id,

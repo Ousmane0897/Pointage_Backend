@@ -45,8 +45,6 @@ class RoutesSuppressionIT extends SecuriteITBase {
             entry("DELETE /api/terrain/materiel/{id}", "1e"),
             // 1f — grille des salaires
             entry("DELETE /api/paie/grille-salariale/{id}", "1f"),
-            // 1g — comptes
-            entry("DELETE /api/superadmin/{id}", "1g"),
             // 1i — fichiers et pièces jointes
             entry("DELETE /api/employe-complet/{id}/contrat", "1i"),
             entry("DELETE /api/gestion-personnel/contrats/{id}/fichier", "1i"),

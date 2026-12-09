@@ -23,6 +23,17 @@ import java.util.stream.Collectors;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    /** Journal des accès (lot 1 / 1g, D6) : chaque refus 403 y est tracé ; absent dans les tests en tranche. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.example.Pointage_Cleanic.services.comptes.JournalAcces journalAcces;
+
+    private void journalerRefus(jakarta.servlet.http.HttpServletRequest requete) {
+        if (journalAcces != null && requete != null) {
+            journalAcces.refus(requete.getMethod() + " " + requete.getRequestURI());
+        }
+    }
+
+
     @ExceptionHandler(DisabledException.class)
     @ResponseStatus(HttpStatus.FORBIDDEN)
     public Map<String, String> handleDisabledException(DisabledException ex) {
@@ -36,7 +47,9 @@ public class GlobalExceptionHandler {
      * entrée, le gestionnaire générique de {@link RuntimeException} renverrait 500.
      */
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<Map<String, Object>> handleAccessDenied(AccessDeniedException ex) {
+    public ResponseEntity<Map<String, Object>> handleAccessDenied(AccessDeniedException ex,
+                                                                  jakarta.servlet.http.HttpServletRequest requete) {
+        journalerRefus(requete);
         Map<String, Object> body = new HashMap<>();
         body.put("error", "ACCES_REFUSE");
         body.put("message", "Vous n'avez pas le droit d'accéder à cette ressource.");
@@ -279,6 +292,25 @@ public class GlobalExceptionHandler {
      * Le handler générique {@code RuntimeException → 500} capture tout ce qui n'est pas déclaré
      * ici : sans cette entrée, le refus de suppression définitive sortirait en 500.
      */
+    /** Garde-fous des comptes et profils (lot 1 / 1g, D9). */
+    @ExceptionHandler(GardeFouComptesException.class)
+    public ResponseEntity<Map<String, Object>> handleGardeFouComptes(GardeFouComptesException ex) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("error", ex.getCode());
+        body.put("message", ex.getMessage());
+        return ResponseEntity.status(ex.getStatut()).body(body);
+    }
+
+    /** Champ sensible écrit sans le droit (lot 1 / 1g, C2). */
+    @ExceptionHandler(ChampSensibleException.class)
+    public ResponseEntity<Map<String, Object>> handleChampSensible(ChampSensibleException ex) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("error", "CHAMP_SENSIBLE");
+        body.put("message", ex.getMessage());
+        body.put("champ", ex.getChamp());
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(body);
+    }
+
     @ExceptionHandler(StockAccesRefuseException.class)
     public ResponseEntity<Map<String, Object>> handleStockAccesRefuse(StockAccesRefuseException ex) {
         Map<String, Object> body = new HashMap<>();

@@ -1,94 +1,46 @@
 package com.example.Pointage_Cleanic.security;
 
-import com.example.Pointage_Cleanic.Enum.RoleAdmin;
-import com.example.Pointage_Cleanic.entities.Utilisateur;
-import com.example.Pointage_Cleanic.services.MyUserDetailsService;
+import com.example.Pointage_Cleanic.entities.comptes.Compte;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.MediaType;
-import org.springframework.security.core.GrantedAuthority;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** C2 — {@code /api/superadmin} réservé au SUPERADMIN ; compte désactivé refusé. */
+/**
+ * Gestion des comptes (lot 0, C2, porté en 1g sur {@code /api/parametres/comptes}) : réservée au
+ * droit {@code parametres.utilisateurs} (profil ADMIN) ; un compte désactivé ou supprimé après
+ * l'émission de son jeton est refusé tout de suite.
+ */
 class GestionComptesSecuriteIT extends SecuriteITBase {
-
-    @Autowired
-    private MyUserDetailsService userDetailsService;
-
-    private static final String CORPS = """
-            {"prenom":"Awa","nom":"Ndiaye","email":"%s","password":"MotDePasse1","poste":"Agent",
-             "role":"SUPERVISEUR","active":true,"modulesAutorises":{"dashboard":true}}""";
-
-    @Test
-    void le_role_superadmin_devient_une_autorite_spring() {
-        jetonSuperAdmin();
-        assertThat(userDetailsService.loadUserByUsername("superadmin.test@cleanic.sn").getAuthorities())
-                .extracting(GrantedAuthority::getAuthority)
-                .containsExactly("ROLE_SUPERADMIN");
-    }
 
     @Test
     void sans_jeton_401() throws Exception {
-        mockMvc.perform(get("/api/superadmin")).andExpect(status().isUnauthorized());
-        mockMvc.perform(post("/api/superadmin").contentType(MediaType.APPLICATION_JSON)
-                .content(CORPS.formatted("x@cleanic.sn"))).andExpect(status().isUnauthorized());
-        mockMvc.perform(put("/api/superadmin/{id}", "1").contentType(MediaType.APPLICATION_JSON)
-                .content(CORPS.formatted("x@cleanic.sn"))).andExpect(status().isUnauthorized());
-        mockMvc.perform(delete("/api/superadmin/{id}", "1")).andExpect(status().isUnauthorized());
-    }
-
-    /** Un compte RH avec tous les drapeaux, même « admin », n'est pas super-admin. */
-    @Test
-    void compte_non_superadmin_403() throws Exception {
-        String jeton = jetonUtilisateur("rh.test@cleanic.sn", RoleAdmin.RH,
-                "{\"admin\":true,\"dashboard\":true}", true);
-        mockMvc.perform(avec(get("/api/superadmin"), jeton))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error").value("ACCES_REFUSE"));
-        mockMvc.perform(avec(post("/api/superadmin"), jeton).contentType(MediaType.APPLICATION_JSON)
-                .content(CORPS.formatted("pirate@cleanic.sn"))).andExpect(status().isForbidden());
-        mockMvc.perform(avec(put("/api/superadmin/{id}", "1"), jeton).contentType(MediaType.APPLICATION_JSON)
-                .content(CORPS.formatted("pirate@cleanic.sn"))).andExpect(status().isForbidden());
-        mockMvc.perform(avec(delete("/api/superadmin/{id}", "1"), jeton)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/parametres/comptes")).andExpect(status().isUnauthorized());
     }
 
     @Test
-    void superadmin_gere_les_comptes() throws Exception {
-        String jeton = jetonSuperAdmin();
-        String email = "nouveau.compte@cleanic.sn";
-        mongoTemplate.remove(new org.springframework.data.mongodb.core.query.Query(
-                org.springframework.data.mongodb.core.query.Criteria.where("email").is(email)), Utilisateur.class);
-        mongoTemplate.remove(new org.springframework.data.mongodb.core.query.Query(
-                org.springframework.data.mongodb.core.query.Criteria.where("email").is(email)),
-                com.example.Pointage_Cleanic.entities.User.class);
-
-        mockMvc.perform(avec(post("/api/superadmin"), jeton).contentType(MediaType.APPLICATION_JSON)
-                        .content(CORPS.formatted(email)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.password").doesNotExist());
-        mockMvc.perform(avec(get("/api/superadmin"), jeton)).andExpect(status().isOk());
-
-        String id = mongoTemplate.findOne(new org.springframework.data.mongodb.core.query.Query(
-                org.springframework.data.mongodb.core.query.Criteria.where("email").is(email)), Utilisateur.class).getId();
-        mockMvc.perform(avec(put("/api/superadmin/{id}", id), jeton).contentType(MediaType.APPLICATION_JSON)
-                        .content(CORPS.formatted(email).replace("\"password\":\"MotDePasse1\"", "\"password\":\"\"")))
-                .andExpect(status().isCreated());
-        mockMvc.perform(avec(delete("/api/superadmin/{id}", id), jeton)).andExpect(status().isOk());
+    void compte_sans_le_droit_utilisateurs_403() throws Exception {
+        mockMvc.perform(avec(get("/api/parametres/comptes"), jetonSansDroit())).andExpect(status().isForbidden());
+        mockMvc.perform(avec(get("/api/parametres/comptes"),
+                jetonUtilisateur("rh.complet@cleanic.sn", "RH", "{\"rh\":{\"dossierEmploye\":true}}", true)))
+                .andExpect(status().isForbidden());
     }
 
-    /** Le JWT (8 h) ne survit pas à une désactivation : refus immédiat, même sur une route sans drapeau. */
+    @Test
+    void admin_et_directrice_lisent_les_comptes() throws Exception {
+        mockMvc.perform(avec(get("/api/parametres/comptes"), jetonAdmin())).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].motDePasseHash").doesNotExist());
+        mockMvc.perform(avec(get("/api/parametres/comptes"), jetonDirectrice())).andExpect(status().isOk());
+    }
+
+    /** Le jeton ne survit pas à une désactivation : refus immédiat, même sur une route sans droit. */
     @Test
     void compte_desactive_avec_jeton_valide_403() throws Exception {
-        String jeton = jetonUtilisateur("desactive.test@cleanic.sn", RoleAdmin.RH,
-                "{\"admin\":true}", false);
-        mockMvc.perform(avec(get("/api/superadmin"), jeton))
+        String jeton = jetonUtilisateur("desactive.test@cleanic.sn", "RH", "{\"admin\":true}", false);
+        mockMvc.perform(avec(get("/api/parametres/comptes"), jeton))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error").value("COMPTE_DESACTIVE"));
         mockMvc.perform(avec(get("/api/temps-presences/jours-feries"), jeton))
@@ -99,9 +51,15 @@ class GestionComptesSecuriteIT extends SecuriteITBase {
     @Test
     void compte_supprime_avec_jeton_valide_401() throws Exception {
         String jeton = jetonSansDroit();
-        mongoTemplate.remove(new org.springframework.data.mongodb.core.query.Query(
-                        org.springframework.data.mongodb.core.query.Criteria.where("email").is("sans.droit.test@cleanic.sn")),
-                com.example.Pointage_Cleanic.entities.User.class);
-        mockMvc.perform(avec(get("/api/superadmin"), jeton)).andExpect(status().isUnauthorized());
+        mongoTemplate.remove(new Query(Criteria.where("identifiants.email").is("sans.droit.test@cleanic.sn")), Compte.class);
+        serviceDroits.invaliderTout();
+        mockMvc.perform(avec(get("/api/parametres/comptes"), jeton)).andExpect(status().isUnauthorized());
+    }
+
+    /** Les anciennes routes {@code /api/superadmin} n'existent plus. */
+    @Test
+    void anciennes_routes_superadmin_absentes() throws Exception {
+        int statut = mockMvc.perform(avec(get("/api/superadmin"), jetonDirectrice())).andReturn().getResponse().getStatus();
+        org.assertj.core.api.Assertions.assertThat(statut).isIn(404, 405);
     }
 }

@@ -1,93 +1,111 @@
 package com.example.Pointage_Cleanic.security;
 
-import com.example.Pointage_Cleanic.Enum.RoleAdmin;
-import com.example.Pointage_Cleanic.Enum.RoleSuperviseur;
-import com.example.Pointage_Cleanic.entities.GestionModules.ModulesAutorises;
+import com.example.Pointage_Cleanic.entities.comptes.Compte;
+import com.example.Pointage_Cleanic.services.parametres.DefinitionsParametres.Securite;
+import com.example.Pointage_Cleanic.services.parametres.ParametreService;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
 import jakarta.annotation.PostConstruct;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 
-//import javax.annotation.PostConstruct;
 import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Date;
-import java.util.List;
-import java.util.Map;
 
+/**
+ * Jeton d'accès (lot 1 / 1g, D9 et F018) : HS256, court (paramètre
+ * {@code securite.jeton.dureeAccesMinutes}, 15 min), renouvelé par le jeton de rafraîchissement
+ * (cookie HttpOnly, {@code JetonsRafraichissement}).
+ *
+ * <p>Claims : {@code sub} (identifiant de connexion, l'e-mail), {@code compteId}, {@code type},
+ * {@code employeId}. <b>Plus aucun droit dans le jeton</b> (ni {@code modules}, ni rôle) : le front
+ * lit {@code GET /api/moi/droits}, le serveur relit les droits en base.
+ */
 @Component
+@RequiredArgsConstructor
 public class JwtUtil {
 
     @Value("${jwt.secret}")
     private String secret;
 
+    private final ParametreService parametres;
+    private final Clock clock;
+
     private SecretKey secretKey;
-
-    private final long EXPIRATION_TIME = 1000 * 60 * 60 * 8; // 8h
-    //private final long EXPIRATION_TIME = 1000 * 60 * 2; // 2 minutes
-
 
     @PostConstruct
     public void init() {
         if (secret.length() < 32) {
             throw new IllegalArgumentException("JWT secret must be at least 32 characters");
         }
-        this.secretKey = Keys.hmacShaKeyFor(secret.getBytes());
+        this.secretKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
     }
 
-    public String generateToken(UserDetails userDetails, String prenom, String nom, RoleAdmin role, String email, String poste, boolean mustChangePassword, ModulesAutorises modules) {
+    /** Jeton d'accès d'un compte, de la durée du paramètre en vigueur aujourd'hui. */
+    public String jetonAcces(Compte compte) {
+        return jetonAcces(compte, dureeAcces());
+    }
+
+    public String jetonAcces(Compte compte, Duration duree) {
+        Instant maintenant = clock.instant();
         return Jwts.builder()
-                .setSubject(userDetails.getUsername())
-                .claim("prenom",prenom)
-                .claim("nom", nom)
-                .claim("role",role)
-                .claim("email", email)
-                .claim("poste",poste)
-                .claim("mustChangePassword", mustChangePassword)
-                .claim("modules", modules)
-                .setIssuedAt(new Date())
-                .setExpiration(new Date(System.currentTimeMillis() + EXPIRATION_TIME))
+                .setSubject(compte.email())
+                .claim("compteId", compte.getId())
+                .claim("type", compte.getType() == null ? null : compte.getType().name())
+                .claim("employeId", compte.getEmployeId())
+                .setIssuedAt(Date.from(maintenant))
+                .setExpiration(Date.from(maintenant.plus(duree)))
                 .signWith(secretKey, SignatureAlgorithm.HS256)
                 .compact();
     }
 
-
-
-    public String generateToken2(UserDetails userDetails, String role, String email, boolean mustChangePassword) {
-        return Jwts.builder()
-                .setSubject(userDetails.getUsername())
-                .claim("role",role)
-                .claim("email",email )
-                .claim("mustChangePassword", mustChangePassword)
-                .setIssuedAt(new Date())
-                .setExpiration(new Date(System.currentTimeMillis() + EXPIRATION_TIME))
-                .signWith(secretKey, SignatureAlgorithm.HS256)
-                .compact();
+    public Duration dureeAcces() {
+        return Duration.ofMinutes(parametres.entierA(Securite.DUREE_ACCES_MINUTES, LocalDate.now(clock)));
     }
 
-    // ➤ Extraire TOUS les claims
-    private Claims extractAllClaims(String token) {
+    private Claims claims(String token) {
         return Jwts.parserBuilder()
                 .setSigningKey(secretKey)
+                .setClock(() -> Date.from(clock.instant()))
                 .build()
                 .parseClaimsJws(token)
                 .getBody();
     }
 
-    // ➤ Extraire le username (subject)
+    /** Identifiant de connexion (subject). Lève une exception si le jeton est invalide ou expiré. */
     public String extractUsername(String token) {
-        return extractAllClaims(token).getSubject();
+        return claims(token).getSubject();
     }
 
-    // ➤ Extraire le rôle (claim personnalisé)
-    public String extractRole(String token) {
-        return extractAllClaims(token).get("role", String.class);
+    public String extractCompteId(String token) {
+        return claims(token).get("compteId", String.class);
+    }
+
+    /** Type du compte ({@code INTERNE}, {@code AGENT}…) porté par le jeton. */
+    public String extractType(String token) {
+        return claims(token).get("type", String.class);
     }
 
     public boolean validateToken(String token, UserDetails userDetails) {
         return extractUsername(token).equals(userDetails.getUsername());
+    }
+
+    /** Clé dérivée du secret, pour le chiffrement du successeur d'un jeton de rafraîchissement. */
+    byte[] cleDerivee(String usage) {
+        try {
+            java.security.MessageDigest sha = java.security.MessageDigest.getInstance("SHA-256");
+            return sha.digest((secret + ":" + usage).getBytes(StandardCharsets.UTF_8));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 }

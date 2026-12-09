@@ -104,7 +104,7 @@ public class OrdresFabricationController {
         return ResponseEntity.ok(service.terminer(id, payload));
     }
 
-    @PreAuthorize("@droits.peut('productionChimie.ordresFabrication')")
+    @PreAuthorize("@droits.peut('productionChimie.ordresFabrication', 'VALIDATION')")
     @PostMapping("/{id}/annuler")
     public ResponseEntity<OrdreFabricationDto> annuler(
             @PathVariable String id,

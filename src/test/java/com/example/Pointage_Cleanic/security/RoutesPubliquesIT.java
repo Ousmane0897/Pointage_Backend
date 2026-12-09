@@ -32,6 +32,8 @@ class RoutesPubliquesIT extends SecuriteITBase {
     /** « MÉTHODE motif » des routes volontairement publiques. */
     private static final Set<String> LISTE_BLANCHE = Set.of(
             "POST /api/login",                      // connexion
+            "POST /api/login/rafraichir",           // 1g : jeton de rafraîchissement (cookie HttpOnly)
+            "POST /api/login/deconnexion",          // 1g : révocation de la session (cookie HttpOnly)
             "POST /auth/forgot-password",           // mot de passe oublié (réponse neutre)
             "POST /auth/reset-password",            // e-mail + code, 5 essais
             "POST /api/pointages",                  // kiosque, limité en débit
@@ -42,11 +44,17 @@ class RoutesPubliquesIT extends SecuriteITBase {
             "GET /error"
     );
 
-    /** Routes supprimées au lot 0 (C7) : elles ne doivent pas réapparaître. */
+    /** Routes supprimées (lot 0 C7, 1g) : elles ne doivent pas réapparaître. */
     private static final Set<String> ROUTES_SUPPRIMEES = Set.of(
             "GET /api/produits/image/{codeProduit}",
             "GET /api/employe-complet/image/{agentId}",
-            "POST /api/terrain/pointages"
+            "POST /api/terrain/pointages",
+            // 1g : gestion des comptes remplacée par /api/parametres/comptes
+            "GET /api/superadmin",
+            "POST /api/superadmin",
+            "GET /api/superadmin/{id}",
+            "PUT /api/superadmin/{id}",
+            "DELETE /api/superadmin/{id}"
     );
 
     @Autowired

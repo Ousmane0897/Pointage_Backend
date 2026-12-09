@@ -1,8 +1,10 @@
 package com.example.Pointage_Cleanic.services.rh;
 
+import com.example.Pointage_Cleanic.Enum.comptes.NiveauDroit;
 import com.example.Pointage_Cleanic.Enum.rh.NiveauValidationConge;
 import com.example.Pointage_Cleanic.entities.rh.DossierEmploye;
 import com.example.Pointage_Cleanic.repositories.rh.DossierEmployeRepository;
+import com.example.Pointage_Cleanic.security.Droits;
 import com.example.Pointage_Cleanic.services.terrain.CurrentUserProvider;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,23 +30,19 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class CongeIdentiteService {
 
-    /** Rôle validateur du niveau 2. */
-    public static final String ROLE_RH = "RH";
+    /**
+     * Validateurs RH (niveau 2) : VALIDATION sur {@code rh.conges} (avant 1g : rôle {@code RH}).
+     */
+    public static final String CLE_CONGES = "rh.conges";
 
     /**
-     * Rôle validateur du niveau 3 : la Direction générale <b>est</b> le super-admin.
-     * Aucun rôle {@code DIRECTION_GENERALE} n'existe ni ne doit être créé.
+     * Dépôt d'une demande au nom de ses <b>subordonnés directs</b> (avant 1g : rôle
+     * {@code EXPLOITATION}) : SAISIE sur {@code rh.congesEquipe}.
      */
-    public static final String ROLE_SUPERADMIN = "SUPERADMIN";
-
-    /**
-     * Responsable d'équipe terrain. Seul rôle, hors {@link #ROLE_RH} et
-     * {@link #ROLE_SUPERADMIN}, autorisé à déposer une demande au nom d'un tiers — et
-     * uniquement au nom de ses <b>subordonnés directs</b>.
-     */
-    public static final String ROLE_EXPLOITATION = "EXPLOITATION";
+    public static final String CLE_CONGES_EQUIPE = "rh.congesEquipe";
 
     private final CurrentUserProvider currentUserProvider;
+    private final Droits droits;
     private final DossierEmployeRepository dossierEmployeRepository;
 
     // ─── Identité ─────────────────────────────────────────────────────────────
@@ -91,18 +89,22 @@ public class CongeIdentiteService {
 
     // ─── Rôles ────────────────────────────────────────────────────────────────
 
+    /** Validateur RH (niveau 2) : VALIDATION sur {@code rh.conges}. */
     public boolean estRh() {
-        return ROLE_RH.equals(currentUserProvider.currentRole());
+        return droits.peut(CLE_CONGES, NiveauDroit.VALIDATION);
     }
 
-    /** Super-admin = Direction générale (niveau 3). */
-    public boolean estSuperAdmin() {
-        return ROLE_SUPERADMIN.equals(currentUserProvider.currentRole());
+    /**
+     * Direction Générale (niveau 3) : droit sensible {@code VALIDER_EN_DERNIER} (D10). Avant 1g :
+     * le super-admin, qui est le compte de la Directrice (décision du 01/12).
+     */
+    public boolean estDirection() {
+        return droits.valideEnDernier();
     }
 
     /** Peut déposer une demande au nom de n'importe quel employé. */
     public boolean peutCreerPourAutrui() {
-        return estRh() || estSuperAdmin();
+        return estRh() || estDirection();
     }
 
     /** L'appelant encadre-t-il au moins un employé ? (validateur de niveau 1) */
@@ -118,7 +120,7 @@ public class CongeIdentiteService {
      */
     public List<NiveauValidationConge> niveauxValidables() {
         List<NiveauValidationConge> niveaux = new ArrayList<>();
-        if (estSuperAdmin()) {
+        if (estDirection()) {
             niveaux.add(NiveauValidationConge.SUPERIEUR);
             niveaux.add(NiveauValidationConge.RH);
             niveaux.add(NiveauValidationConge.DIRECTION_GENERALE);
@@ -138,14 +140,13 @@ public class CongeIdentiteService {
     /**
      * Périmètre de lecture des congés de l'appelant, résolu en <b>une seule passe</b>.
      *
-     * <p>⚠ Perf : {@code currentRole()} et {@code employeCourant()} coûtent chacun une à
+     * <p>⚠ Perf : les droits (cache de 30 s) et {@code employeCourant()} coûtent chacun une à
      * deux lectures Mongo. On les appelle ici une fois et on fait circuler le résultat —
-     * ne jamais rappeler {@code estRh()} / {@code estSuperAdmin()} depuis un stream de
+     * ne jamais rappeler {@code estRh()} / {@code estDirection()} depuis un stream de
      * filtrage. Règle : <b>un {@code perimetreLecture()} par méthode publique</b>.
      */
     public PerimetreConges perimetreLecture() {
-        String role = currentUserProvider.currentRole();
-        if (ROLE_RH.equals(role) || ROLE_SUPERADMIN.equals(role)) {
+        if (peutCreerPourAutrui()) {
             return PerimetreConges.tout();
         }
 
@@ -168,13 +169,13 @@ public class CongeIdentiteService {
      *
      * <p>⚠ Volontairement <b>plus étroit</b> que {@link #perimetreLecture()} : tout
      * encadrant <i>voit</i> les congés de ses subordonnés, mais seul le rôle
-     * {@link #ROLE_EXPLOITATION} peut en <i>déposer</i> pour eux. Confondre les deux
+     * {@code rh.congesEquipe} (ancien rôle EXPLOITATION) peut en <i>déposer</i> pour eux. Confondre les deux
      * ouvrirait le dépôt pour autrui à n'importe quel manager, ce qui n'est pas la règle
      * métier.
      *
      * <ul>
-     *   <li>{@code RH} / {@code SUPERADMIN} → tous les employés ;</li>
-     *   <li>{@code EXPLOITATION} → lui-même et ses subordonnés directs ;</li>
+     *   <li>validateur RH ou Direction → tous les employés ;</li>
+     *   <li>SAISIE sur {@code rh.congesEquipe} → lui-même et ses subordonnés directs ;</li>
      *   <li>tout autre profil → lui-même seul ;</li>
      *   <li>compte non rattaché à un dossier employé → périmètre <b>vide</b>, jamais total.</li>
      * </ul>
@@ -191,8 +192,7 @@ public class CongeIdentiteService {
      * supplémentaire de {@link #employeCourant()} là où l'appelant le tient déjà.
      */
     public PerimetreConges perimetreDepot(DossierEmploye moi) {
-        String role = currentUserProvider.currentRole();
-        if (ROLE_RH.equals(role) || ROLE_SUPERADMIN.equals(role)) {
+        if (peutCreerPourAutrui()) {
             return PerimetreConges.tout();
         }
 
@@ -202,7 +202,7 @@ public class CongeIdentiteService {
 
         Set<String> autorises = new HashSet<>();
         autorises.add(moi.getId());
-        if (ROLE_EXPLOITATION.equals(role)) {
+        if (droits.peut(CLE_CONGES_EQUIPE, NiveauDroit.SAISIE)) {
             dossierEmployeRepository.findBySuperieurHierarchiqueId(moi.getId())
                     .forEach(subordonne -> autorises.add(subordonne.getId()));
         }

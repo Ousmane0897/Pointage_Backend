@@ -35,6 +35,7 @@ class DeclarationSocialeControllerTest {
     @MockBean private MyUserDetailsService myUserDetailsService;
     @MockBean private JwtUtil jwtUtil;
     @MockBean private JwtRequestFilter jwtRequestFilter;
+    @MockBean private com.example.Pointage_Cleanic.services.comptes.JournalAcces journalAcces;
 
     private DeclarationSocialeDto build(String id, TypeDeclaration type) {
         DeclarationSocialeDto dto = new DeclarationSocialeDto();

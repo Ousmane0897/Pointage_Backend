@@ -72,6 +72,7 @@ public class BonEntreeController {
      * est conservé (statut ANNULE, motif tracé) et ses mouvements sont contre-passés par des
      * mouvements inverses. Super-administrateur, motif de 10 caractères minimum.
      */
+    @PreAuthorize("@droits.peut('stock.bonsEntree', 'TOUT')")
     @PostMapping("/{id}/annuler")
     public BonEntreeDto annuler(@PathVariable String id, @RequestBody(required = false) MotifPayload payload) {
         return service.annuler(id, payload == null ? null : payload.getMotif());
@@ -82,12 +83,14 @@ public class BonEntreeController {
         return ResponseEntity.ok(service.soumettre(id));
     }
 
+    @PreAuthorize("@droits.peut('stock.bonsEntree', 'VALIDATION')")
     @PostMapping("/{id}/valider")
     public ResponseEntity<BonEntreeDto> valider(@PathVariable String id,
                                                 @RequestBody(required = false) DecisionPayload decision) {
         return ResponseEntity.ok(service.valider(id, decision));
     }
 
+    @PreAuthorize("@droits.peut('stock.bonsEntree', 'VALIDATION')")
     @PostMapping("/{id}/refuser")
     public ResponseEntity<BonEntreeDto> refuser(@PathVariable String id,
                                                 @RequestBody(required = false) DecisionPayload decision) {

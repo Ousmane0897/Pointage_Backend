@@ -74,7 +74,7 @@ public class ParametresController {
     }
 
     @PostMapping("/versions/{id}/annuler")
-    @PreAuthorize(DroitsExpr.PARAMETRES_SAISIE)
+    @PreAuthorize(DroitsExpr.PARAMETRES_DECISION)
     public VersionParametreDto annuler(@PathVariable String id, @RequestBody(required = false) MotifRequest requete) {
         return service.annuler(id, requete == null ? null : requete.motif());
     }

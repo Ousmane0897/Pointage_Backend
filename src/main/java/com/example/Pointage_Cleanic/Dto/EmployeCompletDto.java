@@ -1,5 +1,7 @@
 package com.example.Pointage_Cleanic.Dto;
 
+import com.example.Pointage_Cleanic.Enum.comptes.DroitSensible;
+import com.example.Pointage_Cleanic.security.Sensible;
 import com.example.Pointage_Cleanic.entities.EmployeComplet;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
@@ -68,15 +70,18 @@ public class EmployeCompletDto {
 
     private String tempsDeTravail;
     private String horaire;
+    @Sensible(DroitSensible.SALAIRES)
     private String salaireDeBase;
     private String primeTransport;
     private String primeAssiduite;
     private String primeRisque;
     private String ribCompteBancaire;
+    @Sensible(DroitSensible.SALAIRES)
     private String banque;
     private String cnssOuIpres;
     private String ipmNumero;
     private String categorieCode;
+    @Sensible(DroitSensible.SALAIRES)
     private String numeroCss;
 
     private EmployeComplet.PermisConduire permisConduire;
