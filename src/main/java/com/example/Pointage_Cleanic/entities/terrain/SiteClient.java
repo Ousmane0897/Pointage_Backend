@@ -7,13 +7,14 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.Version;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.LocalDateTime;
 import java.util.List;
 
 @Data
-@Builder
+@Builder(toBuilder = true)
 @NoArgsConstructor
 @AllArgsConstructor
 @Document(collection = "sites_clients")
@@ -54,6 +55,22 @@ public class SiteClient {
     private Integer nombreMaxEmployes;
 
     private boolean actif;
+    /** Motif de la dernière désactivation (un site ne se supprime pas, lot 1 / 1d). */
+    private String motifDesactivation;
+
+    /**
+     * Client du site (D8, CDC §6.1). Obligatoire quand le paramètre daté
+     * {@code terrain.site.clientObligatoire} est vrai (faux jusqu'au référentiel client, 1f).
+     */
+    private String clientId;
+    /** Contrat client en cours ; exigé pour un site actif si {@code terrain.site.contratObligatoire}. */
+    private String contratClientId;
+    /** Superviseur du site : fiche du Personnel ({@code dossiers_employes}). */
+    private String superviseurId;
+
+    /** Verrou optimiste (D8) ; posé à 0 sur les sites existants par la ChangeUnit 0029. */
+    @Version
+    private Long version;
 
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

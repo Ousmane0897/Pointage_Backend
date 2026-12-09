@@ -63,6 +63,13 @@ class MigrationDroitsIT extends SecuriteITBase {
             Map.entry("DELETE /api/temps-presences/absences/{id}|exploitation@migration.test", SANTE_ECRITURE),
             Map.entry("POST /api/temps-presences/absences/{id}/justificatif|exploitation@migration.test", SANTE_ECRITURE));
 
+    /**
+     * Routes retirées après 1g et remplacées (rien ne se supprime) : la route de remplacement doit
+     * donner, compte par compte, la même décision que l'ancienne (lot 1 / 1d).
+     */
+    static final Map<String, String> ROUTES_REMPLACEES = Map.ofEntries(
+            Map.entry("DELETE /api/terrain/sites-clients/{id}", "POST /api/terrain/sites-clients/{id}/desactiver"));
+
     @Autowired ApplicationContext contexte;
     @Autowired ComptesMigration migration;
     @Autowired ArchivageComptesMigration archivage;
@@ -124,6 +131,19 @@ class MigrationDroitsIT extends SecuriteITBase {
         }
         // Une route disparue n'était ouverte qu'à la Directrice (gestion des comptes, remplacée).
         for (String route : routesDisparues) {
+            String remplacante = ROUTES_REMPLACEES.get(route);
+            if (remplacante != null) {
+                assertThat(apres.routes()).as("route de remplacement de " + route).containsKey(remplacante);
+                for (String email : comptes) {
+                    decisionsRoutes++;
+                    boolean a = avant.effective(route, email);
+                    boolean b = apres.effective(remplacante, email);
+                    if (a != b) {
+                        classer(route + " → " + remplacante + "|" + email, "avant " + a + ", après " + b, ecarts, admis);
+                    }
+                }
+                continue;
+            }
             for (String email : comptes) {
                 if (avant.effective(route, email)) {
                     ecarts.add(route + "|" + email + " : route disparue alors qu'elle était ouverte");

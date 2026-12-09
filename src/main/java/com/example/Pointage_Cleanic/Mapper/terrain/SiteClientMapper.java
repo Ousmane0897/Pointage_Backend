@@ -20,6 +20,8 @@ public interface SiteClientMapper {
     @Mapping(target = "cahierDesChargesMimeType", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
+    @Mapping(target = "motifDesactivation", ignore = true)
+    @Mapping(target = "version", ignore = true)
     SiteClient toEntity(SiteClientDto dto);
 
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
@@ -29,6 +31,9 @@ public interface SiteClientMapper {
     @Mapping(target = "cahierDesChargesMimeType", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
+    @Mapping(target = "motifDesactivation", ignore = true)
+    @Mapping(target = "version", ignore = true)
+    @Mapping(target = "actif", ignore = true)
     void updateEntityFromDto(SiteClientDto dto, @MappingTarget SiteClient entity);
 
     @Named("buildCahierUrl")

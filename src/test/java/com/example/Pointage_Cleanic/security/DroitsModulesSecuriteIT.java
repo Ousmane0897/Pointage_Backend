@@ -70,7 +70,7 @@ class DroitsModulesSecuriteIT extends SecuriteITBase {
                 // --- Terrain ---,
                 a("GET", "/api/terrain/tableau-bord/kpis?dateDebut=2026-01-01&dateFin=2026-01-31", "{\"terrain\":{\"tableauBord\":true}}", "{\"terrain\":{\"planning\":true}}"),
                 a("GET", "/api/terrain/sites-clients", "{\"terrain\":{\"planning\":true}}", null),
-                a("DELETE", "/api/terrain/sites-clients/inexistant", "{\"terrain\":{\"sitesClients\":true}}", "{\"terrain\":{\"planning\":true}}"),
+                a("POST", "/api/terrain/sites-clients/inexistant/desactiver", "{\"terrain\":{\"sitesClients\":true}}", "{\"terrain\":{\"planning\":true}}"),
                 a("GET", "/api/terrain/planning/affectations", "{\"terrain\":{\"alertes\":true}}", null),
                 a("POST", "/api/terrain/planning/affectations/inexistant/annuler", "{\"terrain\":{\"planning\":true}}", "{\"terrain\":{\"alertes\":true}}"),
                 a("GET", "/api/terrain/pointages/historique", "{\"terrain\":{\"pointage\":true}}", "{\"stock\":{\"catalogue\":true}}"),

@@ -84,11 +84,20 @@ public class SitesClientsController {
         return service.update(id, dto, cahierDesCharges);
     }
 
-    @PreAuthorize("@droits.peut('terrain.sitesClients')")
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable String id) {
-        service.delete(id);
-        return ResponseEntity.noContent().build();
+    /** Un site ne se supprime pas (lot 1 / 1d) : il se désactive, avec un motif tracé. */
+    @PreAuthorize("@droits.peut('terrain.sitesClients', 'SAISIE')")
+    @PostMapping("/{id}/desactiver")
+    public SiteClientDto desactiver(@PathVariable String id, @RequestBody MotifRequest corps) {
+        return service.desactiver(id, corps == null ? null : corps.motif());
+    }
+
+    @PreAuthorize("@droits.peut('terrain.sitesClients', 'SAISIE')")
+    @PostMapping("/{id}/reactiver")
+    public SiteClientDto reactiver(@PathVariable String id) {
+        return service.reactiver(id);
+    }
+
+    public record MotifRequest(String motif) {
     }
 
     @GetMapping("/{id}/cahier-charges")

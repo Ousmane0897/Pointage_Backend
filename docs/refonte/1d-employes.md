@@ -24,7 +24,7 @@ Branche `refonte/v3-1d-employes`, créée le 09/12/2026 dans les deux dépôts d
 | Sujet | Décision |
 |---|---|
 | Base dev vide | Comptage fait quand même. Les vrais chiffres viendront de `ops/mongo/inventaire-identites.js`, joué par le prestataire. |
-| `clientId` du site | Obligation pilotée par le paramètre daté `exploitation.site.clientObligatoire` (`false` jusqu'à 1f, qui crée le référentiel client), comme `contratObligatoire`. Écart à reporter dans la conception. |
+| `clientId` du site | Obligation pilotée par le paramètre daté `terrain.site.clientObligatoire` (`false` jusqu'à 1f, qui crée le référentiel client), comme `terrain.site.contratObligatoire`. Écart à reporter dans la conception (nommage : voir §6, écart 7). |
 | Téléphone | 9 chiffres commençant par 7 ou 3 → `+221…` ; `+221` ou `00221` → normalisé ; tout autre format → conservé dans `telephoneOrigine`, motif `TELEPHONE_NON_NORMALISABLE`. |
 | Découpage | La convergence des copies (catégories B et C du §3, migration `0034`) et le formateur interne partent en **1d-2**. |
 | Point d'arrêt | Un seul, après B6 (toutes les migrations écrites et testées), avant B7. Pas d'arrêt après la phase 0. |
@@ -142,11 +142,11 @@ Un commit par étape, avec `./gradlew test` complet, seul sur la machine, avant 
 |---|---|
 | Phase 0 | Script d'inventaire, ce document, rattrapage de la base dev |
 | B1 | Outils de migration communs : normalisation, rapport sans données personnelles, fichier de décisions, collection `rapprochements` |
-| B2 | Référentiel site : `clientId`, `contratClientId`, `superviseurId`, paramètres `clientObligatoire` et `contratObligatoire`, désactivation au lieu de suppression, `GET /api/referentiels/sites` |
-| B3 | Affectations RH par `siteId` ; migration `0029` (§3.2) ; périmètre par `siteId` |
-| B4 | Fiches : téléphone normalisé, doublons internes rapportés sans fusion ; migration `0030` ; index `0113` |
-| B5 | Legacy (§3.1) : migration `0031`, archivage `0032`, suppression du module `/api/employe-complet` |
-| B6 | Rapprochement des comptes : migration `0033`, API `/api/parametres/rapprochements/comptes` |
+| B2 | Référentiel site : `clientId`, `contratClientId`, `superviseurId`, `version` ; paramètres `terrain.site.clientObligatoire` et `contratObligatoire` ; désactivation au lieu de suppression ; `GET /api/referentiels/sites` ; ChangeUnit `0029-sites-referentiel` |
+| B3 | Affectations RH par `siteId` ; migration `0030` (§3.2) ; périmètre par `siteId` |
+| B4 | Fiches : téléphone normalisé, doublons internes rapportés sans fusion ; migration `0031` ; index `0113` |
+| B5 | Legacy (§3.1) : migration `0032`, archivage `0033`, suppression du module `/api/employe-complet` |
+| B6 | Rapprochement des comptes : migration `0034`, API `/api/parametres/rapprochements/comptes` |
 | **Arrêt** | Rapport de chaque migration sur les jeux de test, et contrôles du prestataire |
 | B7 | Projection d'identité, `/api/referentiels/employes`, règle `COORDONNEES`, fin de `DossierEmployeResumeDto` |
 | B9 | Jeu e2e `9103` : cas de rapprochement, sites avec GPS, affectations, alerte escaladée à la Direction |
@@ -155,15 +155,17 @@ Un commit par étape, avec `./gradlew test` complet, seul sur la machine, avant 
 
 ## 5. Ce qui reste (complété au fil de la sous-branche)
 
-- 1d-2 : convergence des copies (catégories B et C), formateur interne.
+- 1d-2 : convergence des copies (catégories B et C), formateur interne ; ses migrations commencent à `0035`.
 - **Base dev, connexion de la Directrice** (§2.5) : le `.env` ne correspond pas au compte migré. Trois sorties possibles : vous vous connectez avec l'ancien mot de passe ; vous alignez `SUPERADMIN_EMAIL` du `.env` ; ou la base dev est remise à zéro, l'amorçage recréant alors le compte depuis le `.env`.
 - **Téléphones en double** : à traiter avant la connexion des agents par téléphone (1m). L'index unique ne porte que des valeurs uniques ; une valeur en double est conservée dans `telephoneOrigine`.
 
 ## 6. Écarts avec la conception
 
-1. `clientId` obligatoire seulement si le paramètre daté `exploitation.site.clientObligatoire` est à `true` (`false` jusqu'à 1f). Accepté le 09/12.
+1. `clientId` obligatoire seulement si le paramètre daté `terrain.site.clientObligatoire` est à `true` (`false` jusqu'à 1f). Accepté le 09/12.
 2. Les instantanés gardent leurs noms de champs actuels, sans sous-objet `instantane`, jusqu'aux lots des modules. Accepté.
 3. Les cas non tranchés vont dans la collection `rapprochements` (écran) en plus du fichier de décisions : le démarrage n'est pas refusé. Accepté, avec le contrôle du prestataire du §1.
 4. Règle fixe `COORDONNEES` (§1). Acceptée avec ses quatre cas de visibilité.
 5. Téléphone en double : retiré du champ indexé, conservé dans `telephoneOrigine`. Accepté.
 6. Cas des fiches tranchés avec VALIDATION sur `rh.dossierEmploye`, cas des comptes avec VALIDATION sur `parametres.utilisateurs`. Accepté.
+7. Les paramètres du site s'appellent `terrain.site.clientObligatoire` et `terrain.site.contratObligatoire`, et non `exploitation.site.*` : une clé commence obligatoirement par un module du catalogue (`CatalogueParametres.MODULES`), et l'Exploitation y est le module `terrain`. Comportement inchangé.
+8. Numérotation des ChangeUnits décalée d'un rang par rapport au plan (la `0029` est prise par le référentiel site) : `0030` affectations, `0031` fiches, `0032` legacy, `0033` archivage legacy, `0034` comptes ; index `0113` ; e2e `9103`.
