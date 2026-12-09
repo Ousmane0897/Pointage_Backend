@@ -59,11 +59,7 @@ Par module : formations 14, matériel Terrain 7, contrats 7, phytosanitaire 6, s
 
 **Constat corrigé en cours de route** : lire les paramètres d'un module **inconnu** (`GET /api/parametres/valeurs?module=inconnu`) donnait 404 au super-admin et donnait 403 après 1g. L'oracle ne testait que les modules connus ; `ParametresSecuriteIT` l'a révélé. Corrigé : un module inconnu suit la règle de la liste complète (`parametres.seuils` en lecture, donc ADMIN), et le service répond 404.
 
-**Question.** Parmi les 93 routes perdues figure la création des sites clients et des fiches du Personnel. Or la décision Q10 dit : « pendant le développement, le super-admin crée ces fiches ». Après 1g, la Directrice ne le peut plus. Je vois trois options :
-- un autre compte, à qui elle attribue le profil du module concerné (Responsable Exploitation pour les sites, Responsable RH pour le Personnel) ;
-- un profil de développement « saisie des référentiels », que la Directrice s'attribue… ce qui est impossible (pas d'auto-modification), donc un second compte DIRECTION ;
-- rien à faire si les fiches sont créées par le jeu de démonstration (profil `demo`).
-À trancher : voir §8.
+**Saisie des référentiels** (sites clients, fiches du Personnel), comprise dans les 90 routes retirées : tranchée le 02/12 (§8), un second compte de développement EXTERNE reçoit les profils des modules.
 
 ### 0.2 Résultat de `MigrationDroitsIT`
 
@@ -275,7 +271,9 @@ Annexe 1g de `docs/exploitation/basculement-v3.md` : ChangeUnits et rapports att
 - création automatique du compte agent (`EmployeCree`, 1m) ; double authentification active (1k) ;
 - remplacement de `DossierEmployeResumeDto` ; rapprochement complet des comptes avec les fiches (1d) ;
 - périmètre appliqué aux pièces des modules (dans leur lot) ;
-- paramètres métier ouverts au niveau TOUT de leur module (§13.4).
+- paramètres métier ouverts au niveau TOUT de leur module (§13.4) ;
+- **saisie des absences par l'Exploitation** : retirée en 1g (écart 5, CDC §14). Avant la mise en service, décider avec les RH et la Directrice : saisie par les RH sur signalement, ou SAISIE sur `rh.absences` donnée à l'Exploitation (qui verra alors les motifs médicaux) ;
+- mention « — masqué » à poser sur les autres champs `@Sensible` (bulletins, déclarations, RIB, IPRES/CSS, marges, santé) dans leurs lots.
 
 **Phase F (écrans)** : faite, voir §10.
 
