@@ -70,7 +70,7 @@ public class EffectifSiteService {
                 .orElseThrow(() -> new ResourceNotFoundException("Site introuvable : " + siteId));
 
         long nombreActuel = switch (perimetre) {
-            case RH -> compterEffectifRh(site.getNom(), excludeEmployeId);
+            case RH -> compterEffectifRh(siteId, site.getNom(), excludeEmployeId);
             case TERRAIN -> compterEffectifTerrain(siteId, excludeAffectationId);
         };
 
@@ -86,19 +86,20 @@ public class EffectifSiteService {
      * Le pré-filtre Mongo réduit le scan ; le filtrage exact en mémoire évite le sur-match
      * du regex de sous-chaîne (ex. « Point » ⊂ « Point E »).
      */
-    private long compterEffectifRh(String nom, String excludeEmployeId) {
-        if (nom == null || nom.isBlank()) {
-            return 0;
+    private long compterEffectifRh(String siteId, String nom, String excludeEmployeId) {
+        String nomSite = nom == null ? "" : nom.trim();
+        List<Criteria> ou = new java.util.ArrayList<>(List.of(Criteria.where("affectations.siteId").is(siteId)));
+        if (!nomSite.isEmpty()) {
+            ou.add(Criteria.where("affectations.site").is(nomSite));
+            ou.add(Criteria.where("siteAffecte").regex(Pattern.quote(nomSite), "i"));
         }
-        Query query = new Query(new Criteria().orOperator(
-                Criteria.where("affectations.site").is(nom),
-                Criteria.where("siteAffecte").regex(Pattern.quote(nom), "i")));
+        Query query = new Query(new Criteria().orOperator(ou.toArray(Criteria[]::new)));
         List<DossierEmploye> candidats = mongoTemplate.find(query, DossierEmploye.class);
 
         return candidats.stream()
                 .filter(d -> excludeEmployeId == null || !excludeEmployeId.equals(d.getId()))
                 .filter(this::occupeUnPoste)
-                .filter(d -> estRattacheAuSite(d, nom))
+                .filter(d -> estRattacheAuSite(d, siteId, nomSite))
                 .count();
     }
 
@@ -133,11 +134,12 @@ public class EffectifSiteService {
      * main. Sans la subordination de l'étape 2, il le resterait tout autant : son
      * affectation close ne matchant plus, le code retomberait sur {@code siteAffecte}.
      */
-    private boolean estRattacheAuSite(DossierEmploye dossier, String nom) {
+    private boolean estRattacheAuSite(DossierEmploye dossier, String siteId, String nom) {
         List<AffectationSite> affectations = dossier.getAffectations();
         if (affectations != null && !affectations.isEmpty()) {
+            // Lot 1 / 1d : le siteId fait foi ; le nom ne sert qu'aux affectations non rattachées.
             return AffectationSiteUtils.actives(affectations, LocalDate.now(clock)).stream()
-                    .anyMatch(a -> memeSite(a.getSite(), nom));
+                    .anyMatch(a -> a.getSiteId() != null ? a.getSiteId().equals(siteId) : memeSite(a.getSite(), nom));
         }
         return SiteAffecteUtils.decouper(dossier.getSiteAffecte()).stream()
                 .anyMatch(s -> memeSite(s, nom));

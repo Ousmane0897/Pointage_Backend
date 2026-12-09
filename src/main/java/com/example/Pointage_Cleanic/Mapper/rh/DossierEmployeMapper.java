@@ -43,6 +43,8 @@ public interface DossierEmployeMapper {
 
     ContactUrgenceDto toDto(ContactUrgence entity);
 
+    /** {@code siteLibelleOrigine} : posé par la migration 0030 seulement, recopié par le service. */
+    @Mapping(target = "siteLibelleOrigine", ignore = true)
     AffectationSite toEntity(AffectationSiteDto dto);
 
     AffectationSiteDto toDto(AffectationSite entity);

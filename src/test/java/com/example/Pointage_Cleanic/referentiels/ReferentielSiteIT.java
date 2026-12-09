@@ -36,7 +36,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  *   <li>{@code terrain.site.contratObligatoire} respecté pour un site actif (création et réactivation) ;</li>
  *   <li>un site ne se supprime pas : il se désactive avec un motif tracé au journal d'audit.</li>
  * </ul>
- * L'affectation RH par {@code siteId} est vérifiée en B3 (même classe).
+ * B3 : une fiche du Personnel s'affecte à ce site par son {@code siteId} ; un libellé inconnu est
+ * refusé ; le périmètre du compte s'applique par {@code siteId}.
  */
 class ReferentielSiteIT extends SecuriteITBase {
 
@@ -169,6 +170,54 @@ class ReferentielSiteIT extends SecuriteITBase {
         assertThat(relu.isActif()).isTrue();
         assertThat(relu.getMotifDesactivation()).isNull();
         assertThat(relu.getVersion()).isEqualTo(2L);
+    }
+
+    @Test
+    void une_fiche_rh_s_affecte_au_site_par_son_siteId() throws Exception {
+        String id = objectMapper.readTree(creer(siteJson(PREFIXE + "RH", null, null, true)).getResponse().getContentAsString())
+                .get("id").asText();
+        mongoTemplate.remove(new Query(Criteria.where("matricule").regex("^REFSITE-")), "dossiers_employes");
+        String rh = jetonCompte("rh.saisie.refsite@cleanic.sn", Map.of("rh.dossierEmploye", NiveauDroit.SAISIE), Set.of());
+
+        MvcResult cree = mockMvc.perform(avec(multipart("/api/gestion-personnel/employes").file(dossier(
+                "REFSITE-M1", "7101", "{\"siteId\":\"" + id + "\",\"site\":\"libellé du client ignoré\"}")), rh)).andReturn();
+        assertThat(cree.getResponse().getStatus()).as(cree.getResponse().getContentAsString()).isEqualTo(201);
+        JsonNode fiche = objectMapper.readTree(cree.getResponse().getContentAsString());
+        assertThat(fiche.get("affectations").get(0).get("siteId").asText()).isEqualTo(id);
+        assertThat(fiche.get("affectations").get(0).get("site").asText()).as("nom du référentiel").isEqualTo("Site " + PREFIXE + "RH");
+        assertThat(fiche.get("siteAffecte").asText()).isEqualTo("Site " + PREFIXE + "RH");
+
+        MvcResult inconnu = mockMvc.perform(avec(multipart("/api/gestion-personnel/employes").file(dossier(
+                "REFSITE-M2", "7102", "{\"site\":\"Site jamais créé\"}")), rh)).andReturn();
+        assertThat(inconnu.getResponse().getStatus()).isEqualTo(400);
+        assertThat(inconnu.getResponse().getContentAsString()).contains("introuvable dans le");
+
+        // Périmètre par siteId : un compte limité à ce site voit la fiche, un compte limité ailleurs non.
+        String autreSite = objectMapper.readTree(creer(siteJson(PREFIXE + "AUTRE", null, null, true)).getResponse()
+                .getContentAsString()).get("id").asText();
+        String dansPerimetre = jetonPerimetre("perim.in.refsite@cleanic.sn", List.of(id));
+        String horsPerimetre = jetonPerimetre("perim.out.refsite@cleanic.sn", List.of(autreSite));
+        String ficheId = fiche.get("id").asText();
+        assertThat(mockMvc.perform(avec(get("/api/gestion-personnel/employes/{id}", ficheId), dansPerimetre))
+                .andReturn().getResponse().getStatus()).isEqualTo(200);
+        assertThat(mockMvc.perform(avec(get("/api/gestion-personnel/employes/{id}", ficheId), horsPerimetre))
+                .andReturn().getResponse().getStatus()).isEqualTo(404);
+        mongoTemplate.remove(new Query(Criteria.where("matricule").regex("^REFSITE-")), "dossiers_employes");
+    }
+
+    private static MockMultipartFile dossier(String matricule, String agentId, String affectation) {
+        String json = "{\"matricule\":\"" + matricule + "\",\"agentId\":\"" + agentId
+                + "\",\"nom\":\"Essai\",\"prenom\":\"Référentiel\",\"statut\":\"ACTIF\",\"affectations\":[" + affectation + "]}";
+        return new MockMultipartFile("dossier", "", MediaType.APPLICATION_JSON_VALUE,
+                json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private String jetonPerimetre(String email, List<String> sites) {
+        var c = compte(email, profilDeTest(Map.of("rh.dossierEmploye", NiveauDroit.LECTURE), Set.of()));
+        c.getPerimetre().setSiteIds(new java.util.ArrayList<>(sites));
+        mongoTemplate.save(c);
+        serviceDroits.invaliderTout();
+        return jeton(mongoTemplate.findById(c.getId(), com.example.Pointage_Cleanic.entities.comptes.Compte.class));
     }
 
     @Test

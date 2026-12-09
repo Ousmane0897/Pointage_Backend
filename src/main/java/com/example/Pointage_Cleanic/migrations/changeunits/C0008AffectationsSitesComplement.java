@@ -6,11 +6,11 @@ import io.mongock.api.annotations.Execution;
 import io.mongock.api.annotations.RollbackExecution;
 
 /**
- * Dérive et complète les affectations des dossiers (ex-runner @Order 1200). runAlways : les
- * dossiers créés depuis reçoivent leur rythme et leur date d'entrée à chaque démarrage, comme
- * avant ; à remplacer par un calcul à l'écriture en 1d.
+ * Dérive et complète les affectations des dossiers (ex-runner @Order 1200). Rejouée à chaque
+ * démarrage jusqu'à 1d ; depuis 1d, une seule fois : l'écriture du dossier pose elle-même ids,
+ * sites rattachés ({@code siteId}) et {@code siteAffecte}, et la 0030 rattache l'existant.
  */
-@ChangeUnit(id = "0008-affectations-sites-complement", order = "0008", author = "lot1-1a", runAlways = true)
+@ChangeUnit(id = "0008-affectations-sites-complement", order = "0008", author = "lot1-1a")
 public class C0008AffectationsSitesComplement {
 
     private final AffectationSiteBackfillMigration migration;

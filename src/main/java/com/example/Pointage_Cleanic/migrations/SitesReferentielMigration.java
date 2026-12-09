@@ -13,7 +13,8 @@ import org.springframework.stereotype.Component;
  * Référentiel site (lot 1 / 1d, D8), ChangeUnit 0029, transactionnelle : pose {@code version = 0}
  * sur les sites existants avant que le code muni de {@code @Version} ne les réenregistre (même
  * raison que la 0011). Rapport : nombre de sites, sites sans client, sans GPS, inactifs, pour
- * préparer 1f (client obligatoire) et le lot 2 (pointage par GPS). Rejouable.
+ * préparer 1f (client obligatoire) et le lot 2 (pointage par GPS). Rejouable : sur une base déjà
+ * migrée, rien n'est écrit, pas même le rapport.
  */
 @Slf4j
 @Component
@@ -30,8 +31,8 @@ public class SitesReferentielMigration {
         long versionnes = mongoTemplate.updateMulti(Query.query(Criteria.where("version").exists(false)),
                 Update.update("version", 0L), COLLECTION).getModifiedCount();
         long total = mongoTemplate.count(new Query(), COLLECTION);
-        if (total == 0) {
-            return;
+        if (versionnes == 0) {
+            return; // déjà migrée : aucune écriture, rapport compris
         }
         RapportMigration.Contenu c = new RapportMigration.Contenu()
                 .fixer("sites", (int) total)

@@ -55,9 +55,11 @@ class PerimetreEtSortieIT extends SecuriteITBase {
         String b = site("PERIM-B", "Perimetre Site B");
         mongoTemplate.getCollection("dossiers_employes").deleteMany(new Document("_id", new Document("$in", List.of("perim-d1", "perim-d2"))));
         mongoTemplate.getCollection("dossiers_employes").insertOne(new Document("_id", "perim-d1").append("matricule", "PERIM-1")
-                .append("nom", "Agent").append("prenom", "Du site A").append("siteAffecte", "Perimetre Site A").append("statut", "ACTIF"));
+                .append("nom", "Agent").append("prenom", "Du site A").append("siteAffecte", "Perimetre Site A").append("statut", "ACTIF")
+                .append("affectations", List.of(new Document("site", "Perimetre Site A").append("siteId", a))));
         mongoTemplate.getCollection("dossiers_employes").insertOne(new Document("_id", "perim-d2").append("matricule", "PERIM-2")
-                .append("nom", "Agent").append("prenom", "Du site B").append("siteAffecte", "Perimetre Site B").append("statut", "ACTIF"));
+                .append("nom", "Agent").append("prenom", "Du site B").append("siteAffecte", "Perimetre Site B").append("statut", "ACTIF")
+                .append("affectations", List.of(new Document("site", "Perimetre Site B").append("siteId", b))));
 
         String restreint = avecPerimetre("superviseur.perimetre@cleanic.sn",
                 Map.of("terrain.sitesClients", NiveauDroit.LECTURE, "rh.dossierEmploye", NiveauDroit.LECTURE), List.of(a));

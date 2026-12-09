@@ -47,6 +47,9 @@ class AffectationSiteBackfillMigrationIT extends MongoTestContainer {
     @BeforeEach
     void clean() {
         mongoTemplate.getCollection(COLLECTION).drop();
+        // Lot 1 / 1d : une affectation en cours désigne un site du référentiel.
+        com.example.Pointage_Cleanic.config.SitesDeTest.assurer(mongoTemplate,
+                "Sacré-Coeur", "Point E", "Ancien A", "Ancien B", "Nouveau", "Yoff");
     }
 
     @Test
@@ -96,7 +99,8 @@ class AffectationSiteBackfillMigrationIT extends MongoTestContainer {
         DossierEmployeDto cree = service.create(dto, null);
 
         DossierEmployeDto recharge = service.getById(cree.getId());
-        assertThat(recharge.getSiteAffecte()).isEqualTo("Sacré-Coeur / Point E");
+        // Lot 1 / 1d : siteAffecte est toujours dérivé des sites rattachés (séparateur canonique).
+        assertThat(recharge.getSiteAffecte()).isEqualTo("Sacré-Coeur - Point E");
         assertThat(recharge.getAffectations()).hasSize(2);
         assertThat(recharge.getAffectations()).extracting(AffectationSiteDto::getSite)
                 .containsExactly("Sacré-Coeur", "Point E");

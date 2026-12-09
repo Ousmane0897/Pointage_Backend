@@ -112,6 +112,22 @@ class EffectifSiteServiceIT extends MongoTestContainer {
     }
 
     /**
+     * Lot 1 / 1d : le {@code siteId} de l'affectation fait foi, quel que soit son libellé (un
+     * libellé d'avant 1d gardé par la migration 0030) ; un {@code siteId} d'un autre site ne compte
+     * pas, même si le libellé coïncide.
+     */
+    @Test
+    void rh_compte_par_siteId_avant_le_libelle() {
+        siteAvecPlafond(SITE_ID, NOM_SITE, 10);
+        mongoTemplate.save(DossierEmploye.builder().id("d1").matricule("d1")
+                .affectations(List.of(AffectationSite.builder().siteId(SITE_ID).site("ancien libellé").build())).build());
+        mongoTemplate.save(DossierEmploye.builder().id("d2").matricule("d2")
+                .affectations(List.of(AffectationSite.builder().siteId("autre-site").site(NOM_SITE).build())).build());
+
+        assertThat(service.calculer(SITE_ID, PerimetreEffectif.RH, null, null).nombreActuel()).isEqualTo(1);
+    }
+
+    /**
      * Un agent qui a quitté le site n'occupe plus de poste. Son affectation close étant
      * désormais conservée à vie, sans cette exclusion le plafond du site finirait par
      * saturer d'agents partis et refuserait toute nouvelle affectation.

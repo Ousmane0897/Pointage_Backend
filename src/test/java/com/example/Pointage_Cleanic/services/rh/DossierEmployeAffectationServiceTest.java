@@ -64,7 +64,8 @@ class DossierEmployeAffectationServiceTest {
         service = new DossierEmployeService(repository, mapper,
                 com.example.Pointage_Cleanic.security.DoublesDroits.protectionNeutre(),
                 com.example.Pointage_Cleanic.security.DoublesDroits.perimetreNeutre(), mongoTemplate, CLOCK,
-                null, null, com.example.Pointage_Cleanic.services.parametres.ParametresDeTest.defauts().service());
+                null, null, com.example.Pointage_Cleanic.services.parametres.ParametresDeTest.defauts().service(),
+                com.example.Pointage_Cleanic.services.referentiels.ResolutionSitesDeTest.toutRattacher());
 
         when(mapper.toEntity(any(DossierEmployeDto.class))).thenAnswer(inv -> {
             DossierEmployeDto dto = inv.getArgument(0);
@@ -257,7 +258,8 @@ class DossierEmployeAffectationServiceTest {
         service.create(dto, null);
 
         DossierEmploye saved = captureSaved();
-        assertThat(saved.getSiteAffecte()).isEqualTo("Sacré-Coeur / Point E");
+        // Lot 1 / 1d : siteAffecte est toujours dérivé des sites rattachés (séparateur canonique).
+        assertThat(saved.getSiteAffecte()).isEqualTo("Sacré-Coeur - Point E");
         assertThat(saved.getAffectations()).hasSize(2);
         assertThat(saved.getAffectations().get(0).getSite()).isEqualTo("Sacré-Coeur");
         assertThat(saved.getAffectations().get(0).getHoraireDebut()).isNull();

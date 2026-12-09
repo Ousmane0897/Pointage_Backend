@@ -65,8 +65,7 @@ class SitesReferentielMigrationIT extends MongoTestContainer {
 
         mongoTemplate.remove(new Query(Criteria.where("migrationId").is(SitesReferentielMigration.ID)), RapportMigration.COLLECTION);
         migration.executer();
-        assertThat(dernierRapport().get("comptages", Document.class).getInteger("versionInitialePosee"))
-                .as("rejeu : rien à poser").isZero();
+        assertThat(dernierRapport()).as("rejeu : rien à poser, aucun rapport").isNull();
         assertThat(mongoTemplate.findOne(new Query(Criteria.where("code").is("MIG29-A")), SiteClient.class).getVersion())
                 .as("rejeu : version inchangée").isEqualTo(1L);
     }
