@@ -2,7 +2,20 @@
 
 Branche `refonte/v3-1g-droits`, créée le 01/12/2026 dans les deux dépôts : backend depuis `ad2f60b`, front depuis `9bb927a`. Elle met en œuvre la conception `docs/refonte/lot-1-conception.md` : D9, D6 pour le journal des accès, section 1g et décisions du 01/12 sur la Directrice. Lignes F010, F011, F012 et F018. Plan validé le 01/12, avec les corrections C1 à C7.
 
-> **Compte rendu intermédiaire : point d'arrêt 2**, backend terminé (B0 à B14 : comptes, profils, `Droits`, migration, masquage, jetons). Les écrans (phase F) attendent ton accord. Le point d'arrêt 1 (préalable Jest) est au §1.
+> **Compte rendu final** (09/12/2026). Point d'arrêt 1 (préalable Jest) au §1 ; point d'arrêt 2 (backend B0 à B14, validé le 02/12) aux §0 et §2 à §8 ; corrections V1 à V4 du 02/12 ; phase F (écrans) au §10. Rien n'est fusionné ni poussé.
+
+### Résumé en 10 lignes
+
+1. Un seul modèle de compte (`comptes`) : INTERNE depuis une fiche du Personnel, EXTERNE daté, AGENT, TECHNIQUE ; `login` et `utilisateur` archivés.
+2. Droits à 5 niveaux par sous-rubrique, cumulés sur les profils, relus en base ; 16 profils de départ du CDC §13, droits sensibles jamais par défaut.
+3. La Directrice (ex-super-admin) porte DIRECTION + ADMIN : 16 décisions de service sur 16 conservées, 0 route perdue en lecture ou en décision, 90 routes de saisie retirées (acceptées le 02/12).
+4. Les autres comptes migrés gardent exactement leurs décisions (profils `MIGRE-n`, 5 880 décisions de route comparées) ; revue après la bascule (`0028`).
+5. Masquage `@Sensible` en lecture (`_masques`), en écriture (403 `CHAMP_SENSIBLE`, valeur absente conservée) et dans les exports.
+6. Jeton d'accès de 15 min en mémoire, cookie HttpOnly de rafraîchissement (rotation, grâce de 30 s pour plusieurs onglets), fermeture après 30 min d'inactivité.
+7. Verrouillage après 3 échecs, journal des accès (identifiants masqués), garde-fous DIRECTION / ADMIN.
+8. Front : client `ng-openapi-gen`, `DroitsService` sur `/api/moi/droits` (fin des rôles), écrans Comptes, Profils et Journal des accès, affichage « — masqué ».
+9. Front : tests Karma → Jest ; e2e : 10 nouveaux parcours dans 4 fichiers (comptes et profils, masquage, session, journal), les 18 anciens portés sur les comptes 1g ; 28 verts 3 fois de suite.
+10. Mesures : voir §10.6.
 
 ## 0. En tête du point d'arrêt 2
 
@@ -264,7 +277,7 @@ Annexe 1g de `docs/exploitation/basculement-v3.md` : ChangeUnits et rapports att
 - périmètre appliqué aux pièces des modules (dans leur lot) ;
 - paramètres métier ouverts au niveau TOUT de leur module (§13.4).
 
-**Phase F (écrans), avec ton accord** : client généré `ng-openapi-gen`, authentification (jeton en mémoire, rafraîchissement, inactivité), `DroitsService`, sidebar et `module.guard` sur `/api/moi/droits`, écrans Comptes, Profils et Journal des accès, affichage « masqué », parcours e2e.
+**Phase F (écrans)** : faite, voir §10.
 
 ## 9. Commits et suite complète
 
@@ -281,6 +294,68 @@ Le contrat OpenAPI régénéré est dans `../pointage-agents/openapi/pointic-api
 
 Rien n'est poussé.
 
+**Après le point d'arrêt 2** : `9a303b7` (V1 à V3 : alertes escaladées rendues à la Direction, ChangeUnit `0027` ; écriture des absences sous SAISIE `rh.absences` ; ChangeUnit `0028` de revue des `MIGRE-*`), suite complète **1 174 tests, 0 échec** ; `912f4bf` (V4 : décisions du point d'arrêt 2, compte de développement, springdoc en JSON).
+
+## 10. Phase F : écrans (front)
+
+### 10.1 Étapes
+
+| Étape | Contenu |
+|---|---|
+| F1 | Client généré `ng-openapi-gen` (`npm run api:generate`, `ng-openapi-gen.json`) depuis `openapi/pointic-api.json` (contrat exporté par `ContratOpenApiExportIT`, B0/B14), limité aux tags `comptes`, `profils`, `moi`, `journal-acces`, `login-controller`, dans `src/app/api/` (jamais modifié à la main, exclu du lint). Les anciens services garderont leurs appels écrits à la main jusqu'à leur lot. |
+| F2 | `LoginService` : jeton d'accès **en mémoire** (plus rien dans `localStorage`), cookie `pointic_rt` envoyé sur `/api/login/**` (`withCredentials`), `reprendreSession()` au démarrage (`provideAppInitializer`), un seul `rafraichir()` pour des appels simultanés, `deconnecter()` (révocation serveur). `AuthInterceptor` : jeton sur `/api/**` sauf connexion, rafraîchissement, déconnexion et pointage public ; 401 → un rafraîchissement puis rejeu, sinon retour à l'accueil ; 403 `COMPTE_DESACTIVE` → fermeture ; 403 `ACCES_REFUSE` → message. WebSocket : jeton courant lu au `CONNECT`. |
+| F3 | `DroitsService` (`GET /api/moi/droits`, seule source des droits) : `peut(cle, niveau)`, joker `module.*`, `peutUnParmi`, `sensible`, identité du compte, délai d'inactivité. `module.guard` (plus long préfixe de route → sous-rubrique, LECTURE minimale), barre latérale, permissions des congés et des bons, écrans de paramètres datés (`parametres.seuils` SAISIE) : **plus aucun rôle** (`roles.constants`, `admin.service`, `JwtPayload`, écran « gestion des privilèges » supprimés). |
+| F4 | `InactiviteService` : activité (souris, clavier, toucher, défilement), vérification chaque minute contre l'horloge, fermeture avec message après `securite.session.inactiviteMinutes` (30). |
+| F5 | Paramètres et accès › **Comptes** (liste, création depuis une fiche sans compte ou EXTERNE daté, profils et périmètre, désactivation motivée, réactivation, mot de passe provisoire), **Profils et droits** (matrice profil × rubrique, « Détail n/N », sous-rubriques dépliables, lecture seule pour les sous-rubriques « lecture pure », droits sensibles cochés un par un, aperçu du menu), **Journal des accès** (lecture seule, filtres événement et dates, pagination, échecs et refus en rouge). Les refus du serveur (`RESERVE_DIRECTION`, `AUTO_MODIFICATION`, `DERNIERE_DIRECTION`, `CONFLIT_VERSION`) sont affichés tels quels. |
+| F6 | Composant commun `app-champ-masque` (`shared/champ-masque`) : « — masqué » pour un champ listé dans `_masques`, sinon la valeur. Posé sur le salaire de base (liste de la grille), le prix d'achat (liste et fiche produit, fiche chantier) et le coût courant (valorisation). Formulaire de la grille : salaire masqué → champ désactivé, donc absent du `PUT`, valeur conservée par le serveur (C2). Aucune autre logique côté front. |
+| F7 | Parcours e2e (§10.3) ; jeu de départ du backend déjà prêt depuis B5 (`E2eComptesSeed`). |
+| F8 | Ce compte rendu, les deux `CLAUDE.md`, `docs/tests/e2e.md` du front. |
+
+### 10.2 Corrections faites pendant la phase F
+
+- **Intercepteur, changement de mot de passe** : `POST /api/login/change-password` partait sans la reprise sur 401. Un jeton expiré pendant la saisie (15 min) faisait échouer le changement. Il passe désormais par le même rafraîchissement puis rejeu que les autres routes (test ajouté dans `auth.interceptor.spec.ts`).
+- **e2e, même site** : l'API d'essai était appelée sur `localhost:8089` depuis un front servi sur `127.0.0.1:4300`, donc depuis un autre site : le navigateur n'envoyait pas le cookie `SameSite=Strict` et chaque rechargement perdait la session. L'API d'essai est appelée sur `127.0.0.1:8089` (`environment.e2e.ts`, `e2e/outils/environnement.cjs`). C'est la même contrainte que celle de la prod (annexe 1g de `basculement-v3.md`).
+- **`npm run lint:modifies` sous Windows** : au-delà d'une centaine de fichiers, la ligne de commande passée à `cmd.exe` dépassait 8 191 caractères. ESLint est désormais lancé par Node sans shell. Le client généré `src/app/api/**` est exclu d'ESLint.
+- **Lint strict des fichiers touchés** : 55 problèmes anciens corrigés dans 15 fichiers touchés par 1g (labels associés à leurs champs, `any` typés, `Infinity` de Lucide importé sous un alias, accessibilité clavier du kanban des bons).
+- **Specs Jest** : 12 suites réécrites sur les nouveaux services (plus de rôles, de `decodeToken` ni de `localStorage`), 2 créées (`droits.service`, `inactivite.service`), plus celle du composant de masquage.
+
+### 10.3 Parcours e2e
+
+| Fichier | Vérifie |
+|---|---|
+| `comptes-profils.spec.ts` | la Directrice crée un compte depuis la fiche sans compte et lui attribue `E2E-LIMITE` (201) ; un ADMIN désigné qui coche DIRECTION reçoit 403 `RESERVE_DIRECTION`, le message est affiché et rien ne change ; la matrice affiche DIRECTION et ADMIN, l'aperçu du menu d'`E2E-LIMITE` et PRIX_ACHAT non coché |
+| `masquage.spec.ts` | sans PRIX_ACHAT, la réponse du serveur porte `prixUnitaire: null` et `_masques`, l'écran affiche « — masqué » ; la Directrice voit 1 000 FCFA |
+| `session.spec.ts` | aucun JWT dans le stockage du navigateur, un rechargement reprend la session par le cookie ; deux onglets rechargés en même temps restent connectés (grâce de 30 s, tous les rafraîchissements à 200) ; 31 min sans activité (`page.clock`) : déconnexion serveur, message, espace admin refusé ensuite |
+| `journal-acces.spec.ts` | une connexion échouée figure au journal, avec l'identifiant **masqué** (`l*****@…`, jamais en clair) ; sans `parametres.journaux`, ni menu ni écran |
+
+Parcours existants portés : `COMPTES.superadmin` devient `COMPTES.directrice` (les validations de bons et d'inventaires restent à la Directrice : TOUT / VALIDATION de DIRECTION) ; `connexion.spec.ts` vérifie désormais l'absence de jeton dans `localStorage`.
+
+**Alerte escaladée traitée par la Directrice** : pas de parcours e2e, le jeu d'essai n'ayant aucune donnée Terrain (site avec GPS, affectations, alertes). La couverture reste celle du backend (`MigrationDirectriceIT`, `DecisionsDirectionMigrationIT`, ChangeUnit `0027`), comme prévu au plan.
+
+### 10.4 Contrats d'API
+
+Aucun changement côté backend pendant la phase F : le front consomme les contrats du §5.
+
+### 10.5 Écarts avec le plan
+
+- **Désactivation d'un profil sans motif** : l'API `POST /api/parametres/profils/{id}/desactiver` ne prend pas de motif (contrairement aux comptes) ; l'écran demande une simple confirmation (nombre de comptes concernés affiché). La désactivation reste tracée au journal des accès.
+- **Masquage** : appliqué aux écrans cités au plan (salaire de la grille, prix d'achat) et au coût courant. Les autres champs `@Sensible` (bulletins, déclarations, RIB, IPRES/CSS, marges, données de santé) s'affichent vides sans le droit, sans la mention « — masqué » : à poser écran par écran dans leurs lots, le composant étant prêt.
+
+### 10.6 Mesures
+
+| Mesure | Résultat (09/12/2026) |
+|---|---|
+| `npm run e2e` (front, backend profil e2e) | **28 parcours verts, 3 fois de suite** (18 de 1c, portés sur les comptes 1g, + 10 nouveaux dans 4 fichiers) |
+| `npm run test:ci` (Jest) | **45 suites, 400 tests, 0 échec** (320 au point d'arrêt 1 ; `sidebar` et `super-admin-login` réintégrées à la CI) |
+| `ng build` | vert |
+| `npm run lint:modifies` | vert (158 fichiers touchés depuis `refonte/v3`, client généré exclu) |
+| `./gradlew test` (backend, sur `912f4bf` + documentation) | **1 174 tests, 0 échec, 0 ignoré** (11 min ; un premier lancement a échoué en bloc, Docker Desktop arrêté, sans lien avec le code) |
+
+**Commits de la phase F (front)** : `ac2ee46` (F1), `03bd442` (F2 à F6), `af31eb7` (F7, F8). Backend : commit de ce compte rendu. **Rien n'est fusionné ni poussé.**
+
+### 10.7 Écrans à retester (recette)
+
+Connexion et déconnexion ; rechargement de page (session conservée) ; deux onglets ; 30 min d'inactivité ; changement de mot de passe à la première connexion ; Paramètres et accès › Comptes, Profils, Journal des accès ; menu d'un compte limité ; prix d'achat et salaire masqués pour un compte sans le droit ; écrans datés (congés, escalade, valorisation) en saisie avec `parametres.seuils`.
 
 ## Annexe A. Les 90 routes que la Directrice ne fait plus (saisie courante, CDC §13)
 
@@ -375,4 +450,4 @@ Autorisées au super-admin avant 1g, refusées à DIRECTION + ADMIN après. Aucu
 - `PUT /api/terrain/materiel/{id}`
 - `PUT /api/terrain/phytosanitaire/applications/{id}`
 - `PUT /api/terrain/phytosanitaire/produits/{id}`
-- `PUT /api/terrain/sites-clients/{id}`
+- `PUT /api/terrain/sites-clients/{id}`  
