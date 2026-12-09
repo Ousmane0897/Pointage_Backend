@@ -1,0 +1,151 @@
+# Lot 1 — Sous-branche 1d : référentiels employé et site
+
+Branche `refonte/v3-1d-employes`, créée le 09/12/2026 dans les deux dépôts depuis `refonte/v3` à jour (backend `6b6e34e`, front `9cf9b45`). Elle met en œuvre la conception `docs/refonte/lot-1-conception.md` : D8 pour l'employé et le site, §3.1, §3.2, section 1d. Elle reprend aussi ce que 1g a laissé à 1d (`docs/refonte/1g-droits.md` §8). Lignes F001 (employé, site) et F023. Plan validé le 09/12, avec les décisions du §1.
+
+> **État** : phase 0 faite (inventaire, rattrapage de la base dev). Point d'arrêt prévu après B6, quand toutes les migrations seront écrites et testées.
+
+## 0. Rappel de la conception (section 1d)
+
+- **Objectif** : la fiche du Personnel est la seule source de l'identité d'une personne (propriétaire unique, CDC §3). D8 pour l'employé et le site, §3.1, §3.2. Suppression du module `EmployeComplet` et de la synchronisation avec `employes`.
+- **Lignes** : F001 (employé, site), F023 (reprise des données avec contrôles).
+- **Critères d'acceptation** :
+  1. migrations §3.1 et §3.2 jouées sur des jeux de données construits dans les tests (cas univoques, ambigus, orphelins, conflits) : rejets attendus rapportés, 0 cas non résolu une fois les décisions appliquées, rejeu sans effet ; procédure du rapport à blanc écrite pour le prestataire ;
+  2. `ReferentielEmployeIT` : un employé créé dans RH est lisible par Stock, Terrain et Chimie, avec le masquage selon le profil ;
+  3. `ReferentielSiteIT` : un site créé est sélectionnable dans RH (affectation par `siteId`), Stock et Terrain ; création refusée sans `clientId` ; `contratObligatoire` respecté quand il est activé ;
+  4. index uniques `matricule`, `agentId`, `telephone` et `sites_clients.code` créés ;
+  5. `/api/employe-complet` absent (`RoutesPubliquesIT` et test de route).
+- **Repris de 1g** :
+  - rapprochement des comptes `aRelier` par une règle sûre (matricule, puis e-mail, puis téléphone), sinon par l'écran de rapprochement réservé à `parametres.utilisateurs` ;
+  - projection unique de l'identité, masquée et filtrée par périmètre, à la place de `DossierEmployeResumeDto` ;
+  - inventaire et convergence des doublons d'identité.
+
+## 1. Décisions du 09/12
+
+| Sujet | Décision |
+|---|---|
+| Base dev vide | Comptage fait quand même. Les vrais chiffres viendront de `ops/mongo/inventaire-identites.js`, joué par le prestataire. |
+| `clientId` du site | Obligation pilotée par le paramètre daté `exploitation.site.clientObligatoire` (`false` jusqu'à 1f, qui crée le référentiel client), comme `contratObligatoire`. Écart à reporter dans la conception. |
+| Téléphone | 9 chiffres commençant par 7 ou 3 → `+221…` ; `+221` ou `00221` → normalisé ; tout autre format → conservé dans `telephoneOrigine`, motif `TELEPHONE_NON_NORMALISABLE`. |
+| Découpage | La convergence des copies (catégories B et C du §3, migration `0034`) et le formateur interne partent en **1d-2**. |
+| Point d'arrêt | Un seul, après B6 (toutes les migrations écrites et testées), avant B7. Pas d'arrêt après la phase 0. |
+| Écarts 1, 2, 5, 6 | Acceptés (§6). |
+| Écart 3 | Accepté. Contrôle du prestataire : « aucun compte INTERNE sans `employeId` valide, hors cas `A_TRAITER` listés dans `rapprochements` », avec le nombre de cas en attente. |
+| Écart 4 | Règle fixe `COORDONNEES` (téléphone, e-mail). Ils sont visibles par la RH (LECTURE sur `rh.dossierEmploye`), par la personne, par son supérieur hiérarchique, et par un compte qui a LECTURE sur un `terrain.*` et dont le périmètre couvre un site d'affectation de l'employé. Le CDC §14 a été vérifié : il ne protège que la géolocalisation, les photos et la santé, il n'est donc pas plus strict. |
+| Retour arrière | Valable seulement avant toute saisie dans la V3. Le prestataire garde la sauvegarde complète d'avant le basculement. |
+
+## 2. Inventaire
+
+Sorties complètes : `build/rapports-1d/inventaire-cleanic.txt` et `inventaire-cleanic-e2e.txt` (script `ops/mongo/inventaire-identites.js`, lecture seule, aucune donnée personnelle affichée).
+
+### 2.1 Base dev `cleanic` : comptages
+
+La base est **presque vide** et était restée au niveau de 1b (ChangeUnits 0001 à 0013 et 0101 à 0109) ; rattrapage au §2.5.
+
+| Collection | Documents |
+|---|---|
+| `dossiers_employes` | 0 |
+| `employes_complet` | 0 |
+| `employes` | absente |
+| `login` (avant 1g) | 1, sans fiche |
+| `sites_clients` | 2, sans GPS |
+| `stockv2_bons_entree` / `stockv2_bons_sortie` | 4 / 2, sans demandeur ni agent destinataire |
+| toutes les pièces RH, Terrain et Chimie | 0 ou absentes |
+
+**Doublons probables** : **0** sur tous les critères (même matricule, même agentId, même téléphone normalisé, même nom + prénom + date de naissance, même e-mail), dans chaque collection et entre collections.
+
+**Base `cleanic_e2e`**, à titre indicatif : 1 fiche, 4 comptes à relier sans fiche correspondante, 1 site sans GPS.
+
+Les comptages de production viendront du prestataire (annexe 1d de `basculement-v3.md`).
+
+### 2.2 Qui porte une identité, qui l'écrit, qui la lit, et quelle clé la relie à la fiche
+
+| Groupe | Collections (classe) | Champs d'identité | Écrit par, et source | Lu par | Clé vers `dossiers_employes` |
+|---|---|---|---|---|---|
+| Référentiel | `dossiers_employes` (`DossierEmploye`) | matricule, agentId, nom, prénom, date de naissance, téléphone, e-mail, poste, département ; `siteAffecte` et `affectations[].site` **par nom** ; `superieurHierarchiqueNom` (copie) | `DossierEmployeService` (création, modification, import `/bulk`) | tous les modules | — |
+| Legacy | `employes_complet` (`EmployeComplet`) ; `employes` (`Employe`, miroir écrit par `EmployeMapper`) | tout : nomComplet, téléphones, agences, chefs | `EmployeCompletService`, depuis la requête | **personne d'autre** (le front n'appelle plus `/api/employe-complet` ; le kiosque lit les fiches) | **aucune** |
+| Pointage kiosque | `pointages` (`Pointage`) | codeSecret, prénom, nom, sites | `PointageServices`, depuis la fiche (`findByAgentId`) | `PointagesController`, `PointageCentraliseService`, `RecapitulatifMensuelService` | `agentId` (source tranchée au lot 2) |
+| Comptes | `comptes` (`Compte`) | prénom, nom, poste (**copie qui vieillit**), e-mail, téléphone | `GestionComptesService` (depuis la fiche pour INTERNE, depuis la requête pour EXTERNE), migration `0025` | `CurrentUserProvider`, `MoiService`, `AlerteService` | `employeId`, ou `aRelier` |
+| Pièces RH copiées depuis la fiche | `conges`, `rh_absences`, `heures_supplementaires`, `bulletins_paie`, `declarations_sociales.lignes`, `contrats`, `documents_employes`, `participations_formation` | matricule, nom, prénom, département, poste | services RH, par `findById(employeId)` | modules RH, `TableauBordRhService` | `employeId` |
+| Pièces RH copiées **depuis la requête** | `sanctions`, `besoins_formation`, `evaluations_periodiques` (et `evaluateurNom` libre) | idem | mapper depuis la requête, **sans contrôle** | modules RH | `employeId` non vérifié |
+| Texte libre RH | `formations.formateurNom` ; `bulletins_paie.validateurNom` (requête) | nom | requête | RH | aucune |
+| Terrain | `terrain_affectations`, `terrain_pointages`, `terrain_interventions`, `applications_phyto`, `terrain_alertes` | employeMatricule, employeNom | `ReferentielRhService.denormalise` (fiche) | services Terrain, PDF, alertes | `employeId` |
+| Terrain, clés mêlées | `terrain_controles.controleurEmployeId` (id de fiche **ou** de compte) ; `terrain_evenements_materiel` et `terrain_maintenances_programmees` (`technicienNom`, requête liée à l'entité) | nom | requête ou JWT | Terrain | ambiguë, ou aucune |
+| Stock | `stockv2_bons_entree` / `stockv2_bons_sortie` (demandeur, `destinataire.agentId` / `agentNom`) | nom | `BonSupportService`, `ReferentielEmployeStockService` (fiche) | workflow, consommations, notifications | id de fiche |
+| Chimie | `production_chimie_ordres_fabrication.operateurResponsable*` (recopié dans `lots.operateurNom`) ; `production_chimie_controles_qualite.controleur*` | nom | **requête, sans contrôle** | Chimie | id non vérifié |
+| Auteurs (JWT) | `journal_audit`, `journal_acces`, `evenements_domaine`, `PieceBase`, `parametres`, `listes_choix`, décideurs et validateurs des pièces | nom du compte | `CurrentUserProvider` | journaux, pièces | `compteId` (correct, hors 1d) |
+| Personnes externes | `sites_clients.contactPrincipal` et `contactsSecondaires`, `signatureClient` des interventions, `beneficiaireDon`, `destinataire.clientNom` | nom, fonction, téléphone, e-mail | requête | Terrain, Stock | hors Personnel (clients : 1f) |
+
+Constats :
+- Une modification de fiche n'est **propagée nulle part**. Le seul événement est `EMPLOYE_SORTI`, qui désactive le compte. Ne sont à jour que les lectures faites en direct sur la fiche : destinataires des congés, récapitulatif, organigramme, effectif par site, responsable des achats.
+- Trois sortes d'identifiants portent des noms voisins en `…Id` :
+  - id de fiche : `employeId`, `demandeurId`, `destinataire.agentId` ;
+  - id de compte : `creeParId`, `decideurId`, `resoluParId`, destinataires d'escalade ;
+  - aucun id : formateur, technicien, opérateur chimie, évaluateur.
+- Les dossiers référencent les sites **par leur nom**. `FiltrePerimetre.critereEmployes()` doit donc traduire les sites du périmètre en noms, puis chercher ces noms dans `siteAffecte`.
+
+### 2.3 Doublons probables sur la base dev
+
+0 groupe, quel que soit le critère (§2.1). Le script compte aussi, pour la production :
+- les fiches legacy qui trouveraient une fiche du Personnel, par critère (agentId, matricule, rapprochement faible, ambigu, orphelin) ;
+- les comptes à relier rattachables par critère ;
+- les libellés de site rattachables à un seul site, ambigus ou inconnus.
+
+### 2.4 Écrans du front qui saisissent une identité hors de la fiche du Personnel
+
+| Écran | Champs saisis | Analyse |
+|---|---|---|
+| Paramètres et accès › Comptes, création EXTERNE | e-mail, prénom, nom | Légitime : un compte EXTERNE n'a pas de fiche (D9). |
+| RH › Plan de formation | `formateurNom`, en texte libre, même pour un formateur INTERNE | À relier à une fiche (1d-2). |
+| Terrain › Sites clients, et import Excel des sites | contacts sur place (nom, fonction, téléphone, e-mail) | Personnes externes, chez le client. |
+| Terrain › Fiche d'intervention | signataire côté client | Personne externe. |
+| Stock › Bon de sortie, chantier | client destinataire, bénéficiaire d'un don | Tiers (référentiel client en 1f). |
+
+Il ne reste aucun écran du module `employe-complet` : il a été retiré du front avant 1d. Les sélecteurs `selecteur-employe` (Stock) et `selecteur-agent` (Terrain), l'ordre de fabrication chimie et les écrans RH lisent `/api/gestion-personnel/employes` ; les deux sélecteurs partagés n'ont pas de `data-testid`. Les affectations de la fiche choisissent un site dans le référentiel, mais **stockent son nom**.
+
+### 2.5 Rattrapage de la base dev (1c et 1g)
+
+À compléter : résultat du `bootRun` sur `refonte/v3` contre `cleanic`, connexion du compte Direction et rapport de `0025`.
+
+## 3. Plan de convergence
+
+| Catégorie | Règle | Où |
+|---|---|---|
+| A. Instantanés autorisés par D8 (pièces RH, Terrain, Stock) | Gardés sous leurs noms de champs actuels, pour ne pas casser les contrats. Toujours écrits par le serveur depuis la fiche, jamais depuis la requête. Le regroupement dans un sous-objet `instantane` est reporté aux lots de chaque module. | 1d (vérification), lots des modules |
+| B. Identité prise dans la requête | `Sanction`, `BesoinFormation`, `EvaluationPeriodique` (évalué ; évaluateur par `evaluateurId`), OF (`operateurResponsableId`), contrôle chimie (`controleurId`), technicien du matériel : id validé, nom copié depuis la fiche, 400 si la fiche n'existe pas. Formateur : `formateurEmployeId` si INTERNE, texte libre si EXTERNE. Validateur du bulletin : JWT. | **1d-2** |
+| C. Copies qui vieillissent | `Compte.prenom/nom/poste` lus depuis la fiche pour INTERNE et AGENT ; `superieurHierarchiqueNom` et `siteAffecte` calculés par le serveur ; `terrain_controles` sépare la fiche du contrôleur et le compte qui saisit. | `siteAffecte` en 1d (B3) ; le reste en **1d-2** |
+| D. Legacy | `employes_complet` et `employes` rapprochés (§3.1), puis archivés (`archive_*`) ; module supprimé. | 1d (B5) |
+| E. Personnes externes | Hors règle (ce n'est pas le Personnel). | clients en 1f |
+| F. `pointages.prenom/nom` | Instantané. | lot 2 |
+
+## 4. Étapes
+
+Un commit par étape, avec `./gradlew test` complet, seul sur la machine, avant chaque commit.
+
+| Étape | Contenu |
+|---|---|
+| Phase 0 | Script d'inventaire, ce document, rattrapage de la base dev |
+| B1 | Outils de migration communs : normalisation, rapport sans données personnelles, fichier de décisions, collection `rapprochements` |
+| B2 | Référentiel site : `clientId`, `contratClientId`, `superviseurId`, paramètres `clientObligatoire` et `contratObligatoire`, désactivation au lieu de suppression, `GET /api/referentiels/sites` |
+| B3 | Affectations RH par `siteId` ; migration `0029` (§3.2) ; périmètre par `siteId` |
+| B4 | Fiches : téléphone normalisé, doublons internes rapportés sans fusion ; migration `0030` ; index `0113` |
+| B5 | Legacy (§3.1) : migration `0031`, archivage `0032`, suppression du module `/api/employe-complet` |
+| B6 | Rapprochement des comptes : migration `0033`, API `/api/parametres/rapprochements/comptes` |
+| **Arrêt** | Rapport de chaque migration sur les jeux de test, et contrôles du prestataire |
+| B7 | Projection d'identité, `/api/referentiels/employes`, règle `COORDONNEES`, fin de `DossierEmployeResumeDto` |
+| B9 | Jeu e2e `9103` : cas de rapprochement, sites avec GPS, affectations, alerte escaladée à la Direction |
+| B10 | Annexe 1d de `basculement-v3.md`, script du rapport à blanc, contrat OpenAPI, `CLAUDE.md`, écarts dans la conception |
+| F1 à F6 | Front : client généré, affectations par `siteId`, sélecteurs sur le référentiel, écran de rapprochement, site, parcours e2e |
+
+## 5. Ce qui reste (complété au fil de la sous-branche)
+
+- 1d-2 : convergence des copies (catégories B et C), formateur interne.
+- **Téléphones en double** : à traiter avant la connexion des agents par téléphone (1m). L'index unique ne porte que des valeurs uniques ; une valeur en double est conservée dans `telephoneOrigine`.
+
+## 6. Écarts avec la conception
+
+1. `clientId` obligatoire seulement si le paramètre daté `exploitation.site.clientObligatoire` est à `true` (`false` jusqu'à 1f). Accepté le 09/12.
+2. Les instantanés gardent leurs noms de champs actuels, sans sous-objet `instantane`, jusqu'aux lots des modules. Accepté.
+3. Les cas non tranchés vont dans la collection `rapprochements` (écran) en plus du fichier de décisions : le démarrage n'est pas refusé. Accepté, avec le contrôle du prestataire du §1.
+4. Règle fixe `COORDONNEES` (§1). Acceptée avec ses quatre cas de visibilité.
+5. Téléphone en double : retiré du champ indexé, conservé dans `telephoneOrigine`. Accepté.
+6. Cas des fiches tranchés avec VALIDATION sur `rh.dossierEmploye`, cas des comptes avec VALIDATION sur `parametres.utilisateurs`. Accepté.
