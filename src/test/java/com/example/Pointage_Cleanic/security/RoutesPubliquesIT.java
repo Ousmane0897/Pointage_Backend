@@ -54,7 +54,12 @@ class RoutesPubliquesIT extends SecuriteITBase {
             "POST /api/superadmin",
             "GET /api/superadmin/{id}",
             "PUT /api/superadmin/{id}",
-            "DELETE /api/superadmin/{id}"
+            "DELETE /api/superadmin/{id}",
+            // 1d : module legacy EmployeComplet supprimé (données rapprochées puis archivées)
+            "GET /api/employe-complet/all",
+            "POST /api/employe-complet/employe",
+            "POST /api/employe-complet/import-excel",
+            "DELETE /api/employe-complet/by-agent/{agentId}"
     );
 
     @Autowired
@@ -97,6 +102,8 @@ class RoutesPubliquesIT extends SecuriteITBase {
     @Test
     void les_routes_supprimees_n_existent_plus() throws Exception {
         assertThat(routesExposees()).doesNotContainAnyElementsOf(ROUTES_SUPPRIMEES);
+        assertThat(routesExposees()).as("1d : plus aucune route du module EmployeComplet")
+                .noneMatch(r -> r.contains(" /api/employe-complet"));
         mockMvc.perform(request(HttpMethod.GET, "/api/produits/image/P001"))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isUnauthorized());
         mockMvc.perform(request(HttpMethod.GET, "/api/employe-complet/image/1234"))

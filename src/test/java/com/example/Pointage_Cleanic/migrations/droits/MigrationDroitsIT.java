@@ -70,6 +70,13 @@ class MigrationDroitsIT extends SecuriteITBase {
     static final Map<String, String> ROUTES_REMPLACEES = Map.ofEntries(
             Map.entry("DELETE /api/terrain/sites-clients/{id}", "POST /api/terrain/sites-clients/{id}/desactiver"));
 
+    /**
+     * Module retiré sans remplacement route pour route (lot 1 / 1d, conception : suppression du
+     * module {@code EmployeComplet}) : ses données sont rapprochées des fiches du Personnel (0032)
+     * puis archivées (0033), servies par {@code /api/gestion-personnel/employes}.
+     */
+    static final String MODULE_SUPPRIME_1D = " /api/employe-complet";
+
     @Autowired ApplicationContext contexte;
     @Autowired ComptesMigration migration;
     @Autowired ArchivageComptesMigration archivage;
@@ -131,6 +138,9 @@ class MigrationDroitsIT extends SecuriteITBase {
         }
         // Une route disparue n'était ouverte qu'à la Directrice (gestion des comptes, remplacée).
         for (String route : routesDisparues) {
+            if (route.contains(MODULE_SUPPRIME_1D)) {
+                continue;
+            }
             String remplacante = ROUTES_REMPLACEES.get(route);
             if (remplacante != null) {
                 assertThat(apres.routes()).as("route de remplacement de " + route).containsKey(remplacante);

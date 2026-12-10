@@ -6,7 +6,6 @@ import com.example.Pointage_Cleanic.entities.comptes.EntreeAcces;
 import com.example.Pointage_Cleanic.entities.comptes.JetonRafraichissement;
 import com.example.Pointage_Cleanic.entities.comptes.Profil;
 import com.example.Pointage_Cleanic.entities.comptes.TentativeConnexion;
-import com.example.Pointage_Cleanic.entities.EmployeComplet;
 import com.example.Pointage_Cleanic.entities.audit.EntreeAudit;
 import com.example.Pointage_Cleanic.entities.evenements.EvenementConsomme;
 import com.example.Pointage_Cleanic.entities.evenements.EvenementDomaine;
@@ -112,8 +111,8 @@ public final class IndexesAttendus {
         List<IndexAttendu> l = new ArrayList<>();
 
         // ---- Socle : entités partagées et legacy ------------------------------------------
-        l.add(uniqueTexte(SOCLE, EmployeComplet.class, "agentId_unique", "agentId"));
-        l.add(uniqueTexte(SOCLE, EmployeComplet.class, "matricule_unique", "matricule"));
+        // employes_complet.agentId_unique / matricule_unique (0101) : collection archivée en 1d (0033),
+        // ses index partent avec elle dans archive_employes_complet.
         l.add(simple(SOCLE, Pointage.class, "date_timestamp_idx", cles("date", 1, "timestamp", -1)));
         l.add(simple(SOCLE, Pointage.class, "search_idx", cles("nom", 1, "prenom", 1, "codeSecret", 1)));
         l.add(simple(SOCLE, Pointage.class, "pointage_flux_idx", cles("codeSecret", 1, "date", 1, "heureDepart", 1)));

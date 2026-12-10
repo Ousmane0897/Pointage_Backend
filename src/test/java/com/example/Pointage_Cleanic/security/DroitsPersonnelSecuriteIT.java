@@ -14,7 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** C4 — dossiers employés, contrats, ancien module EmployeComplet. */
+/** C4 — dossiers employés, contrats ; ancien module EmployeComplet supprimé en 1d. */
 class DroitsPersonnelSecuriteIT extends SecuriteITBase {
 
     private static final String DOSSIER = "{\"rh\":{\"dossierEmploye\":true}}";
@@ -107,8 +107,11 @@ class DroitsPersonnelSecuriteIT extends SecuriteITBase {
                 "{\"rh\":{\"contrats\":true}}", STOCK, DOSSIER);
     }
 
+    /** Lot 1 / 1d : le module legacy est supprimé ; même avec le droit RH, la route n'existe plus. */
     @Test
-    void employe_complet_legacy() throws Exception {
-        verifierAcces(() -> get("/api/employe-complet/all"), DOSSIER, STOCK, AUTRE_RH);
+    void employe_complet_legacy_supprime() throws Exception {
+        mockMvc.perform(avec(get("/api/employe-complet/all"), jetonAvec(DOSSIER)))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/employe-complet/all")).andExpect(status().isUnauthorized());
     }
 }

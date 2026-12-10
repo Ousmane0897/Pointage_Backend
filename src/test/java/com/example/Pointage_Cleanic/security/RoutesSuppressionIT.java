@@ -33,7 +33,6 @@ class RoutesSuppressionIT extends SecuriteITBase {
     /** Route → sous-branche qui la retirera (désactivation, annulation tracée ou pièce jointe). */
     static final Map<String, String> EN_SURSIS = Map.ofEntries(
             // 1d — référentiels employé et site
-            entry("DELETE /api/employe-complet/by-agent/{agentId}", "1d"),
             entry("DELETE /api/gestion-personnel/employes/{id}", "1d"),
             // 1e — référentiel article unique
             entry("DELETE /api/stock/produits/{id}", "1e"),
@@ -45,7 +44,6 @@ class RoutesSuppressionIT extends SecuriteITBase {
             // 1f — grille des salaires
             entry("DELETE /api/paie/grille-salariale/{id}", "1f"),
             // 1i — fichiers et pièces jointes
-            entry("DELETE /api/employe-complet/{id}/contrat", "1i"),
             entry("DELETE /api/gestion-personnel/contrats/{id}/fichier", "1i"),
             entry("DELETE /api/production-chimie/stock-chimie/matieres-premieres/{id}/fiche-securite", "1i"),
             // Pièces et paramètres des modules métier, portés sur le modèle pièce dans le lot de
@@ -83,7 +81,10 @@ class RoutesSuppressionIT extends SecuriteITBase {
             // Retirée en 1c : un jour férié s'annule (POST /{id}/annuler {motif}).
             "DELETE /api/temps-presences/jours-feries/{id}",
             // Retirée en 1d : un site se désactive (POST /{id}/desactiver {motif}).
-            "DELETE /api/terrain/sites-clients/{id}"
+            "DELETE /api/terrain/sites-clients/{id}",
+            // Retirées en 1d avec le module EmployeComplet (rapproché puis archivé, 0032 / 0033).
+            "DELETE /api/employe-complet/by-agent/{agentId}",
+            "DELETE /api/employe-complet/{id}/contrat"
     );
 
     @Autowired

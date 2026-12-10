@@ -14,8 +14,6 @@
 
 const UNIQUES = [
   // collection, nom, clés, filtre partiel (null = aucun)
-  ['employes_complet', 'agentId_unique', { agentId: 1 }, { agentId: { $type: 'string' } }],
-  ['employes_complet', 'matricule_unique', { matricule: 1 }, { matricule: { $type: 'string' } }],
   ['categories_professionnelles', 'code_unique', { code: 1 }, { code: { $type: 'string' } }],
   ['dossiers_employes', 'matricule_unique', { matricule: 1 }, { matricule: { $type: 'string' } }],
   ['dossiers_employes', 'agentId_unique', { agentId: 1 }, { agentId: { $type: 'string' } }],
