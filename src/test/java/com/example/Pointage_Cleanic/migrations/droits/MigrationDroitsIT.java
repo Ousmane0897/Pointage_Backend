@@ -204,6 +204,27 @@ class MigrationDroitsIT extends SecuriteITBase {
                 .as("aucun profil transitoire").isFalse();
     }
 
+    /**
+     * Décision du 10/12 : tous les comptes migrés, Directrice comprise, choisissent un nouveau mot
+     * de passe à leur première connexion en V3, même ceux qui portaient {@code mustChangePassword =
+     * false} avant (le jeu en contient).
+     */
+    @Test
+    void tous_les_comptes_migres_doivent_changer_leur_mot_de_passe() {
+        assertThat(JeuComptesAvant.comptes()).as("le jeu contient des comptes à false").isNotEmpty();
+        for (CompteAvant c : JeuComptesAvant.comptes()) {
+            Compte compte = mongoTemplate.findById(c.id(), Compte.class);
+            assertThat(compte.isMustChangePassword()).as(c.email()).isTrue();
+        }
+        assertThat(mongoTemplate.findOne(new Query(Criteria.where("identifiants.email").is(DIRECTRICE)), Compte.class)
+                .isMustChangePassword()).as("Directrice comprise").isTrue();
+        Document rapport = mongoTemplate.findOne(new Query(Criteria.where("migrationId").is(ComptesMigration.ID))
+                .with(org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "le")),
+                Document.class, "migration_rapports");
+        Document comptages = rapport.get("comptages", Document.class);
+        assertThat(comptages.getInteger("motDePasseAChanger")).isEqualTo(comptages.getInteger("comptesCrees"));
+    }
+
     @Test
     void la_migration_est_rejouable_sans_effet() {
         long comptes = mongoTemplate.count(new Query(), Compte.class);

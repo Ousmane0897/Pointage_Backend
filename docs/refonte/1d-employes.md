@@ -120,7 +120,7 @@ Il ne reste aucun écran du module `employe-complet` : il a été retiré du fro
   | remarques | 0 |
 
   Pour `0026` : `login` est devenu `archive_login` (1 document).
-- **Compte obtenu** : INTERNE, actif, profils DIRECTION + ADMIN, `mustChangePassword = true`, sans `employeId`.
+- **Compte obtenu** : INTERNE, actif, profils DIRECTION + ADMIN, `mustChangePassword = true`, sans `employeId`. Depuis la décision du 10/12, c'est la règle pour **tous** les comptes migrés par la `0025` (correctif `fix(1g-0025)`) ; la base dev, déjà passée par la 0025, n'est pas reprise (la connexion locale est gérée par l'utilisateur).
 - **Connexion du compte Direction : non vérifiée (401).** `SUPERADMIN_EMAIL` du `.env` n'est **pas** l'e-mail de l'ancien super-admin migré, et `AmorcageSuperadmin` ne crée rien puisqu'un compte DIRECTION actif existe déjà. Le compte migré garde le mot de passe de l'ancien `login`, que l'équipe ne connaît pas. Aucune modification faite sur la base pour contourner cela. À trancher : voir le §5.
 
 ## 3. Plan de convergence
@@ -156,7 +156,8 @@ Un commit par étape, avec `./gradlew test` complet, seul sur la machine, avant 
 ## 5. Ce qui reste (complété au fil de la sous-branche)
 
 - 1d-2 : convergence des copies (catégories B et C), formateur interne ; ses migrations commencent à `0035`.
-- **Base dev, connexion de la Directrice** (§2.5) : le `.env` ne correspond pas au compte migré. Trois sorties possibles : vous vous connectez avec l'ancien mot de passe ; vous alignez `SUPERADMIN_EMAIL` du `.env` ; ou la base dev est remise à zéro, l'amorçage recréant alors le compte depuis le `.env`.
+- **Base dev, connexion de la Directrice** (§2.5) : le `.env` ne correspond pas au compte migré. Trois sorties possibles : vous vous connectez avec l'ancien mot de passe ; vous alignez `SUPERADMIN_EMAIL` du `.env` ; ou la base dev est remise à zéro, l'amorçage recréant alors le compte depuis le `.env`. **Décision du 10/12 : l'utilisateur s'en charge lui-même ; rien n'est modifié sur la base pour cela.**
+- **Message aux utilisateurs avant le basculement** : à leur première connexion en V3, tous (Directrice comprise) se reconnectent avec leur mot de passe habituel puis en choisissent un nouveau (décision du 10/12, annexe 1g de `basculement-v3.md`).
 - **Téléphones en double** : à traiter avant la connexion des agents par téléphone (1m). L'index unique ne porte que des valeurs uniques ; une valeur en double est conservée dans `telephoneOrigine`.
 
 ## 6. Écarts avec la conception
