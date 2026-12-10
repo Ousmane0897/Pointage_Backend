@@ -49,6 +49,8 @@ import java.util.function.Function;
 public class DossiersNormalisationMigration {
 
     public static final String ID = "0031-dossiers-normalisation";
+    /** Motif d'un groupe de fiches au même téléphone (cas tranché au panneau « Cas à trancher »). */
+    public static final String TELEPHONE_EN_DOUBLE = "TELEPHONE_EN_DOUBLE";
     static final String DOSSIERS = "dossiers_employes";
 
     private final MongoTemplate mongoTemplate;
@@ -110,7 +112,7 @@ public class DossiersNormalisationMigration {
                 ecrireTelephone(f, null, f.getString("telephone"));
                 c.compter("telephonesRetiresDoublon");
             }
-            signalerGroupe("TELEPHONE_EN_DOUBLE", ids, fichier, c);
+            signalerGroupe(TELEPHONE_EN_DOUBLE, ids, fichier, c);
         }
 
         // 2. Doublons probables : signalés, jamais fusionnés.

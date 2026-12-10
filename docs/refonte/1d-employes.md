@@ -149,6 +149,7 @@ Un commit par étape, avec `./gradlew test` complet, seul sur la machine, avant 
 | B6 | Rapprochement des comptes : migration `0034`, API `/api/parametres/rapprochements/comptes` |
 | **Arrêt** | Rapport de chaque migration sur les jeux de test, et contrôles du prestataire |
 | Correctif B6 | Décision sur un compte DIRECTION ou ADMIN réservée à DIRECTION, quelle que soit l'action (consigne du 10/12) |
+| B6b | Panneau « Cas à trancher » du Personnel : `/api/gestion-personnel/rapprochements` (doublons sans fusion, fiches legacy, libellés de site), mêmes garde-fous (fiche reliée à un compte DIRECTION ou ADMIN : DIRECTION seule ; sa propre fiche : refus) |
 | B7 | Projection d'identité, `/api/referentiels/employes`, règle `COORDONNEES`, fin de `DossierEmployeResumeDto` |
 | B9 | Jeu e2e `9103` : cas de rapprochement, sites avec GPS, affectations, alerte escaladée à la Direction |
 | B10 | Annexe 1d de `basculement-v3.md`, script du rapport à blanc, contrat OpenAPI, `CLAUDE.md`, écarts dans la conception |

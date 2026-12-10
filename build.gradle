@@ -119,6 +119,9 @@ tasks.withType(Test).configureEach {
 	useJUnitPlatform()
 	maxParallelForks = 1
 	forkEvery = 0
+	// Poste de 7,8 Go (outillage.md §2.6) : tas des tests explicite, égal au défaut de Gradle 8 sous
+	// lequel la suite complète passe ; une seule JVM de test à la fois.
+	maxHeapSize = '512m'
 	systemProperty "junit.jupiter.execution.parallel.enabled", "false"
 	jvmArgs "-javaagent:${configurations.mockitoAgent.asPath}"
 }
