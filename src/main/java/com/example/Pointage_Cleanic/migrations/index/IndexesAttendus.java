@@ -93,6 +93,7 @@ public final class IndexesAttendus {
     public static final String PARAMETRES = "parametres";
     public static final String LISTES_CHOIX = "listes-choix";
     public static final String COMPTES = "comptes";
+    public static final String REFERENTIELS = "referentiels";
 
     private static final List<IndexAttendu> TOUS = construire();
 
@@ -254,6 +255,13 @@ public final class IndexesAttendus {
         l.add(simple(COMPTES, EntreeAcces.class, "compteId_le", cles("compteId", 1, "le", -1)));
         l.add(simple(COMPTES, EntreeAcces.class, "ip_le", cles("ip", 1, "le", -1)));
         l.add(simple(COMPTES, EntreeAcces.class, "le", cles("le", -1)));
+
+        // Lot 1 / 1d : référentiels employé et site (ChangeUnit 0113, après la 0031 qui retire les
+        // téléphones en double).
+        l.add(uniqueTexte(REFERENTIELS, DossierEmploye.class, "telephone_unique", "telephone"));
+        l.add(simple(REFERENTIELS, DossierEmploye.class, "affectations_siteId", cles("affectations.siteId", 1)));
+        l.add(simple(REFERENTIELS, DossierEmploye.class, "idsHistoriques", cles("idsHistoriques", 1)));
+        l.add(simple(REFERENTIELS, SiteClient.class, "clientId", cles("clientId", 1)));
 
         return List.copyOf(l);
     }

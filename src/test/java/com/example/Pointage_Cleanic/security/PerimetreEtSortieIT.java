@@ -95,7 +95,7 @@ class PerimetreEtSortieIT extends SecuriteITBase {
         String dossier = "sortie-1g-d1";
         mongoTemplate.getCollection("dossiers_employes").deleteMany(new Document("_id", dossier));
         mongoTemplate.getCollection("dossiers_employes").insertOne(new Document("_id", dossier).append("matricule", "SORT-1")
-                .append("nom", "Sortant").append("prenom", "Awa").append("statut", "ACTIF").append("agentId", "9871"));
+                .append("nom", "Sortant").append("prenom", "Awa").append("statut", "ACTIF").append("agentId", "9871").append("version", 0L));
         Compte employe = compte("sortant.1g@cleanic.sn", profilDeTest(Map.of("dashboard", NiveauDroit.LECTURE), Set.of()));
         employe.setEmployeId(dossier);
         mongoTemplate.save(employe);
@@ -118,7 +118,7 @@ class PerimetreEtSortieIT extends SecuriteITBase {
         String dossier = "sortie-1g-d2";
         mongoTemplate.getCollection("dossiers_employes").deleteMany(new Document("_id", dossier));
         mongoTemplate.getCollection("dossiers_employes").insertOne(new Document("_id", dossier).append("matricule", "SORT-2")
-                .append("nom", "Sortant").append("prenom", "Moussa").append("statut", "ACTIF").append("agentId", "9872"));
+                .append("nom", "Sortant").append("prenom", "Moussa").append("statut", "ACTIF").append("agentId", "9872").append("version", 0L));
         Compte employe = compte("sortant.futur.1g@cleanic.sn");
         employe.setEmployeId(dossier);
         mongoTemplate.save(employe);

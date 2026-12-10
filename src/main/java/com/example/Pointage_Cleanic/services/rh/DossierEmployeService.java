@@ -166,6 +166,7 @@ public class DossierEmployeService {
         DossierEmploye entity = mapper.toEntity(dto);
         horodaterCode(entity);
         nettoyerChampsOptionnels(entity);
+        normaliserTelephone(entity);
         appliquerAffectations(entity, dto);
         appliquerEnfants(entity, dto);
 
@@ -211,6 +212,7 @@ public class DossierEmployeService {
         validerCoherenceDureeEssai(existing.getStatut(), existing.getDureeEssaiMois());
         validerCoherenceNombreEnfants(existing.getSituationMatrimoniale(), existing.getNombreEnfants());
         nettoyerChampsOptionnels(existing);
+        normaliserTelephone(existing);
         // ⚠ Ici, et ici seulement, l'ancienne liste (le mapper l'ignore) et la
         // nouvelle coexistent : c'est le seul point où la perte est détectable.
         verifierAffectationsClosesConservees(existing.getAffectations(), dto.getAffectations());
@@ -437,6 +439,32 @@ public class DossierEmployeService {
             return false;
         }
     }
+
+    /**
+     * Téléphone au format E.164 {@code +221…} (lot 1 / 1d, décision du 09/12) : vide = aucun ; format
+     * non reconnu = 400 ; numéro déjà porté par une autre fiche = 409 (index {@code telephone_unique}).
+     */
+    private void normaliserTelephone(DossierEmploye d) {
+        String brut = d.getTelephone();
+        var t = com.example.Pointage_Cleanic.migrations.rapprochement.Normalisation.telephone(brut);
+        switch (t.etat()) {
+            case VIDE -> d.setTelephone(null);
+            case NON_NORMALISABLE -> throw new IllegalArgumentException(MESSAGE_TELEPHONE_INVALIDE);
+            case NORMALISE -> {
+                d.setTelephone(t.valeur());
+                Query autre = Query.query(Criteria.where("telephone").is(t.valeur()));
+                if (d.getId() != null) {
+                    autre.addCriteria(Criteria.where("_id").ne(d.getId()));
+                }
+                if (mongoTemplate.exists(autre, DossierEmploye.class)) {
+                    throw new EmployeAlreadyExistsException("Ce numéro de téléphone est déjà celui d'une autre fiche du Personnel.");
+                }
+            }
+        }
+    }
+
+    private static final String MESSAGE_TELEPHONE_INVALIDE = "Téléphone invalide : 9 chiffres commençant par 7 ou 3, "
+            + "éventuellement précédés de +221 ou 00221.";
 
     private void nettoyerChampsOptionnels(DossierEmploye d) {
         if (d.getStatut() != StatutDossierEmploye.EN_PERIODE_ESSAI) {
@@ -815,6 +843,7 @@ public class DossierEmployeService {
 
         // Passe 5 (lot 1 / 1d, §3.2) : chaque site importé doit désigner un site du référentiel.
         detecterSitesNonRattaches(lignes, errorsByLine);
+        detecterTelephones(lignes, errorsByLine);
 
         // Sélection des lignes valides (sans erreur).
         List<Integer> indicesValides = new ArrayList<>();
@@ -858,6 +887,8 @@ public class DossierEmployeService {
                 entity.setSuperieurHierarchiqueNom(buildNomComplet(sup.getNom(), sup.getPrenom()));
             }
             nettoyerChampsOptionnels(entity);
+            entity.setTelephone(com.example.Pointage_Cleanic.migrations.rapprochement.Normalisation
+                    .telephone(entity.getTelephone()).valeur());
             // Import bulk : pas de gestion des horaires (comme la photo). Les
             // affectations sont dérivées du siteAffecte importé (sites sans
             // horaires) pour rester cohérent avec le CRUD unitaire.
@@ -935,6 +966,30 @@ public class DossierEmployeService {
             throw new IllegalArgumentException(
                     "Taille du batch supérieure à la limite autorisée : "
                             + request.employes().size() + " > " + bulkMaxSize);
+        }
+    }
+
+    /** Lot 1 / 1d : téléphone reconnu, et unique dans le fichier comme en base. */
+    private void detecterTelephones(List<DossierEmployeBulkLigneDto> lignes,
+                                    Map<Integer, List<DossierEmployeImportError>> errorsByLine) {
+        Map<String, Integer> vus = new HashMap<>();
+        for (int i = 0; i < lignes.size(); i++) {
+            DossierEmployeBulkLigneDto dto = lignes.get(i);
+            if (dto == null) {
+                continue;
+            }
+            var t = com.example.Pointage_Cleanic.migrations.rapprochement.Normalisation.telephone(dto.getTelephone());
+            if (t.etat() == com.example.Pointage_Cleanic.migrations.rapprochement.Normalisation.EtatTelephone.NON_NORMALISABLE) {
+                errorsByLine.get(i).add(new DossierEmployeImportError(i, dto.getMatricule(), "telephone",
+                        "TELEPHONE_INVALIDE", MESSAGE_TELEPHONE_INVALIDE));
+            } else if (t.valeur() != null) {
+                boolean doublon = vus.putIfAbsent(t.valeur(), i) != null
+                        || mongoTemplate.exists(Query.query(Criteria.where("telephone").is(t.valeur())), DossierEmploye.class);
+                if (doublon) {
+                    errorsByLine.get(i).add(new DossierEmployeImportError(i, dto.getMatricule(), "telephone",
+                            "TELEPHONE_DEJA_UTILISE", "Ce numéro de téléphone est déjà celui d'une autre fiche."));
+                }
+            }
         }
     }
 

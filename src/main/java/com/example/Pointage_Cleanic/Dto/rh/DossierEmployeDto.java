@@ -89,7 +89,10 @@ public class DossierEmployeDto {
     private String joursTravail;
 
     // Contacts
+    /** Format E.164 {@code +221…} ; un numéro sénégalais à 9 chiffres est accepté et normalisé. */
     private String telephone;
+    /** Valeur d'avant 1d non reprise (format inconnu ou numéro en double) : lecture seule. */
+    private String telephoneOrigine;
     private String email;
     private String adresse;
 

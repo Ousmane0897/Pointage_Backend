@@ -107,6 +107,21 @@ class AffectationSiteBackfillMigrationIT extends MongoTestContainer {
         assertThat(recharge.getAffectations().get(0).getHoraireDebut()).isNull();
     }
 
+    /**
+     * Lot 1 / 1d : une fiche d'avant la 0031 n'a pas de champ {@code version}. La 0008 la complète
+     * par une mise à jour ciblée ; un {@code save()} l'aurait prise pour une nouvelle fiche (doublon
+     * d'{@code _id}, démarrage refusé au basculement).
+     */
+    @Test
+    void backfill_sur_une_fiche_sans_version_ne_l_insere_pas_une_seconde_fois() {
+        mongoTemplate.getCollection(COLLECTION).insertOne(new org.bson.Document("_id", "sans-version")
+                .append("matricule", "MAT-SV").append("siteAffecte", "Yoff"));
+        migration.executer();
+        assertThat(mongoTemplate.getCollection(COLLECTION).countDocuments()).isEqualTo(1);
+        assertThat(repository.findById("sans-version").orElseThrow().getAffectations())
+                .extracting(AffectationSite::getSite).containsExactly("Yoff");
+    }
+
     @Test
     void backfill_remplit_affectations_depuis_siteAffecte_et_preserve_tiret_colle() {
         // Dossier historique : siteAffecte renseigné, affectations absentes.

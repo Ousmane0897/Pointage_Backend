@@ -19,6 +19,7 @@ const UNIQUES = [
   ['categories_professionnelles', 'code_unique', { code: 1 }, { code: { $type: 'string' } }],
   ['dossiers_employes', 'matricule_unique', { matricule: 1 }, { matricule: { $type: 'string' } }],
   ['dossiers_employes', 'agentId_unique', { agentId: 1 }, { agentId: { $type: 'string' } }],
+  ['dossiers_employes', 'telephone_unique', { telephone: 1 }, { telephone: { $type: 'string' } }],
   ['rh_jours_feries', 'date_unique', { date: 1 }, null],
   ['participations_formation', 'session_employe_idx', { sessionId: 1, employeId: 1 }, null],
   ['stockv2_bons_entree', 'reference_unique', { reference: 1 }, { reference: { $type: 'string' } }],
