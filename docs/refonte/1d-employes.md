@@ -148,6 +148,7 @@ Un commit par étape, avec `./gradlew test` complet, seul sur la machine, avant 
 | B5 | Legacy (§3.1) : migration `0032`, archivage `0033`, suppression du module `/api/employe-complet` |
 | B6 | Rapprochement des comptes : migration `0034`, API `/api/parametres/rapprochements/comptes` |
 | **Arrêt** | Rapport de chaque migration sur les jeux de test, et contrôles du prestataire |
+| Correctif B6 | Décision sur un compte DIRECTION ou ADMIN réservée à DIRECTION, quelle que soit l'action (consigne du 10/12) |
 | B7 | Projection d'identité, `/api/referentiels/employes`, règle `COORDONNEES`, fin de `DossierEmployeResumeDto` |
 | B9 | Jeu e2e `9103` : cas de rapprochement, sites avec GPS, affectations, alerte escaladée à la Direction |
 | B10 | Annexe 1d de `basculement-v3.md`, script du rapport à blanc, contrat OpenAPI, `CLAUDE.md`, écarts dans la conception |
@@ -158,6 +159,7 @@ Un commit par étape, avec `./gradlew test` complet, seul sur la machine, avant 
 - 1d-2 : convergence des copies (catégories B et C), formateur interne ; ses migrations commencent à `0035`.
 - **Base dev, connexion de la Directrice** (§2.5) : le `.env` ne correspond pas au compte migré. Trois sorties possibles : vous vous connectez avec l'ancien mot de passe ; vous alignez `SUPERADMIN_EMAIL` du `.env` ; ou la base dev est remise à zéro, l'amorçage recréant alors le compte depuis le `.env`. **Décision du 10/12 : l'utilisateur s'en charge lui-même ; rien n'est modifié sur la base pour cela.**
 - **Message aux utilisateurs avant le basculement** : à leur première connexion en V3, tous (Directrice comprise) se reconnectent avec leur mot de passe habituel puis en choisissent un nouveau (décision du 10/12, annexe 1g de `basculement-v3.md`).
+- **Anciens comptes rattachés par e-mail seulement** : en production, les anciens comptes ne se rattachent que par e-mail. Avant le basculement, les RH vérifient l'e-mail des fiches du personnel de bureau pour réduire les cas à trancher (consigne du 10/12).
 - **Téléphones en double** : à traiter avant la connexion des agents par téléphone (1m). L'index unique ne porte que des valeurs uniques ; une valeur en double est conservée dans `telephoneOrigine`.
 
 ## 6. Écarts avec la conception

@@ -218,10 +218,13 @@ class RapprochementComptesIT extends SecuriteITBase {
                 .andExpect(status().isOk());
         assertThat(compte("rk-7").getType()).isEqualTo(TypeCompte.EXTERNE);
         assertThat(compte("rk-7").isARelier()).isFalse();
-        // Compte de la Directrice : changer son type est réservé à DIRECTION (403), la lier reste permis
+        // Compte de la Directrice (DIRECTION + ADMIN) : toute décision est réservée à DIRECTION (403), LIER compris
         decider(validateur, cas("rk-dg").getId(), "{\"action\":\"TECHNIQUE\",\"motif\":\"Essai hors du profil Direction\"}")
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.error").value("RESERVE_DIRECTION"));
         decider(validateur, cas("rk-dg").getId(), "{\"action\":\"LIER\",\"employeId\":\"f8\",\"motif\":\"Fiche de la Directrice retrouvée\"}")
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.error").value("RESERVE_DIRECTION"));
+        assertThat(compte("rk-dg").getEmployeId()).isNull();
+        decider(jetonDirectrice(), cas("rk-dg").getId(), "{\"action\":\"LIER\",\"employeId\":\"f8\",\"motif\":\"Fiche de la Directrice retrouvée\"}")
                 .andExpect(status().isOk());
         assertThat(compte("rk-dg").getEmployeId()).isEqualTo("f8");
     }

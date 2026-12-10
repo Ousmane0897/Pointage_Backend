@@ -50,9 +50,11 @@ import java.util.Set;
  *       prénom, nom et poste relus dans la fiche ;</li>
  *   <li>{@code EXTERNE} : date de fin obligatoire, non passée (400) ;</li>
  *   <li>{@code TECHNIQUE} : compte sans personne derrière (1m pour son usage) ;</li>
- *   <li>garde-fous de 1g : pas sur son propre compte (403 {@code AUTO_MODIFICATION}) ; changer le
- *       type d'un compte qui porte DIRECTION, ADMIN ou un droit sensible est réservé à DIRECTION
- *       (403 {@code RESERVE_DIRECTION}) ; cas déjà tranché ou modifié entre-temps → 409.</li>
+ *   <li>garde-fous de 1g : pas sur son propre compte (403 {@code AUTO_MODIFICATION}) ; toute
+ *       décision sur un compte qui porte le profil DIRECTION ou ADMIN, quelle que soit l'action, est
+ *       réservée à un compte DIRECTION (403 {@code RESERVE_DIRECTION}, consigne du 10/12) ; changer
+ *       le type d'un compte qui porte un droit sensible aussi ; cas déjà tranché ou modifié
+ *       entre-temps → 409.</li>
  * </ul>
  */
 @Service
@@ -112,6 +114,7 @@ public class RapprochementComptesService {
             if (Objects.equals(auteur.compteId(), compte.getId())) {
                 throw GardeFouComptesException.autoModification();
             }
+            controlerCompteDirectionOuAdmin(auteur, compte);
             Compte avant = compte.toBuilder().build();
             String motif = d.motif().trim();
             switch (d.action()) {
@@ -171,6 +174,18 @@ public class RapprochementComptesService {
         });
         serviceDroits.invalider(decide.email());
         return lire(id);
+    }
+
+    /** Compte porteur du profil DIRECTION ou ADMIN : toute décision est réservée à DIRECTION. */
+    private void controlerCompteDirectionOuAdmin(DroitsEffectifs auteur, Compte compte) {
+        if (auteur.aLeProfil(Profil.DIRECTION) || compte.getProfilIds() == null || compte.getProfilIds().isEmpty()) {
+            return;
+        }
+        boolean directionOuAdmin = profilRepository.findAllById(compte.getProfilIds()).stream()
+                .anyMatch(p -> Profil.DIRECTION.equals(p.getCode()) || Profil.ADMIN.equals(p.getCode()));
+        if (directionOuAdmin) {
+            throw GardeFouComptesException.reserveDirection();
+        }
     }
 
     /** Changer le type d'un compte porteur d'un profil réservé (DIRECTION, ADMIN, sensible) : DIRECTION seule. */
