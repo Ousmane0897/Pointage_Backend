@@ -72,6 +72,21 @@ public class TerrainExceptionHandler {
     }
 
     /**
+     * Conflits de concurrence (lot 1 / 1d : {@code SiteClient} versionné) : verrou optimiste,
+     * transaction rejouée sans succès, doublon d'index unique. Sans ces entrées, le repli
+     * {@code Exception} renverrait 500.
+     */
+    @ExceptionHandler({org.springframework.dao.OptimisticLockingFailureException.class,
+            ConflitConcurrentException.class,
+            org.springframework.dao.DuplicateKeyException.class})
+    public ResponseEntity<Map<String, Object>> handleConflitConcurrence(Exception ex) {
+        String message = ex instanceof org.springframework.dao.DuplicateKeyException
+                ? "Cette valeur existe déjà."
+                : "La fiche a été modifiée entre-temps. Rechargez-la puis recommencez.";
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(body(message, HttpStatus.CONFLICT));
+    }
+
+    /**
      * Paramètres datés (lot 1 / 1c) : date passée 422, valeur invalide 422, doublon 409. Sans cette
      * entrée, le repli {@code Exception} renverrait 500.
      */

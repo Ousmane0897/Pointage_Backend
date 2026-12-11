@@ -19,5 +19,7 @@ public enum TypeEvenementAcces {
     REINITIALISATION_MOT_DE_PASSE,
     MODIFICATION_PROFIL,
     CREATION_PROFIL,
-    EXPORT
+    EXPORT,
+    /** Compte sans fiche tranché à l'écran de rapprochement (lot 1 / 1d) : lié, externe ou technique. */
+    RAPPROCHEMENT_COMPTE
 }

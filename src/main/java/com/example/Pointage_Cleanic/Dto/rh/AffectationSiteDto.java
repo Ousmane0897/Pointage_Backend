@@ -27,7 +27,16 @@ public class AffectationSiteDto {
      */
     private String id;
 
+    /**
+     * Site du référentiel (lot 1 / 1d) : à choisir dans {@code /api/referentiels/sites}. À défaut,
+     * {@link #site} est rattaché par son code ou son nom ; un libellé inconnu ou ambigu est refusé
+     * (400) sur une affectation en cours.
+     */
+    private String siteId;
+    /** Nom du site, réécrit par le serveur depuis le référentiel. */
     private String site;
+    /** Libellé d'avant 1d (lecture seule, ignoré en écriture). */
+    private String siteLibelleOrigine;
     private String horaireDebut;
     private String horaireFin;
 

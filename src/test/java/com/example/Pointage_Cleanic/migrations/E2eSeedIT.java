@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Jeu de départ des essais de bout en bout (profil {@code e2e}, ChangeUnits 9101/9102) : créé sur
+ * Jeu de départ des essais de bout en bout (profil {@code e2e}, ChangeUnits 9101/9102/9103) : créé sur
  * une base d'essai, refusé sur toute autre base, absent hors profil.
  */
 class E2eSeedIT {
@@ -92,6 +92,23 @@ class E2eSeedIT {
             }
             assertThat(db.getCollection("dossiers_employes").countDocuments(new Document("email", E2eComptesSeed.EMAIL_RECRUE)))
                     .as("fiche du Personnel sans compte").isEqualTo(1);
+
+            // 1d (9103) : migrations 0031, 0032 et 0034 rejouées sur le jeu
+            assertThat(executions(db, "9103-e2e-referentiels")).isEqualTo(1);
+            directrice = db.getCollection("comptes").find(new Document("identifiants.email", E2eComptesSeed.EMAIL_DIRECTRICE)).first();
+            assertThat(directrice.getString("employeId")).as("Directrice rattachée par e-mail").isEqualTo(E2eReferentielsSeed.DOSSIER_DIRECTRICE);
+            assertThat(directrice.getBoolean("aRelier")).isFalse();
+            assertThat(employeDe(db, "ancien.compta@e2e.pointic.test")).as("par matricule").isEqualTo("e2e-f-mat");
+            assertThat(employeDe(db, "fatou.ba@e2e.pointic.test")).as("par e-mail").isEqualTo("e2e-f-mail");
+            assertThat(employeDe(db, "chef.equipe@e2e.pointic.test")).as("par téléphone").isEqualTo("e2e-f-tel");
+            assertThat(aTraiter(db, "COMPTE")).containsExactlyInAnyOrder(
+                    "AUCUNE_FICHE", "AUCUNE_FICHE", "AUCUNE_FICHE", "AUCUNE_FICHE", "CRITERES_CONTRADICTOIRES", "FICHES_MULTIPLES");
+            assertThat(aTraiter(db, "DOUBLON_FICHE")).containsExactlyInAnyOrder("TELEPHONE_EN_DOUBLE", "DOUBLON_NOM_NAISSANCE");
+            assertThat(aTraiter(db, "FICHE_LEGACY")).containsExactlyInAnyOrder("RAPPROCHEMENT_FAIBLE", "ORPHELIN");
+            Document agent = db.getCollection("dossiers_employes").find(new Document("_id", E2eReferentielsSeed.DOSSIER_AGENT_1)).first();
+            assertThat(agent.getList("idsHistoriques", String.class)).containsExactly("employes_complet:e2e-leg-1");
+            assertThat(db.getCollection("terrain_alertes").countDocuments(new Document("niveauActuel", "DIRECTION_GENERALE"))).isEqualTo(1);
+            assertThat(db.getCollection("comptes").countDocuments(new Document("identifiants.email", E2eReferentielsSeed.EMAIL_RH))).isEqualTo(1);
         }
 
         assertThat(db.getCollection("sites_clients").countDocuments(new Document("code", E2eStockSeed.CODE_SITE)))
@@ -135,6 +152,17 @@ class E2eSeedIT {
         assertThat(executions(db, "9101-e2e-comptes")).isZero();
         assertThat(db.getCollection("comptes").countDocuments(
                 new Document("identifiants.email", E2eComptesSeed.EMAIL_DIRECTRICE))).isZero();
+    }
+
+    private static String employeDe(MongoDatabase db, String email) {
+        return db.getCollection("comptes").find(new Document("identifiants.email", email)).first().getString("employeId");
+    }
+
+    private static List<String> aTraiter(MongoDatabase db, String nature) {
+        List<String> motifs = new ArrayList<>();
+        db.getCollection("rapprochements").find(new Document("nature", nature).append("statut", "A_TRAITER"))
+                .forEach(d -> motifs.add(d.getString("motif")));
+        return motifs;
     }
 
     private static List<String> codesProfils(MongoDatabase db, Document compte) {

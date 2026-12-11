@@ -1,5 +1,9 @@
 package com.example.Pointage_Cleanic.migrations;
 
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import com.example.Pointage_Cleanic.entities.rh.AffectationSite;
 import com.example.Pointage_Cleanic.entities.rh.DossierEmploye;
 import com.example.Pointage_Cleanic.repositories.rh.DossierEmployeRepository;
@@ -30,6 +34,7 @@ import java.util.List;
 public class AffectationSiteBackfillMigration {
 
     private final DossierEmployeRepository dossierEmployeRepository;
+    private final MongoTemplate mongoTemplate;
 
     public void executer() {
         List<DossierEmploye> tous = dossierEmployeRepository.findAll();
@@ -65,7 +70,10 @@ public class AffectationSiteBackfillMigration {
             }
 
             if (modifie) {
-                dossierEmployeRepository.save(dossier);
+                // Mise à jour du seul champ, pas save() : depuis 1d la fiche porte @Version, et une
+                // fiche d'avant la 0031 (sans version) serait prise pour une nouvelle → doublon d'_id.
+                mongoTemplate.updateFirst(Query.query(Criteria.where("_id").is(dossier.getId())),
+                        Update.update("affectations", dossier.getAffectations()), DossierEmploye.class);
             }
         }
         if (backfilled > 0 || propages > 0) {

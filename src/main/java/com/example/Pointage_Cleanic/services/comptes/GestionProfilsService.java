@@ -229,8 +229,8 @@ public class GestionProfilsService {
         if (sensibles == null || sensibles.isEmpty()) {
             return EnumSet.noneOf(DroitSensible.class);
         }
-        if (sensibles.contains(DroitSensible.SANTE)) {
-            throw new IllegalArgumentException("Les données de santé suivent une règle fixe : non cochables.");
+        if (sensibles.stream().anyMatch(d -> !d.cochable())) {
+            throw new IllegalArgumentException("Les données de santé et les coordonnées suivent une règle fixe : non cochables.");
         }
         if (nature == NatureProfil.TECHNIQUE) {
             throw new IllegalArgumentException("Un profil technique n'a aucun droit sensible.");

@@ -32,6 +32,9 @@ class DossierEmployeBulkImportControllerTest {
 
     @Autowired MockMvc mockMvc;
 
+    @MockBean
+    private java.time.Clock clock;
+
     @MockBean DossierEmployeService service;
 
     @MockBean MyUserDetailsService myUserDetailsService;

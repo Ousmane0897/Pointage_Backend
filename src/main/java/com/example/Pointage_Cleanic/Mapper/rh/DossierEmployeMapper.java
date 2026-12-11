@@ -20,6 +20,9 @@ public interface DossierEmployeMapper {
     // Posées serveur (DossierEmployeService.horodaterCode), jamais acceptées du client.
     @Mapping(target = "dateCreationAgentId", ignore = true)
     @Mapping(target = "dateCreationAgentIdEstimee", ignore = true)
+    @Mapping(target = "telephoneOrigine", ignore = true)
+    @Mapping(target = "idsHistoriques", ignore = true)
+    @Mapping(target = "version", ignore = true)
     DossierEmploye toEntity(DossierEmployeDto dto);
 
     @Mapping(target = "photoUrl", ignore = true)
@@ -37,12 +40,17 @@ public interface DossierEmployeMapper {
     @Mapping(target = "enfants", ignore = true)
     @Mapping(target = "dateCreationAgentId", ignore = true)
     @Mapping(target = "dateCreationAgentIdEstimee", ignore = true)
+    @Mapping(target = "telephoneOrigine", ignore = true)
+    @Mapping(target = "idsHistoriques", ignore = true)
+    @Mapping(target = "version", ignore = true)
     void updateEntityFromDto(DossierEmployeDto dto, @MappingTarget DossierEmploye entity);
 
     ContactUrgence toEntity(ContactUrgenceDto dto);
 
     ContactUrgenceDto toDto(ContactUrgence entity);
 
+    /** {@code siteLibelleOrigine} : posé par la migration 0030 seulement, recopié par le service. */
+    @Mapping(target = "siteLibelleOrigine", ignore = true)
     AffectationSite toEntity(AffectationSiteDto dto);
 
     AffectationSiteDto toDto(AffectationSite entity);

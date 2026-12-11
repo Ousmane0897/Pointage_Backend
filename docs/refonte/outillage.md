@@ -104,6 +104,11 @@ D'où trois écarts avec la demande (« bootRun », « ng serve ») :
 - le backend tourne avec `-Xmx640m` ;
 - le front est un build statique, et `ng serve` n'est utilisé que s'il tourne déjà (`npm run e2e:serve`).
 
+**Mise à jour 1d (10/12/2026)** : une suite complète du backend a été arrêtée par manque de mémoire (1,1 Go libre). Réglages rendus explicites, sans changer le comportement des tests :
+- `build.gradle`, bloc `test` : `maxParallelForks = 1` (inchangé) et `maxHeapSize = '512m'`, le défaut de Gradle 8 sous lequel les 1 203 tests passent. Plus prudent que 1 Go, qui n'était pas nécessaire ;
+- `gradle.properties` (nouveau) : `org.gradle.jvmargs=-Xmx512m -XX:MaxMetaspaceSize=384m`, défaut du démon rendu explicite ;
+- après chaque suite : `./gradlew --stop` pour rendre la mémoire du démon.
+
 ## 3. CI GitHub Actions
 
 | Dépôt | Workflow | Déclencheur | Jobs |

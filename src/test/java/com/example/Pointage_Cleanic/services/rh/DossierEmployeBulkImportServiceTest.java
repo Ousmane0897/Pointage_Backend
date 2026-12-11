@@ -62,7 +62,8 @@ class DossierEmployeBulkImportServiceTest {
                 com.example.Pointage_Cleanic.security.DoublesDroits.perimetreNeutre(), mongoTemplate,
                 Clock.fixed(LocalDate.of(2026, 9, 4).atStartOfDay(ZoneId.of("Africa/Dakar"))
                         .toInstant(), ZoneId.of("Africa/Dakar")),
-                null, null, com.example.Pointage_Cleanic.services.parametres.ParametresDeTest.defauts().service());
+                null, null, com.example.Pointage_Cleanic.services.parametres.ParametresDeTest.defauts().service(),
+                com.example.Pointage_Cleanic.services.referentiels.ResolutionSitesDeTest.toutRattacher());
 
         // Mapper mock : copie les champs du DTO vers l'entité (suffisant pour valider le flux).
         when(mapper.toEntity(any(com.example.Pointage_Cleanic.Dto.rh.DossierEmployeDto.class)))
@@ -281,7 +282,8 @@ class DossierEmployeBulkImportServiceTest {
                 com.example.Pointage_Cleanic.security.DoublesDroits.perimetreNeutre(), mongoTemplate,
                 Clock.fixed(LocalDate.of(2026, 9, 4).atStartOfDay(ZoneId.of("Africa/Dakar")).toInstant(),
                         ZoneId.of("Africa/Dakar")),
-                null, null, com.example.Pointage_Cleanic.services.parametres.ParametresDeTest.defauts().fixer("rh.import.bulkMaxSize", 5).service());
+                null, null, com.example.Pointage_Cleanic.services.parametres.ParametresDeTest.defauts().fixer("rh.import.bulkMaxSize", 5).service(),
+                com.example.Pointage_Cleanic.services.referentiels.ResolutionSitesDeTest.toutRattacher());
         List<DossierEmployeBulkLigneDto> lignes = new ArrayList<>();
         for (int i = 0; i < 6; i++) lignes.add(ligneValide("M" + i));
         DossierEmployeBulkImportRequest req =

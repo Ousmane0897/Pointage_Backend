@@ -66,6 +66,12 @@ public class SiteClientDto {
     private Integer nombreMaxEmployes;
 
     private boolean actif;
+    /** Lecture seule : posé par {@code POST /{id}/desactiver}. */
+    private String motifDesactivation;
+    private String clientId;
+    private String contratClientId;
+    /** Fiche du Personnel du superviseur. */
+    private String superviseurId;
 
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

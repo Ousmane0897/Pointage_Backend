@@ -168,13 +168,16 @@ class MigrationsIT {
             // Format courant des comptes depuis 1g : collection comptes (login et utilisateur archivées).
             mongo.insert(new Document("identifiants", new Document("email", "rh@exemple.invalid"))
                     .append("type", "INTERNE").append("actif", true).append("profilIds", List.of()), "comptes");
+            // Format courant des sites et des affectations depuis 1d : version posée, siteId.
+            String plateau = mongo.insert(com.example.Pointage_Cleanic.entities.terrain.SiteClient.builder()
+                    .code("PLT").nom("Plateau").actif(true).build()).getId();
             mongo.insert(DossierEmploye.builder()
                     .matricule("M-001").nom("Diop").prenom("Awa")
                     .agentId("1234").dateCreationAgentId(LocalDateTime.of(2026, 1, 5, 8, 0))
                     .dateCreationAgentIdEstimee(false)
                     .dateEmbauche(LocalDate.of(2025, 3, 1)).joursTravail("LUN_VEN")
                     .siteAffecte("Plateau")
-                    .affectations(List.of(AffectationSite.builder().id("aff-1").site("Plateau")
+                    .affectations(List.of(AffectationSite.builder().id("aff-1").site("Plateau").siteId(plateau)
                             .joursTravail("LUN_VEN").dateEntree(LocalDate.of(2025, 3, 1)).build()))
                     .build());
             mongo.insert(new Document("statut", "EN_ATTENTE_RH")

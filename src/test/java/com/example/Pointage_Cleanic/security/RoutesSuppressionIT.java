@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *   <li>{@link #EN_SURSIS} : routes existantes, chacune avec la sous-branche qui la retirera.
  *       La liste ne peut que diminuer : une nouvelle route DELETE fait échouer ce test.</li>
  * </ul>
- * Les routes retirées en 1b (bons et inventaires de stock) et en 1c (jours fériés) sont vérifiées absentes.
+ * Les routes retirées en 1b (bons et inventaires de stock), en 1c (jours fériés) et en 1d (sites) sont vérifiées absentes.
  */
 class RoutesSuppressionIT extends SecuriteITBase {
 
@@ -33,9 +33,7 @@ class RoutesSuppressionIT extends SecuriteITBase {
     /** Route → sous-branche qui la retirera (désactivation, annulation tracée ou pièce jointe). */
     static final Map<String, String> EN_SURSIS = Map.ofEntries(
             // 1d — référentiels employé et site
-            entry("DELETE /api/employe-complet/by-agent/{agentId}", "1d"),
             entry("DELETE /api/gestion-personnel/employes/{id}", "1d"),
-            entry("DELETE /api/terrain/sites-clients/{id}", "1d"),
             // 1e — référentiel article unique
             entry("DELETE /api/stock/produits/{id}", "1e"),
             entry("DELETE /api/stock/categories/{id}", "1e"),
@@ -46,7 +44,6 @@ class RoutesSuppressionIT extends SecuriteITBase {
             // 1f — grille des salaires
             entry("DELETE /api/paie/grille-salariale/{id}", "1f"),
             // 1i — fichiers et pièces jointes
-            entry("DELETE /api/employe-complet/{id}/contrat", "1i"),
             entry("DELETE /api/gestion-personnel/contrats/{id}/fichier", "1i"),
             entry("DELETE /api/production-chimie/stock-chimie/matieres-premieres/{id}/fiche-securite", "1i"),
             // Pièces et paramètres des modules métier, portés sur le modèle pièce dans le lot de
@@ -73,7 +70,7 @@ class RoutesSuppressionIT extends SecuriteITBase {
             entry("DELETE /api/stock/plafonds/{id}", "lot 3")
     );
 
-    /** Retirées en 1b et en 1c : elles ne doivent pas réapparaître. */
+    /** Retirées en 1b, 1c et 1d : elles ne doivent pas réapparaître. */
     private static final Set<String> RETIREES = Set.of(
             "DELETE /api/stock/bons-entree/{id}",
             "DELETE /api/stock/bons-sortie/{id}",
@@ -82,7 +79,12 @@ class RoutesSuppressionIT extends SecuriteITBase {
             "POST /api/stock/bons-sortie/{id}/suppression-definitive",
             "POST /api/stock/inventaires/{id}/suppression-definitive",
             // Retirée en 1c : un jour férié s'annule (POST /{id}/annuler {motif}).
-            "DELETE /api/temps-presences/jours-feries/{id}"
+            "DELETE /api/temps-presences/jours-feries/{id}",
+            // Retirée en 1d : un site se désactive (POST /{id}/desactiver {motif}).
+            "DELETE /api/terrain/sites-clients/{id}",
+            // Retirées en 1d avec le module EmployeComplet (rapproché puis archivé, 0032 / 0033).
+            "DELETE /api/employe-complet/by-agent/{agentId}",
+            "DELETE /api/employe-complet/{id}/contrat"
     );
 
     @Autowired

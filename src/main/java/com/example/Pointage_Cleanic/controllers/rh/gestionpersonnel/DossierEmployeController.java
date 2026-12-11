@@ -7,7 +7,7 @@ import com.example.Pointage_Cleanic.security.DroitsExpr;
 import com.example.Pointage_Cleanic.Dto.rh.DossierEmployeBulkImportRequest;
 import com.example.Pointage_Cleanic.Dto.rh.DossierEmployeBulkImportResponse;
 import com.example.Pointage_Cleanic.Dto.rh.DossierEmployeDto;
-import com.example.Pointage_Cleanic.Dto.rh.DossierEmployeResumeDto;
+import com.example.Pointage_Cleanic.Dto.referentiels.IdentiteEmployeDto;
 import com.example.Pointage_Cleanic.Dto.rh.DossierEmployeStatutRequest;
 import com.example.Pointage_Cleanic.Enum.StrategieErreursImport;
 import com.example.Pointage_Cleanic.services.rh.DossierEmployeService;
@@ -33,8 +33,14 @@ public class DossierEmployeController {
     private final DossierEmployeService service;
     private final ObjectMapper objectMapper;
     private final Droits droits;
+    private final java.time.Clock clock;
 
-    /** Sans {@code rh.dossierEmploye}, un lecteur du référentiel ne reçoit que la vue réduite. */
+    /**
+     * Sans {@code rh.dossierEmploye}, un lecteur du référentiel ne reçoit que la projection d'identité
+     * ({@link IdentiteEmployeDto}, lot 1 / 1d), coordonnées masquées par la règle fixe. Les autres
+     * modules lisent désormais {@code /api/referentiels/employes} ; cette route reste ouverte en
+     * lecture pour les écrans RH des sous-modules (congés, absences…) sans {@code rh.dossierEmploye}.
+     */
     private boolean vueComplete() {
         return droits.peut("rh.dossierEmploye");
     }
@@ -51,14 +57,14 @@ public class DossierEmployeController {
             @RequestParam(required = false) String statut
     ) {
         Page<DossierEmployeDto> resultat = service.list(page, size, q, departement, site, poste, statut);
-        return ResponseEntity.ok(vueComplete() ? resultat : resultat.map(DossierEmployeResumeDto::de));
+        return ResponseEntity.ok(vueComplete() ? resultat : resultat.map(d -> IdentiteEmployeDto.de(d, java.time.LocalDate.now(clock))));
     }
 
     @PreAuthorize(DroitsExpr.REFERENTIEL)
     @GetMapping("/{id}")
     public ResponseEntity<?> getById(@PathVariable String id) {
         DossierEmployeDto dossier = service.getById(id);
-        return ResponseEntity.ok(vueComplete() ? dossier : DossierEmployeResumeDto.de(dossier));
+        return ResponseEntity.ok(vueComplete() ? dossier : IdentiteEmployeDto.de(dossier, java.time.LocalDate.now(clock)));
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

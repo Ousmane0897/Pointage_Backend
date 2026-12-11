@@ -27,7 +27,11 @@ import java.util.function.Supplier;
  *   <li>aucun utilisateur authentifié (tâche planifiée, outbox) : rien n'est masqué ;</li>
  *   <li>champ {@code @Sensible(SALAIRES)}… : visible si le compte a au moins un des droits cités ;</li>
  *   <li>{@code SANTE} : visible avec {@code rh.absences} en lecture, ou par la personne concernée
- *       (propriété {@code employeId} de l'objet égale à celle du compte).</li>
+ *       (propriété {@code employeId} de l'objet égale à celle du compte) ;</li>
+ *   <li>{@code COORDONNEES} (lot 1 / 1d, décision du 09/12) : visibles avec {@code rh.dossierEmploye}
+ *       en lecture, par la personne, par son supérieur hiérarchique, ou par un compte qui a un
+ *       {@code terrain.*} en lecture et dont le périmètre couvre un site de l'employé (vide = tous) ;
+ *       l'objet décrit la personne ({@link CoordonneesPersonne}).</li>
  * </ul>
  */
 public final class MasquageSensible {
@@ -75,6 +79,10 @@ public final class MasquageSensible {
                 if (effectifs.get().a("rh.absences", NiveauDroit.LECTURE) || concerneLeCompte(bean, effectifs.get())) {
                     return true;
                 }
+            } else if (r == DroitSensible.COORDONNEES) {
+                if (coordonneesVisibles(bean, effectifs.get())) {
+                    return true;
+                }
             } else if (effectifs.get().sensible(r)) {
                 return true;
             }
@@ -94,6 +102,24 @@ public final class MasquageSensible {
             }
         });
         return l;
+    }
+
+    /** Règle fixe des coordonnées : RH, la personne, son supérieur, Terrain dont le périmètre couvre un de ses sites. */
+    static boolean coordonneesVisibles(Object bean, DroitsEffectifs d) {
+        if (d.a("rh.dossierEmploye", NiveauDroit.LECTURE)) {
+            return true;
+        }
+        if (!(bean instanceof CoordonneesPersonne p)) {
+            return false;
+        }
+        if (d.employeId() != null && (d.employeId().equals(p.personneId()) || d.employeId().equals(p.superieurDeLaPersonne()))) {
+            return true;
+        }
+        if (!d.aDansLeModule("terrain", NiveauDroit.LECTURE)) {
+            return false;
+        }
+        List<String> sites = p.sitesDeLaPersonne();
+        return d.siteIds() == null || d.siteIds().isEmpty() || sites.stream().anyMatch(d.siteIds()::contains);
     }
 
     private static boolean concerneLeCompte(Object bean, DroitsEffectifs d) {

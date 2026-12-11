@@ -63,6 +63,20 @@ class MigrationDroitsIT extends SecuriteITBase {
             Map.entry("DELETE /api/temps-presences/absences/{id}|exploitation@migration.test", SANTE_ECRITURE),
             Map.entry("POST /api/temps-presences/absences/{id}/justificatif|exploitation@migration.test", SANTE_ECRITURE));
 
+    /**
+     * Routes retirées après 1g et remplacées (rien ne se supprime) : la route de remplacement doit
+     * donner, compte par compte, la même décision que l'ancienne (lot 1 / 1d).
+     */
+    static final Map<String, String> ROUTES_REMPLACEES = Map.ofEntries(
+            Map.entry("DELETE /api/terrain/sites-clients/{id}", "POST /api/terrain/sites-clients/{id}/desactiver"));
+
+    /**
+     * Module retiré sans remplacement route pour route (lot 1 / 1d, conception : suppression du
+     * module {@code EmployeComplet}) : ses données sont rapprochées des fiches du Personnel (0032)
+     * puis archivées (0033), servies par {@code /api/gestion-personnel/employes}.
+     */
+    static final String MODULE_SUPPRIME_1D = " /api/employe-complet";
+
     @Autowired ApplicationContext contexte;
     @Autowired ComptesMigration migration;
     @Autowired ArchivageComptesMigration archivage;
@@ -124,6 +138,22 @@ class MigrationDroitsIT extends SecuriteITBase {
         }
         // Une route disparue n'était ouverte qu'à la Directrice (gestion des comptes, remplacée).
         for (String route : routesDisparues) {
+            if (route.contains(MODULE_SUPPRIME_1D)) {
+                continue;
+            }
+            String remplacante = ROUTES_REMPLACEES.get(route);
+            if (remplacante != null) {
+                assertThat(apres.routes()).as("route de remplacement de " + route).containsKey(remplacante);
+                for (String email : comptes) {
+                    decisionsRoutes++;
+                    boolean a = avant.effective(route, email);
+                    boolean b = apres.effective(remplacante, email);
+                    if (a != b) {
+                        classer(route + " → " + remplacante + "|" + email, "avant " + a + ", après " + b, ecarts, admis);
+                    }
+                }
+                continue;
+            }
             for (String email : comptes) {
                 if (avant.effective(route, email)) {
                     ecarts.add(route + "|" + email + " : route disparue alors qu'elle était ouverte");
@@ -182,6 +212,27 @@ class MigrationDroitsIT extends SecuriteITBase {
                 profil(Profil.DIRECTION).getId(), profil(Profil.ADMIN).getId());
         assertThat(mongoTemplate.exists(new Query(Criteria.where("code").is("MIGRE-SUPERADMIN")), Profil.class))
                 .as("aucun profil transitoire").isFalse();
+    }
+
+    /**
+     * Décision du 10/12 : tous les comptes migrés, Directrice comprise, choisissent un nouveau mot
+     * de passe à leur première connexion en V3, même ceux qui portaient {@code mustChangePassword =
+     * false} avant (le jeu en contient).
+     */
+    @Test
+    void tous_les_comptes_migres_doivent_changer_leur_mot_de_passe() {
+        assertThat(JeuComptesAvant.comptes()).as("le jeu contient des comptes à false").isNotEmpty();
+        for (CompteAvant c : JeuComptesAvant.comptes()) {
+            Compte compte = mongoTemplate.findById(c.id(), Compte.class);
+            assertThat(compte.isMustChangePassword()).as(c.email()).isTrue();
+        }
+        assertThat(mongoTemplate.findOne(new Query(Criteria.where("identifiants.email").is(DIRECTRICE)), Compte.class)
+                .isMustChangePassword()).as("Directrice comprise").isTrue();
+        Document rapport = mongoTemplate.findOne(new Query(Criteria.where("migrationId").is(ComptesMigration.ID))
+                .with(org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "le")),
+                Document.class, "migration_rapports");
+        Document comptages = rapport.get("comptages", Document.class);
+        assertThat(comptages.getInteger("motDePasseAChanger")).isEqualTo(comptages.getInteger("comptesCrees"));
     }
 
     @Test

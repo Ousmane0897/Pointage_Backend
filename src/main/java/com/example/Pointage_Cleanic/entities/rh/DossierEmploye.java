@@ -101,7 +101,22 @@ public class DossierEmploye {
     private String joursTravail;
 
     // Contacts
+    /**
+     * Téléphone au format E.164 {@code +221…} (lot 1 / 1d, décision du 09/12), unique entre les
+     * fiches (index {@code telephone_unique}). Normalisé à l'écriture par le service.
+     */
     private String telephone;
+    /**
+     * Valeur d'avant 1d que la migration 0031 n'a pas pu garder dans {@link #telephone} : format non
+     * reconnu, ou numéro porté par plusieurs fiches. À traiter par la RH (et avant la connexion des
+     * agents par téléphone, 1m). Jamais écrit par le client.
+     */
+    private String telephoneOrigine;
+    /** Ids des fiches legacy rapprochées de cette fiche (migration 0032, conception §3.1). */
+    private List<String> idsHistoriques;
+    /** Verrou optimiste (lot 1 / 1d) : posé à 0 sur l'existant par la migration 0031. */
+    @org.springframework.data.annotation.Version
+    private Long version;
 
     // Indexé (non unique) : sert de jointure entre le compte de connexion
     // — l'email est le subject du JWT — et le dossier employé, cf. CongeIdentiteService.

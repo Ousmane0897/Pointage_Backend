@@ -49,6 +49,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collections;
+import com.example.Pointage_Cleanic.entities.terrain.SiteClient;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -81,6 +82,9 @@ public class DossierEmployeService {
 
     /** Paramètres datés (lot 1 / 1c) : taille maximale d'un import en masse ({@code rh.import.bulkMaxSize}). */
     private final ParametreService parametres;
+
+    /** Référentiel site (lot 1 / 1d, §3.2) : rattachement des affectations par {@code siteId}. */
+    private final com.example.Pointage_Cleanic.services.referentiels.ResolutionSites resolutionSites;
 
     /** Borne de garde sur la taille du sous-document enfants. */
     private static final int MAX_ENFANTS = 20;
@@ -135,7 +139,7 @@ public class DossierEmployeService {
 
     public DossierEmployeDto getById(String id) {
         DossierEmploye d = requireById(id);
-        if (!perimetre.employeVisible(d.getSiteAffecte())) {
+        if (!perimetre.employeVisible(d)) {
             throw new ResourceNotFoundException("Dossier employé introuvable : " + id);
         }
         return toDtoWithUrl(d);
@@ -162,6 +166,7 @@ public class DossierEmployeService {
         DossierEmploye entity = mapper.toEntity(dto);
         horodaterCode(entity);
         nettoyerChampsOptionnels(entity);
+        normaliserTelephone(entity);
         appliquerAffectations(entity, dto);
         appliquerEnfants(entity, dto);
 
@@ -207,6 +212,7 @@ public class DossierEmployeService {
         validerCoherenceDureeEssai(existing.getStatut(), existing.getDureeEssaiMois());
         validerCoherenceNombreEnfants(existing.getSituationMatrimoniale(), existing.getNombreEnfants());
         nettoyerChampsOptionnels(existing);
+        normaliserTelephone(existing);
         // ⚠ Ici, et ici seulement, l'ancienne liste (le mapper l'ignore) et la
         // nouvelle coexistent : c'est le seul point où la perte est détectable.
         verifierAffectationsClosesConservees(existing.getAffectations(), dto.getAffectations());
@@ -434,6 +440,32 @@ public class DossierEmployeService {
         }
     }
 
+    /**
+     * Téléphone au format E.164 {@code +221…} (lot 1 / 1d, décision du 09/12) : vide = aucun ; format
+     * non reconnu = 400 ; numéro déjà porté par une autre fiche = 409 (index {@code telephone_unique}).
+     */
+    private void normaliserTelephone(DossierEmploye d) {
+        String brut = d.getTelephone();
+        var t = com.example.Pointage_Cleanic.migrations.rapprochement.Normalisation.telephone(brut);
+        switch (t.etat()) {
+            case VIDE -> d.setTelephone(null);
+            case NON_NORMALISABLE -> throw new IllegalArgumentException(MESSAGE_TELEPHONE_INVALIDE);
+            case NORMALISE -> {
+                d.setTelephone(t.valeur());
+                Query autre = Query.query(Criteria.where("telephone").is(t.valeur()));
+                if (d.getId() != null) {
+                    autre.addCriteria(Criteria.where("_id").ne(d.getId()));
+                }
+                if (mongoTemplate.exists(autre, DossierEmploye.class)) {
+                    throw new EmployeAlreadyExistsException("Ce numéro de téléphone est déjà celui d'une autre fiche du Personnel.");
+                }
+            }
+        }
+    }
+
+    private static final String MESSAGE_TELEPHONE_INVALIDE = "Téléphone invalide : 9 chiffres commençant par 7 ou 3, "
+            + "éventuellement précédés de +221 ou 00221.";
+
     private void nettoyerChampsOptionnels(DossierEmploye d) {
         if (d.getStatut() != StatutDossierEmploye.EN_PERIODE_ESSAI) {
             d.setDureeEssaiMois(null);
@@ -462,6 +494,7 @@ public class DossierEmployeService {
      * </ul>
      */
     private void appliquerAffectations(DossierEmploye entity, DossierEmployeDto dto) {
+        List<AffectationSite> precedentes = entity.getAffectations() == null ? List.of() : List.copyOf(entity.getAffectations());
         List<AffectationSiteDto> aff = dto.getAffectations();
         if (aff != null && !aff.isEmpty()) {
             aff.forEach(this::validerAffectation);
@@ -480,12 +513,65 @@ public class DossierEmployeService {
         // que MapStruct a recopié. Les affectations dérivées de `siteAffecte` en
         // reçoivent un ici plutôt que dans SiteAffecteUtils, qui doit rester pure.
         AffectationSiteUtils.assurerIds(entity.getAffectations());
+        // Lot 1 / 1d (§3.2) : chaque affectation désigne un site du référentiel ; siteAffecte est
+        // dérivé de leurs noms officiels, y compris dans la branche rétro-compatible.
+        rattacherSites(entity.getAffectations(), precedentes);
+        entity.setSiteAffecte(deriverSiteAffecte(entity.getAffectations()));
         // Après la dérivation de `siteAffecte` : la canonicalisation ne touche qu'au rythme,
         // jamais au site, l'ordre entre les deux est donc indifférent — mais elle doit voir
         // TOUTES les affectations, y compris celles dérivées de la branche rétro-compat.
         if (entity.getAffectations() != null) {
             entity.getAffectations().forEach(this::canonicaliserJoursSemaine);
         }
+    }
+
+    /**
+     * Rattache chaque affectation à un site du référentiel (lot 1 / 1d, D8, conception §3.2) :
+     * <ul>
+     *   <li>{@code siteId} fourni : le site doit exister (400 sinon) ;</li>
+     *   <li>sinon, le libellé est rattaché par code puis nom normalisés
+     *       ({@link com.example.Pointage_Cleanic.services.referentiels.ResolutionSites}) ;</li>
+     *   <li>libellé inconnu ou ambigu : refusé (400) sur une affectation en cours ; accepté tel
+     *       quel, sans {@code siteId}, sur une affectation close (historique d'un site disparu).</li>
+     * </ul>
+     * Le libellé devient le nom officiel du site. {@code siteLibelleOrigine} (posé par la
+     * migration 0030) est conservé d'une écriture à l'autre par l'id de ligne.
+     */
+    private void rattacherSites(List<AffectationSite> affectations, List<AffectationSite> precedentes) {
+        if (affectations == null) {
+            return;
+        }
+        Map<String, String> origines = new HashMap<>();
+        precedentes.stream().filter(a -> a != null && a.getId() != null && a.getSiteLibelleOrigine() != null)
+                .forEach(a -> origines.put(a.getId(), a.getSiteLibelleOrigine()));
+        LocalDate aujourdhui = LocalDate.now(clock);
+        for (AffectationSite a : affectations) {
+            if (a == null) {
+                continue;
+            }
+            a.setSiteLibelleOrigine(a.getId() == null ? null : origines.get(a.getId()));
+            if (a.getSiteId() != null && !a.getSiteId().isBlank()) {
+                SiteClient site = resolutionSites.parId(a.getSiteId()).orElseThrow(() ->
+                        new IllegalArgumentException("Site inconnu dans le référentiel : " + a.getSiteId()));
+                a.setSite(site.getNom());
+                continue;
+            }
+            a.setSiteId(null);
+            var r = resolutionSites.resoudre(a.getSite());
+            if (r.etat() == com.example.Pointage_Cleanic.services.referentiels.ResolutionSites.Etat.RATTACHE) {
+                a.setSiteId(r.site().getId());
+                a.setSite(r.site().getNom());
+            } else if (a.getDateSortie() == null || !a.getDateSortie().isBefore(aujourdhui)) {
+                throw new IllegalArgumentException(messageSiteNonRattache(a.getSite(), r.etat()));
+            }
+        }
+    }
+
+    private static String messageSiteNonRattache(String libelle,
+                                                 com.example.Pointage_Cleanic.services.referentiels.ResolutionSites.Etat etat) {
+        return etat == com.example.Pointage_Cleanic.services.referentiels.ResolutionSites.Etat.AMBIGU
+                ? "Plusieurs sites correspondent à « " + libelle + " » : choisissez le site dans la liste."
+                : "Site « " + libelle + " » introuvable dans le référentiel des sites : choisissez-le dans la liste.";
     }
 
     /**
@@ -596,7 +682,10 @@ public class DossierEmployeService {
     }
 
     private void validerAffectation(AffectationSiteDto affectation) {
-        if (affectation == null || affectation.getSite() == null || affectation.getSite().isBlank()) {
+        // Lot 1 / 1d : le site se désigne par son siteId (liste du référentiel) ; le libellé seul reste
+        // accepté des anciens clients et rattaché par rattacherSites.
+        boolean sansSiteId = affectation == null || affectation.getSiteId() == null || affectation.getSiteId().isBlank();
+        if (affectation == null || (sansSiteId && (affectation.getSite() == null || affectation.getSite().isBlank()))) {
             throw new IllegalArgumentException("Le site de l'affectation est obligatoire");
         }
         String debut = affectation.getHoraireDebut();
@@ -755,6 +844,10 @@ public class DossierEmployeService {
         Map<Integer, String> supInternesAResoudre = new HashMap<>();
         detecterCyclesSuperieurs(lignes, errorsByLine, superieursBaseParMatricule, supInternesAResoudre);
 
+        // Passe 5 (lot 1 / 1d, §3.2) : chaque site importé doit désigner un site du référentiel.
+        detecterSitesNonRattaches(lignes, errorsByLine);
+        detecterTelephones(lignes, errorsByLine);
+
         // Sélection des lignes valides (sans erreur).
         List<Integer> indicesValides = new ArrayList<>();
         for (int i = 0; i < total; i++) {
@@ -797,6 +890,8 @@ public class DossierEmployeService {
                 entity.setSuperieurHierarchiqueNom(buildNomComplet(sup.getNom(), sup.getPrenom()));
             }
             nettoyerChampsOptionnels(entity);
+            entity.setTelephone(com.example.Pointage_Cleanic.migrations.rapprochement.Normalisation
+                    .telephone(entity.getTelephone()).valeur());
             // Import bulk : pas de gestion des horaires (comme la photo). Les
             // affectations sont dérivées du siteAffecte importé (sites sans
             // horaires) pour rester cohérent avec le CRUD unitaire.
@@ -805,6 +900,8 @@ public class DossierEmployeService {
             // Troisième point de création d'affectations (avec appliquerAffectations et
             // le backfill) : leur poser un id ici évite d'attendre le prochain démarrage.
             AffectationSiteUtils.assurerIds(entity.getAffectations());
+            rattacherSites(entity.getAffectations(), List.of());
+            entity.setSiteAffecte(deriverSiteAffecte(entity.getAffectations()));
             aInserer.add(entity);
         }
 
@@ -872,6 +969,49 @@ public class DossierEmployeService {
             throw new IllegalArgumentException(
                     "Taille du batch supérieure à la limite autorisée : "
                             + request.employes().size() + " > " + bulkMaxSize);
+        }
+    }
+
+    /** Lot 1 / 1d : téléphone reconnu, et unique dans le fichier comme en base. */
+    private void detecterTelephones(List<DossierEmployeBulkLigneDto> lignes,
+                                    Map<Integer, List<DossierEmployeImportError>> errorsByLine) {
+        Map<String, Integer> vus = new HashMap<>();
+        for (int i = 0; i < lignes.size(); i++) {
+            DossierEmployeBulkLigneDto dto = lignes.get(i);
+            if (dto == null) {
+                continue;
+            }
+            var t = com.example.Pointage_Cleanic.migrations.rapprochement.Normalisation.telephone(dto.getTelephone());
+            if (t.etat() == com.example.Pointage_Cleanic.migrations.rapprochement.Normalisation.EtatTelephone.NON_NORMALISABLE) {
+                errorsByLine.get(i).add(new DossierEmployeImportError(i, dto.getMatricule(), "telephone",
+                        "TELEPHONE_INVALIDE", MESSAGE_TELEPHONE_INVALIDE));
+            } else if (t.valeur() != null) {
+                boolean doublon = vus.putIfAbsent(t.valeur(), i) != null
+                        || mongoTemplate.exists(Query.query(Criteria.where("telephone").is(t.valeur())), DossierEmploye.class);
+                if (doublon) {
+                    errorsByLine.get(i).add(new DossierEmployeImportError(i, dto.getMatricule(), "telephone",
+                            "TELEPHONE_DEJA_UTILISE", "Ce numéro de téléphone est déjà celui d'une autre fiche."));
+                }
+            }
+        }
+    }
+
+    private void detecterSitesNonRattaches(List<DossierEmployeBulkLigneDto> lignes,
+                                           Map<Integer, List<DossierEmployeImportError>> errorsByLine) {
+        for (int i = 0; i < lignes.size(); i++) {
+            DossierEmployeBulkLigneDto dto = lignes.get(i);
+            if (dto == null) {
+                continue;
+            }
+            for (String libelle : SiteAffecteUtils.decouper(dto.getSiteAffecte())) {
+                var r = resolutionSites.resoudre(libelle);
+                if (r.etat() != com.example.Pointage_Cleanic.services.referentiels.ResolutionSites.Etat.RATTACHE) {
+                    errorsByLine.get(i).add(new DossierEmployeImportError(i, dto.getMatricule(), "siteAffecte",
+                            r.etat() == com.example.Pointage_Cleanic.services.referentiels.ResolutionSites.Etat.AMBIGU
+                                    ? "SITE_AMBIGU" : "SITE_INCONNU",
+                            messageSiteNonRattache(libelle, r.etat())));
+                }
+            }
         }
     }
 

@@ -51,9 +51,7 @@ class SuppressionsInterditesArchTest {
     /** Classe → sous-branche qui la mettra en conformité. */
     static final Map<String, String> EN_SURSIS = Map.ofEntries(
             // 1d — référentiels employé et site
-            entry(RACINE + ".services.EmployeCompletService", "1d"),
             entry(RACINE + ".services.rh.DossierEmployeService", "1d"),
-            entry(RACINE + ".services.terrain.SiteClientService", "1d"),
             // 1e — référentiel article unique (dont la compensation du /bulk produits)
             entry(RACINE + ".services.stockv2.ProduitStockService", "1e"),
             entry(RACINE + ".services.stockv2.CategorieStockService", "1e"),

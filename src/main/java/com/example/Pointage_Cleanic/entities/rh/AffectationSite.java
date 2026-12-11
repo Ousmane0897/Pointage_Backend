@@ -55,7 +55,21 @@ public class AffectationSite {
      */
     private String id;
 
+    /**
+     * Site du référentiel (lot 1 / 1d, D8, conception §3.2) : la référence qui fait foi. Posé par le
+     * serveur à l'écriture (choisi dans {@code /api/referentiels/sites}, ou libellé rattaché par
+     * {@link com.example.Pointage_Cleanic.services.referentiels.ResolutionSites}) et par la
+     * migration {@code 0030}. Nul seulement sur une affectation close dont le libellé n'a pas pu
+     * être rattaché (historique), ou en attente d'une décision ({@code rapprochements}).
+     */
+    private String siteId;
+    /**
+     * Libellé du site, pour l'affichage et les consommateurs encore par nom (pointage, lot 2) :
+     * nom du site du référentiel à chaque écriture, jamais une saisie libre.
+     */
     private String site;
+    /** Libellé saisi avant 1d, conservé par la migration {@code 0030} quand elle pose {@link #siteId}. */
+    private String siteLibelleOrigine;
     private String horaireDebut;
     private String horaireFin;
 

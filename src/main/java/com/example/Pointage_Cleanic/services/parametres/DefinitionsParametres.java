@@ -127,6 +127,18 @@ public final class DefinitionsParametres {
         }
     }
 
+    /**
+     * Fiche site (lot 1 / 1d, D8, CDC §6.1). Les deux règles sont écrites mais désactivées tant que
+     * les référentiels client et contrat (1f) et la reprise des contrats (CDC §14) ne sont pas faits.
+     */
+    public static final class Site {
+        public static final String CLIENT_OBLIGATOIRE = "terrain.site.clientObligatoire";
+        public static final String CONTRAT_OBLIGATOIRE = "terrain.site.contratObligatoire";
+
+        private Site() {
+        }
+    }
+
     /** Connexion, session et jetons (lot 1 / 1g, D6 et F018). */
     public static final class Securite {
         public static final String ECHECS_AVANT_BLOCAGE = "securite.connexion.echecsAvantBlocage";
@@ -151,6 +163,7 @@ public final class DefinitionsParametres {
         conges(l);
         rhDivers(l);
         escalade(l);
+        site(l);
         productionChimie(l);
         stock(l);
         securite(l);
@@ -184,6 +197,19 @@ public final class DefinitionsParametres {
         l.add(DefinitionParametre.de(ProductionChimie.TOLERANCE_TOTAL_PCT, "productionChimie", DECIMAL)
                 .libelle("Formulation : tolérance du contrôle du total (± %)").unite("%").bornes(0.0, 100.0)
                 .defaut(0.1).lueA("date de la version courante de la formulation").construire());
+    }
+
+    /**
+     * Fiche site (1d) : client obligatoire, contrat en cours obligatoire pour un site actif.
+     * Lus à la date de création, de modification ou de réactivation du site.
+     */
+    private static void site(List<DefinitionParametre> l) {
+        String lueA = "date de création, de modification ou de réactivation du site";
+        l.add(DefinitionParametre.de(Site.CLIENT_OBLIGATOIRE, "terrain", BOOLEEN)
+                .libelle("Site : client obligatoire").defaut(false).lueA(lueA).construire());
+        l.add(DefinitionParametre.de(Site.CONTRAT_OBLIGATOIRE, "terrain", BOOLEEN)
+                .libelle("Site : un site actif est rattaché à un contrat client en cours").defaut(false)
+                .lueA(lueA).construire());
     }
 
     /**

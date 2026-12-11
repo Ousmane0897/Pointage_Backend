@@ -47,6 +47,9 @@ class AffectationSiteBackfillMigrationIT extends MongoTestContainer {
     @BeforeEach
     void clean() {
         mongoTemplate.getCollection(COLLECTION).drop();
+        // Lot 1 / 1d : une affectation en cours désigne un site du référentiel.
+        com.example.Pointage_Cleanic.config.SitesDeTest.assurer(mongoTemplate,
+                "Sacré-Coeur", "Point E", "Ancien A", "Ancien B", "Nouveau", "Yoff");
     }
 
     @Test
@@ -96,11 +99,27 @@ class AffectationSiteBackfillMigrationIT extends MongoTestContainer {
         DossierEmployeDto cree = service.create(dto, null);
 
         DossierEmployeDto recharge = service.getById(cree.getId());
-        assertThat(recharge.getSiteAffecte()).isEqualTo("Sacré-Coeur / Point E");
+        // Lot 1 / 1d : siteAffecte est toujours dérivé des sites rattachés (séparateur canonique).
+        assertThat(recharge.getSiteAffecte()).isEqualTo("Sacré-Coeur - Point E");
         assertThat(recharge.getAffectations()).hasSize(2);
         assertThat(recharge.getAffectations()).extracting(AffectationSiteDto::getSite)
                 .containsExactly("Sacré-Coeur", "Point E");
         assertThat(recharge.getAffectations().get(0).getHoraireDebut()).isNull();
+    }
+
+    /**
+     * Lot 1 / 1d : une fiche d'avant la 0031 n'a pas de champ {@code version}. La 0008 la complète
+     * par une mise à jour ciblée ; un {@code save()} l'aurait prise pour une nouvelle fiche (doublon
+     * d'{@code _id}, démarrage refusé au basculement).
+     */
+    @Test
+    void backfill_sur_une_fiche_sans_version_ne_l_insere_pas_une_seconde_fois() {
+        mongoTemplate.getCollection(COLLECTION).insertOne(new org.bson.Document("_id", "sans-version")
+                .append("matricule", "MAT-SV").append("siteAffecte", "Yoff"));
+        migration.executer();
+        assertThat(mongoTemplate.getCollection(COLLECTION).countDocuments()).isEqualTo(1);
+        assertThat(repository.findById("sans-version").orElseThrow().getAffectations())
+                .extracting(AffectationSite::getSite).containsExactly("Yoff");
     }
 
     @Test

@@ -6,7 +6,7 @@ package com.example.Pointage_Cleanic.Enum.comptes;
  *
  * <p>{@link #SANTE} n'est pas cochable : c'est la règle fixe des données de santé (CDC §14),
  * visibles par la RH ({@code rh.absences} en lecture) et par la personne concernée seulement. Elle
- * partage le mécanisme de masquage ({@code @Sensible}).
+ * partage le mécanisme de masquage ({@code @Sensible}). {@link #COORDONNEES} aussi (lot 1 / 1d).
  */
 public enum DroitSensible {
     SALAIRES("Voir les salaires nominatifs"),
@@ -14,7 +14,13 @@ public enum DroitSensible {
     PRIX_ACHAT("Voir les prix d'achat"),
     EXPORTER("Exporter"),
     VALIDER_EN_DERNIER("Valider en dernier (étape Direction)"),
-    SANTE("Données de santé (règle fixe, non cochable)");
+    SANTE("Données de santé (règle fixe, non cochable)"),
+    /**
+     * Téléphone et e-mail d'un employé hors de RH (lot 1 / 1d, règle fixe, non cochable) : visibles
+     * avec {@code rh.dossierEmploye} en lecture, par la personne, par son supérieur hiérarchique et
+     * par un compte {@code terrain.*} dont le périmètre couvre un site de l'employé (décision du 09/12).
+     */
+    COORDONNEES("Coordonnées du Personnel (règle fixe, non cochable)");
 
     private final String libelle;
 
@@ -27,6 +33,6 @@ public enum DroitSensible {
     }
 
     public boolean cochable() {
-        return this != SANTE;
+        return this != SANTE && this != COORDONNEES;
     }
 }

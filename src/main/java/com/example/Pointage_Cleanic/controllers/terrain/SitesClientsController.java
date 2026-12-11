@@ -1,5 +1,6 @@
 package com.example.Pointage_Cleanic.controllers.terrain;
 
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.example.Pointage_Cleanic.security.DroitsExpr;
 
@@ -84,11 +85,22 @@ public class SitesClientsController {
         return service.update(id, dto, cahierDesCharges);
     }
 
-    @PreAuthorize("@droits.peut('terrain.sitesClients')")
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable String id) {
-        service.delete(id);
-        return ResponseEntity.noContent().build();
+    /** Un site ne se supprime pas (lot 1 / 1d) : il se désactive, avec un motif tracé. */
+    @PreAuthorize("@droits.peut('terrain.sitesClients', 'SAISIE')")
+    @PostMapping("/{id}/desactiver")
+    @Operation(operationId = "desactiverSiteClient")
+    public SiteClientDto desactiver(@PathVariable String id, @RequestBody MotifRequest corps) {
+        return service.desactiver(id, corps == null ? null : corps.motif());
+    }
+
+    @PreAuthorize("@droits.peut('terrain.sitesClients', 'SAISIE')")
+    @PostMapping("/{id}/reactiver")
+    @Operation(operationId = "reactiverSiteClient")
+    public SiteClientDto reactiver(@PathVariable String id) {
+        return service.reactiver(id);
+    }
+
+    public record MotifRequest(String motif) {
     }
 
     @GetMapping("/{id}/cahier-charges")

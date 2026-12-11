@@ -45,6 +45,8 @@ import java.util.regex.Pattern;
  *       ({@link ConversionDroitsAvant1g}), qui garde exactement leurs décisions d'accès ;</li>
  *   <li>fiche du Personnel : rattachée si un seul dossier porte le même e-mail, sinon le compte est
  *       marqué {@code aRelier} (rapprochement complet en 1d) ;</li>
+ *   <li>mot de passe à changer à la première connexion pour <b>tous</b> les comptes migrés,
+ *       Directrice comprise (décision du 10/12 ; comptage {@code motDePasseAChanger}) ;</li>
  *   <li>périmètre vide (tous les sites, C6) ; rapport dans {@code migration_rapports}.</li>
  * </ul>
  * Rejouable : un compte déjà présent (même id) n'est pas réécrit ; un profil MIGRE de même
@@ -142,7 +144,9 @@ public class ComptesMigration {
                     .doubleAuthentification(estDirectrice)
                     .actif(u == null || !Boolean.FALSE.equals(u.get("active")))
                     .motifDesactivation(u == null ? null : texte(u, "motifDesactivation"))
-                    .mustChangePassword(Boolean.TRUE.equals((l != null ? l : u).get("mustChangePassword")))
+                    // Décision du 10/12 : tout compte migré, Directrice comprise, choisit un nouveau
+                    // mot de passe à sa première connexion en V3 (quelle que soit l'ancienne valeur).
+                    .mustChangePassword(true)
                     .aRelier(employeId == null)
                     .creeLe(clock.instant())
                     .build();
@@ -159,7 +163,8 @@ public class ComptesMigration {
         Document comptages = new Document("comptesCrees", crees)
                 .append("directrice", directrice)
                 .append("profilsMigres", migresParSignature.size())
-                .append("aRelier", aRelier.size());
+                .append("aRelier", aRelier.size())
+                .append("motDePasseAChanger", crees);
         rapport(comptages, aRelier, List.of(), remarques);
         log.info("{} : {} compte(s) créé(s) dont {} Directrice, {} profil(s) MIGRE, {} à relier",
                 ID, crees, directrice, migresParSignature.size(), aRelier.size());
