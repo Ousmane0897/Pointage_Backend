@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Accès en lecture seule aux dossiers employés (RH) pour le module Stock v2 7.4 :
+ * Accès en lecture seule aux dossiers employés (RH), par le référentiel employé (lot 1 / 1d), pour le module Stock v2 7.4 :
  * validation + dénormalisation des demandeurs/validateurs, repérage du « Responsable Achats ».
  */
 @Service
@@ -20,22 +20,16 @@ public class ReferentielEmployeStockService {
     public static final String POSTE_RESPONSABLE_ACHATS = "Responsable Achats";
 
     private final DossierEmployeRepository dossierEmployeRepository;
+    private final com.example.Pointage_Cleanic.services.referentiels.ReferentielEmployeLecture referentiel;
 
     /** Valide qu'un employé existe ; lève IllegalArgumentException (-> 400) sinon. */
     public DossierEmploye valideEtCharge(String employeId) {
-        if (employeId == null || employeId.isBlank()) {
-            throw new IllegalArgumentException("employeId obligatoire");
-        }
-        return dossierEmployeRepository.findById(employeId)
-                .orElseThrow(() -> new IllegalArgumentException("Employé introuvable : " + employeId));
+        return referentiel.charger(employeId);
     }
 
     /** Nom complet (prénom + nom), ou null si l'id est null/introuvable (dénormalisation tolérante). */
     public String nomComplet(String employeId) {
-        if (employeId == null || employeId.isBlank()) {
-            return null;
-        }
-        return dossierEmployeRepository.findById(employeId)
+        return referentiel.trouver(employeId)
                 .map(ReferentielEmployeStockService::nomComplet)
                 .orElse(null);
     }

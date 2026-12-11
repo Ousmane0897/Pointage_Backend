@@ -35,6 +35,9 @@ class DossierEmployeControllerTest {
     private MockMvc mockMvc;
 
     @MockBean
+    private java.time.Clock clock;
+
+    @MockBean
     private DossierEmployeService service;
 
     @MockBean private MyUserDetailsService myUserDetailsService;

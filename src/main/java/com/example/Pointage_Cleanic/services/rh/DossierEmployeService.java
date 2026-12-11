@@ -682,7 +682,10 @@ public class DossierEmployeService {
     }
 
     private void validerAffectation(AffectationSiteDto affectation) {
-        if (affectation == null || affectation.getSite() == null || affectation.getSite().isBlank()) {
+        // Lot 1 / 1d : le site se désigne par son siteId (liste du référentiel) ; le libellé seul reste
+        // accepté des anciens clients et rattaché par rattacherSites.
+        boolean sansSiteId = affectation == null || affectation.getSiteId() == null || affectation.getSiteId().isBlank();
+        if (affectation == null || (sansSiteId && (affectation.getSite() == null || affectation.getSite().isBlank()))) {
             throw new IllegalArgumentException("Le site de l'affectation est obligatoire");
         }
         String debut = affectation.getHoraireDebut();
