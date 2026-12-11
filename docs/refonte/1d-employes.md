@@ -2,7 +2,20 @@
 
 Branche `refonte/v3-1d-employes`, créée le 09/12/2026 dans les deux dépôts depuis `refonte/v3` à jour (backend `6b6e34e`, front `9cf9b45`). Elle met en œuvre la conception `docs/refonte/lot-1-conception.md` : D8 pour l'employé et le site, §3.1, §3.2, section 1d. Elle reprend aussi ce que 1g a laissé à 1d (`docs/refonte/1g-droits.md` §8). Lignes F001 (employé, site) et F023. Plan validé le 09/12, avec les décisions du §1.
 
-> **État** : phase 0 faite (inventaire, rattrapage de la base dev). Point d'arrêt prévu après B6, quand toutes les migrations seront écrites et testées.
+> **Compte rendu final** (11/12/2026). Phase 0 aux §1 à §3 ; backend B1 à B7, B9, B10 (point d'arrêt après B6, validé le 10/12) aux §4 à §10 ; phase F (écrans) au §11. B8 et le formateur interne partent en 1d-2. Rien n'est fusionné ni poussé.
+
+### Résumé en 10 lignes
+
+1. La fiche du Personnel (`dossiers_employes`) est la seule source de l'identité ; le module legacy `EmployeComplet` / `Employe` est supprimé, ses collections rapprochées puis archivées (`0032`, `0033`), sans aucune fusion automatique.
+2. Référentiel site : `clientId`, `contratClientId`, `superviseurId`, `version` ; plus de suppression mais une désactivation motivée ; obligation du client et du contrat derrière deux paramètres datés (`false` jusqu'à 1f).
+3. Les affectations RH désignent leur site par `siteId` (`0030`, l'ancien libellé gardé dans `siteLibelleOrigine`) ; le périmètre filtre sur `affectations.siteId`.
+4. Fiches : téléphone normalisé `+221…`, index unique `telephone_unique` ; doublons (téléphone, nom et date de naissance, matricule, agentId) rapportés sans fusion (`0031`).
+5. Les anciens comptes `aRelier` de 1g sont rattachés par règle sûre (matricule, e-mail, téléphone, sans contradiction) ; le reste se tranche à l'écran (`0034`). Tous les comptes migrés changent de mot de passe à la première connexion (correctif `0025`).
+6. Ce que la reprise ne tranche pas va dans `rapprochements` et dans deux écrans : « Rapprochement des comptes » (`parametres.utilisateurs` VALIDATION) et « Cas à trancher » du Personnel (`rh.dossierEmploye` VALIDATION) ; une décision sur un compte DIRECTION ou ADMIN est réservée à DIRECTION.
+7. Projection d'identité `IdentiteEmployeDto` (`/api/referentiels/employes`) pour Stock, Terrain et Chimie ; téléphone et e-mail sous la règle fixe `COORDONNEES` (RH, la personne, son supérieur, un compte Terrain qui couvre son site).
+8. Prestataire : inventaire, rapport à blanc et contrôles après migration (`ops/mongo/*-1d.js`), vérifiés contre les migrations par `RapportABlanc1dScriptIT` ; annexe 1d de `basculement-v3.md`.
+9. Front : client généré des référentiels et des rapprochements, affectations par `siteId`, sélecteurs sur le référentiel, deux écrans de décision, désactivation des sites, coordonnées « — masqué » ; 7 nouveaux parcours e2e dans 4 fichiers, dont l'alerte escaladée traitée par la Directrice (dette de 1g).
+10. Mesures : voir §11.6.
 
 ## 0. Rappel de la conception (section 1d)
 
@@ -177,3 +190,106 @@ Un commit par étape, avec `./gradlew test` complet, seul sur la machine, avant 
 10. Une affectation se désigne par son seul `siteId` (le libellé n'est plus exigé à l'écriture) : la validation de B3 l'exigeait encore, ce qui empêchait l'écran de n'envoyer que le site choisi dans la liste. Corrigé en B7.
 11. Clés de comptage des rapports de migration sans point (consigne du 10/12) : `libelles.<source>` devient `libellesDecisionsFichier` / `libellesDecisionsEcran` / `libellesRegleSure` (0030), `fichesEnDoublon.<motif>` devient `fichesEnDoublonTelephoneEnDouble`, etc. (0031, `RapportMigration.Contenu.cle`). `RapportMigration.Contenu` refuse désormais toute clé avec un point ou commençant par `$` (`RapportMigrationContenuTest`).
 12. Le rapport à blanc est complété par un script de contrôles après migration (`ops/mongo/controles-apres-1d.js`), et `detecter-doublons.js` marque les doublons de `dossiers_employes.telephone_unique` comme non bloquants (la `0031` les résout avant la création de l'index). Sans cela, l'étape 2 du basculement aurait arrêté le prestataire sur un cas que la migration traite. Les deux scripts et le rapport à blanc sont vérifiés contre les migrations sur un même jeu (`RapportABlanc1dScriptIT`).
+
+## 7. Migrations
+
+| ChangeUnit | Transaction | Effet |
+|---|---|---|
+| `0008` (modifiée) | — | réparation `runAlways` de `siteAffecte` neutralisée : le libellé est désormais dérivé des `siteId` à l'écriture |
+| `0029-sites-referentiel` | oui | `version` et champs du référentiel sur `sites_clients` ; paramètres `terrain.site.clientObligatoire` / `contratObligatoire` à `false` |
+| `0030-sites-affectations` | oui | libellé d'affectation → `siteId` (code puis nom normalisés, fichier de décisions, décisions prises à l'écran) ; `SITE_INCONNU`, `SITE_AMBIGU`, `SITE_NON_LOCAL` en attente |
+| `0031-dossiers-normalisation` | oui | téléphone E.164, `telephoneOrigine`, `version` ; doublons rapportés et rangés dans `rapprochements`, sans fusion |
+| `0032-employes-legacy` | oui | `employes_complet` / `employes` rapprochés par agentId puis matricule avec contrôle du nom ; lien = champs vides complétés et `idsHistoriques` ; `RAPPROCHEMENT_FAIBLE`, `ORPHELIN`, `AGENTID_NOM_DIVERGENT`, `CONFLIT_CHAMP` en attente |
+| `0033-archivage-employes-legacy` | non (comme `0026`) | `archive_employes_complet`, `archive_employes` |
+| `0034-comptes-rapprochement` | oui | comptes `aRelier` rattachés par matricule, e-mail, téléphone ; `AUCUNE_FICHE`, `FICHES_MULTIPLES`, `FICHE_DEJA_LIEE`, `CRITERES_CONTRADICTOIRES` en attente |
+| `0113-index-referentiels` | non | `telephone_unique` (filtre partiel), `affectations.siteId`, `idsHistoriques`, `sites_clients.clientId` |
+| `9103-e2e-referentiels` | — | profil `e2e` seulement (§4, B9) |
+
+Toutes rejouables sans effet, avec un rapport dans `migration_rapports` (comptages par motif, identifiants seulement, aucune donnée personnelle en clair). Les fichiers de décisions `src/main/resources/migrations/decisions/<migration>.csv` sont relus à chaque exécution. Procédure du prestataire, contrôles et retour arrière : annexe 1d de `docs/exploitation/basculement-v3.md`.
+
+## 8. Tests
+
+Nouveaux tests de 1d :
+
+| Test | Vérifie |
+|---|---|
+| `NormalisationTest`, `DecisionsMigrationTest`, `RapportMigrationContenuTest` | normalisation (texte, e-mail, téléphone E.164) ; lecture du fichier de décisions ; clés de comptage sans point |
+| `RapprochementsEnAttenteIT` | collection `rapprochements` : ouverture, rejeu sans doublon, décision |
+| `SitesReferentielMigrationIT`, `ReferentielSiteIT` | `0029` ; site sélectionnable par RH, Stock et Terrain ; client et contrat obligatoires quand les paramètres sont à `true` ; désactivation |
+| `MigrationSitesAffectationsIT` | `0030` : rapprochement par libellé, cas ambigus et inconnus, effectif par site identique avant et après, rejeu |
+| `DoublonsDossiersIT` | `0031` : doublons rapportés, aucune fusion, téléphone en double retiré du champ indexé |
+| `MigrationEmployesLegacyIT` | `0032`, `0033` : cas univoques, ambigus, orphelins, conflits ; décisions CSV puis 0 cas non résolu ; rejeu |
+| `RapprochementComptesIT`, `RapprochementSecuriteIT` | `0034` : ordre des critères, contradiction, fiche déjà liée, rejeu ; API (401 / 403 / accès, VALIDATION, réservé à DIRECTION) |
+| `RapprochementFichesIT` | « Cas à trancher » : doublon, legacy, libellé de site ; garde-fous DIRECTION et « pas pour soi » |
+| `ReferentielEmployeIT` | lecture par Stock, Terrain et Chimie ; périmètre ; `COORDONNEES` visibles dans les quatre cas, masquées pour un compte Terrain hors périmètre et pour un compte Stock |
+| `RapportABlanc1dScriptIT` | rapport à blanc, contrôles après migration et `detecter-doublons.js` d'accord avec les migrations sur un même jeu |
+
+Tests existants mis à jour : `IndexesAttendusIT`, `DetecterDoublonsScriptTest`, `RoutesPubliquesIT` (`/api/employe-complet` supprimée), `RoutesSuppressionIT` et `SuppressionsInterditesArchTest` (entrées « 1d » retirées), `MigrationDroitsIT` (mot de passe à changer pour tous), `E2eSeedIT`, `PerimetreEtSortieIT` (périmètre par `affectations.siteId`).
+
+## 9. Contrats d'API modifiés
+
+- **Nouvelles routes** : `GET /api/referentiels/employes` (+ `/{id}`), `GET /api/referentiels/sites` (+ `/{id}`), `/api/parametres/rapprochements/comptes` (`GET`, `/{id}`, `POST /{id}/decider`), `/api/gestion-personnel/rapprochements` (idem), `POST /api/terrain/sites-clients/{id}/desactiver {motif}` et `/reactiver`. `operationId` explicites (noms stables dans le client généré du front).
+- **Supprimées** : `/api/employe-complet/**`, `DELETE /api/terrain/sites-clients/{id}`.
+- **Modifiées** : `AffectationSite` porte `siteId` (fait foi) et `siteLibelleOrigine` (lecture seule) ; `siteAffecte` est calculé par le serveur. `GET /api/gestion-personnel/employes/**` renvoie `IdentiteEmployeDto` à un compte sans `rh.dossierEmploye` (à la place de `DossierEmployeResumeDto`, supprimé). Téléphone et e-mail peuvent être `null` avec `_masques`.
+
+## 10. Commits et suite complète (backend)
+
+`6a1acba` (phase 0), `baaba6c` (B1), `8e592f2` (B2), `f21f6da` (B3), `3bc14fa` (B4), `750c743` (correctif `0025`), `a4e3644` (B5), `22fe726` (B6), `b8eb446` (correctif B6), `ead91d8` (B6b), `abec89f` (B7), `fbd2364` (B9), `8af5fda` (B10), `8c19402` (`operationId` explicites, schémas OpenAPI distincts, fiche e2e complète), puis ce compte rendu.
+
+Suite complète sur `8c19402` : **1 213 tests, 0 échec, 0 ignoré** (13 min, seule sur la machine). Référence de 1g : 1 174.
+
+## 11. Phase F : écrans (front)
+
+### 11.1 Étapes
+
+| Étape | Contenu |
+|---|---|
+| F1 | Tags `referentiels` et `rapprochements` dans `ng-openapi-gen.json`, client régénéré (`ReferentielsService`, `RapprochementsService`) ; libellé `RAPPROCHEMENT_COMPTE` au journal des accès |
+| F2 | Fiche employé : le site d'une affectation se choisit dans `/api/referentiels/sites` et s'enregistre par `siteId` ; une ancienne ligne sans `siteId` garde son libellé avec un avertissement ; contrôle de capacité et chevauchement des créneaux par `siteId` |
+| F3 | `selecteur-employe` (Stock), `selecteur-agent` (Terrain), opérateur d'OF (Chimie) sur `/api/referentiels/employes` (`IdentiteEmployeDto`) ; `formulaire-affectation` recharge la fiche complète après le choix |
+| F4 | Paramètres et accès › **Rapprochement des comptes** (à traiter / traités, motif, LIER à une fiche candidate ou sans compte, EXTERNE avec date de fin, TECHNIQUE, motif obligatoire) ; Personnel › **Cas à trancher** (doublons, legacy, libellés de site ; recherche d'une fiche). Bouton de décision seulement avec VALIDATION ; refus du serveur affichés tels quels. Routes, garde et menu |
+| F5 | Sites : désactivation motivée (10 caractères minimum) et réactivation au lieu de la suppression ; fiche et liste du Personnel : téléphone et e-mail sous `app-champ-masque` |
+| F6 | Parcours e2e (§11.3), `docs/tests/e2e.md`, `CLAUDE.md` du front |
+
+### 11.2 Corrections faites pendant la phase F
+
+- **Noms du client généré** : springdoc numérotait les opérations homonymes (`lister_3`…) et deux records `Decision` se confondaient en un seul schéma. `operationId` explicites et records renommés (`8c19402`).
+- **Liste des sites de la fiche** : quand le référentiel arrivait après la fiche, la liste se reconstruisait et affichait « — Sélectionner — » alors que le contrôle portait bien le site (course relevée par l'e2e `affectation-site`). Options suivies par identifiant (`trackBy`).
+- **Lint strict des fichiers touchés** : 78 problèmes anciens corrigés dans 14 fichiers (61 étiquettes reliées à leur champ, dont des identifiants indexés pour les lignes d'affectation et un par instance du sélecteur d'agent ; `any` typés ; méthodes vides ; zone de dépôt du contrat accessible au clavier).
+- **Jeu e2e** : la date d'embauche se range sous le champ Mongo historique `dateEntree` ; l'agent 1 reçoit une identité complète pour que l'assistant de la fiche puisse être traversé.
+
+### 11.3 Parcours e2e
+
+| Fichier | Vérifie |
+|---|---|
+| `rapprochement.spec.ts` | la Directrice passe `sans.fiche@` en accès externe (date de fin exigée), le retrouve dans « Traités » ; relie `m.sow@` à l'une des fiches candidates ; la RH rend un doublon « même téléphone » à une fiche, sans fusion ; deux anciennes fiches legacy en attente |
+| `affectation-site.spec.ts` | la liste des sites de la fiche montre le site du référentiel ; changement de site enregistré, `siteId`, nom et `siteAffecte` recalculés par le serveur |
+| `referentiel-employe.spec.ts` | le compte Stock cherche un employé dans un bon : téléphone et e-mail à `null` avec `_masques` ; la RH voit les coordonnées sur la fiche |
+| `alerte-escaladee.spec.ts` | la Directrice traite l'alerte escaladée jusqu'à elle, avec un commentaire (dette de 1g, CDC §6.4) |
+
+### 11.4 Écarts avec le plan
+
+- **Participants des formations** : laissés sur `/api/gestion-personnel/employes`, qui charge jusqu'à 500 fiches ; le référentiel plafonne à 200 par page. À reprendre avec le formateur interne en 1d-2.
+- **Tag `sites-clients`** : non ajouté au client généré ; le service écrit à la main (`TerrainSiteClientService`) reçoit `desactiver` / `reactiver`. Les écrans du Terrain passeront au client généré dans leur lot.
+- **`clientId` du site** : aucun champ à l'écran tant que `terrain.site.clientObligatoire` est à `false` (le module Clients arrive en 1f).
+
+### 11.5 Contrats d'API
+
+Ceux du §9 ; aucun autre changement pendant la phase F, hors les `operationId` (sans effet sur les chemins ni les corps).
+
+### 11.6 Mesures
+
+| Mesure | Résultat (11/12/2026) |
+|---|---|
+| `npm run e2e` (front, backend profil e2e) | **35 parcours verts, 3 fois de suite** (28 de 1g + 7 nouveaux dans 4 fichiers ; 432 s, 275 s, 293 s serveurs compris) |
+| `npm run test:ci` (Jest) | **47 suites, 409 tests, 0 échec** (400 en 1g ; specs des deux écrans de décision) |
+| `ng build` | vert |
+| `npm run lint:modifies` | vert (70 fichiers touchés depuis `refonte/v3`, client généré exclu) |
+| `npm run api:generate` | sans différence avec le client commité |
+| `./gradlew test` (backend, sur `8c19402`) | **1 213 tests, 0 échec, 0 ignoré** |
+
+**Commits de la phase F (front)** : `01cfea7` (F1), `ac2cd16` (F2), `b7fdd71` (F3), `e1ac218` (F4), `84e67f2` (F5), `24dff7d` (F6). Backend : `8c19402`, puis ce compte rendu. **Rien n'est fusionné ni poussé.**
+
+### 11.7 Écrans à retester (recette)
+
+Fiche employé (création et modification : choix du site, ancien libellé, capacité d'un site) ; sélecteurs d'employé des bons, d'agent du Terrain, d'opérateur d'OF ; Paramètres et accès › Rapprochement des comptes ; Personnel › Cas à trancher ; liste des sites (désactiver, réactiver) ; fiche et liste du Personnel avec un compte sans droit RH (coordonnées masquées) ; tableau des alertes Terrain avec la Directrice.
