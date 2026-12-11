@@ -27,6 +27,8 @@ import com.example.Pointage_Cleanic.repositories.productionchimie.LotRepository;
 import com.example.Pointage_Cleanic.repositories.productionchimie.MouvementStockChimieRepository;
 import com.example.Pointage_Cleanic.repositories.productionchimie.OrdreFabricationRepository;
 import com.example.Pointage_Cleanic.util.PageResponse;
+import com.example.Pointage_Cleanic.entities.rh.DossierEmploye;
+import com.example.Pointage_Cleanic.services.referentiels.ReferentielEmployeLecture;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
@@ -58,6 +60,7 @@ public class OrdreFabricationService {
     private final CompteurOfService compteurOfService;
     private final CompteurLotService compteurLotService;
     private final MongoTemplate mongoTemplate;
+    private final ReferentielEmployeLecture referentielEmploye;
 
     public PageResponse<OrdreFabricationDto> list(int page, int size, String q, StatutOf statut,
                                                   String operateurId, String formulationId,
@@ -149,6 +152,7 @@ public class OrdreFabricationService {
             of.setFormulationVersion(form.getVersionCourante());
         }
         of.setFormulationCode(form.getCode());
+        appliquerOperateur(of, dto);
         of.setStatut(StatutOf.EN_ATTENTE);
         of.setHistoriqueStatuts(new ArrayList<>());
         of.setConsommationMp(new ArrayList<>());
@@ -165,8 +169,21 @@ public class OrdreFabricationService {
             throw new TransitionOfInterditeException("Modification interdite quand statut=" + of.getStatut());
         }
         mapper.updateEntityFromDto(dto, of);
+        appliquerOperateur(of, dto);
         of.setUpdatedAt(LocalDateTime.now());
         return mapper.toDto(repository.save(of));
+    }
+
+    /**
+     * Opérateur responsable (1d-2, catégorie B) : fiche du Personnel validée (400 si inconnue), nom
+     * recopié depuis la fiche ; le nom envoyé est ignoré. Sans opérateur envoyé, rien ne change.
+     */
+    private void appliquerOperateur(OrdreFabrication of, OrdreFabricationDto dto) {
+        String operateurId = dto.getOperateurResponsableId();
+        if (operateurId == null || operateurId.isBlank()) return;
+        DossierEmploye fiche = referentielEmploye.charger(operateurId);
+        of.setOperateurResponsableId(fiche.getId());
+        of.setOperateurResponsableNom(ReferentielEmployeLecture.nomComplet(fiche));
     }
 
     public OrdreFabricationDto lancer(String id, LancerOfPayload payload) {

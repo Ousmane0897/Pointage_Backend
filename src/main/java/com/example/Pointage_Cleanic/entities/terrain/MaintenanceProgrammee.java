@@ -33,5 +33,7 @@ public class MaintenanceProgrammee {
     private LocalDate dateRealisation;
 
     private String technicienEmployeId;
+    /** Nom du technicien recopié depuis sa fiche à la programmation (1d-2), jamais pris de la requête. */
+    private String technicienNom;
     private String commentaire;
 }

@@ -23,6 +23,7 @@ public interface OrdreFabricationMapper {
     @Mapping(target = "lotGenereNumero", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
+    @Mapping(target = "operateurResponsableNom", ignore = true)
     OrdreFabrication toEntity(OrdreFabricationDto dto);
 
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
@@ -37,5 +38,6 @@ public interface OrdreFabricationMapper {
     @Mapping(target = "lotGenereNumero", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
+    @Mapping(target = "operateurResponsableNom", ignore = true)
     void updateEntityFromDto(OrdreFabricationDto dto, @MappingTarget OrdreFabrication entity);
 }

@@ -18,6 +18,9 @@ import com.example.Pointage_Cleanic.repositories.productionchimie.ControleQualit
 import com.example.Pointage_Cleanic.repositories.productionchimie.GrilleControleRepository;
 import com.example.Pointage_Cleanic.repositories.productionchimie.LotRepository;
 import com.example.Pointage_Cleanic.util.PageResponse;
+import com.example.Pointage_Cleanic.entities.rh.DossierEmploye;
+import com.example.Pointage_Cleanic.services.referentiels.ReferentielEmployeLecture;
+import com.example.Pointage_Cleanic.services.terrain.CurrentUserProvider;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
@@ -47,6 +50,8 @@ public class ControleQualiteService {
     private final LotRepository lotRepository;
     private final GrilleControleRepository grilleRepository;
     private final MongoTemplate mongoTemplate;
+    private final ReferentielEmployeLecture referentielEmploye;
+    private final CurrentUserProvider currentUser;
 
     public PageResponse<ControleQualiteDto> list(int page, int size, String lotId, String produitNom,
                                                  DecisionControle decision, LocalDate dateDebut, LocalDate dateFin) {
@@ -88,6 +93,16 @@ public class ControleQualiteService {
         ControleQualite entity = mapper.toEntity(dto);
         entity.setId(null);
         entity.setLotNumero(lot.getNumero());
+        // 1d-2 : contrôleur = fiche choisie (400 si inconnue), sinon celle du compte connecté, sinon vide ;
+        // nom recopié depuis la fiche, jamais pris de la requête.
+        String controleurId = dto.getControleurId() != null && !dto.getControleurId().isBlank()
+                ? dto.getControleurId() : currentUser.employeIdCourant().orElse(null);
+        entity.setControleurId(null);
+        if (controleurId != null) {
+            DossierEmploye controleur = referentielEmploye.charger(controleurId);
+            entity.setControleurId(controleur.getId());
+            entity.setControleurNom(ReferentielEmployeLecture.nomComplet(controleur));
+        }
         if (entity.getProduitNom() == null) entity.setProduitNom(lot.getProduitNom());
         if (entity.getDateControle() == null) entity.setDateControle(LocalDateTime.now());
         entity.setCreatedAt(LocalDateTime.now());
