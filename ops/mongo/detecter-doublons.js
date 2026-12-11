@@ -48,6 +48,11 @@ const UNIQUES = [
   ['jetons_rafraichissement', 'hash_unique', { hash: 1 }, null],
 ];
 
+// Index dont les doublons sont résolus au démarrage par une migration qui passe avant sa création
+// (lot 1 / 1d : la 0031 retire des fiches tout téléphone porté par plusieurs fiches, après
+// normalisation, et le garde dans telephoneOrigine). Leurs doublons sont comptés, sans bloquer.
+const RESOLUS_PAR_MIGRATION = { 'dossiers_employes.telephone_unique': '0031-dossiers-normalisation' };
+
 let bloquants = 0;
 print('=== Index uniques : valeurs en double ===');
 for (const [collection, nom, cles, filtre] of UNIQUES) {
@@ -65,8 +70,11 @@ for (const [collection, nom, cles, filtre] of UNIQUES) {
     { $match: { nombre: { $gt: 1 } } },
   );
   const doublons = db.getCollection(collection).aggregate(pipeline, { allowDiskUse: true }).toArray();
+  const resolu = RESOLUS_PAR_MIGRATION[`${collection}.${nom}`];
   if (doublons.length === 0) {
     print(`  ${collection}.${nom} : OK`);
+  } else if (resolu) {
+    print(`  ${collection}.${nom} : ${doublons.length} valeur(s) en double — non bloquant, résolu au démarrage par ${resolu}`);
   } else {
     bloquants++;
     print(`  ${collection}.${nom} : ${doublons.length} valeur(s) en double — BLOQUANT`);

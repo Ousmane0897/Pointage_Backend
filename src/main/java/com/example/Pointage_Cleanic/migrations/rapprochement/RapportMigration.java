@@ -47,17 +47,39 @@ public class RapportMigration {
         private final List<Rejet> rejets = new ArrayList<>();
         private final List<String> remarques = new ArrayList<>();
 
+        /**
+         * Clé de comptage sans point ni {@code $} (lot 1 / 1d, B10, consigne du 10/12) : un point
+         * ferait d'une clé un chemin dans les requêtes et les mises à jour MongoDB.
+         */
+        static String cleValide(String cle) {
+            if (cle == null || cle.isBlank() || cle.contains(".") || cle.startsWith("$")) {
+                throw new IllegalArgumentException("Clé de comptage invalide (ni point ni $) : " + cle);
+            }
+            return cle;
+        }
+
+        /** Clé composée en camelCase : {@code ("fichesEnDoublon", "DOUBLON_MATRICULE")} → {@code fichesEnDoublonDoublonMatricule}. */
+        public static String cle(String prefixe, String suffixe) {
+            StringBuilder b = new StringBuilder(prefixe);
+            for (String mot : suffixe.split("[_\\s.-]+")) {
+                if (!mot.isEmpty()) {
+                    b.append(Character.toUpperCase(mot.charAt(0))).append(mot.substring(1).toLowerCase());
+                }
+            }
+            return b.toString();
+        }
+
         public Contenu compter(String cle) {
             return ajouter(cle, 1);
         }
 
         public Contenu ajouter(String cle, int n) {
-            comptages.merge(cle, n, Integer::sum);
+            comptages.merge(cleValide(cle), n, Integer::sum);
             return this;
         }
 
         public Contenu fixer(String cle, int n) {
-            comptages.put(cle, n);
+            comptages.put(cleValide(cle), n);
             return this;
         }
 

@@ -911,6 +911,17 @@ Chaque sous-branche est créée depuis `refonte/v3` et fusionnée dans `refonte/
   - `/api/employe-complet` absent (`RoutesPubliquesIT` et test de route).
 - **Taille** : L.
 - **Bloquée par** : rien (Q10 sans objet le 01/12 : répartition du CDC dès le départ, le super-admin crée les fiches pendant le développement). Q5 et Q6 sont tranchées par le CDC.
+- **Écarts de la sous-branche 1d** (compte rendu : `docs/refonte/1d-employes.md` §6 ; acceptés les 09 et 10/12) :
+  - `clientId` et contrat du site obligatoires seulement si les paramètres datés `terrain.site.clientObligatoire` / `terrain.site.contratObligatoire` sont à `true` (`false` jusqu'à 1f, qui crée le référentiel client) ; préfixe `terrain` et non `exploitation`, le catalogue des paramètres n'ayant pas de module `exploitation` ;
+  - instantanés gardés sous leurs noms de champs actuels (pas de sous-objet `instantane`) jusqu'aux lots des modules ; convergence des copies venues du payload et des copies vivantes (catégories B et C) et formateur interne reportés en **1d-2** ;
+  - cas non tranchés rangés dans `rapprochements` (écrans « Rapprochement des comptes » et « Cas à trancher ») en plus des fichiers de décisions : le démarrage n'est pas refusé ;
+  - règle fixe `COORDONNEES` (téléphone, e-mail : RH, la personne, son supérieur, un compte Terrain dont le périmètre couvre un de ses sites) ;
+  - téléphone en double retiré du champ indexé et gardé dans `telephoneOrigine` ;
+  - cas des fiches tranchés avec VALIDATION sur `rh.dossierEmploye`, cas des comptes avec VALIDATION sur `parametres.utilisateurs` ; une décision qui touche un compte DIRECTION ou ADMIN, ou la fiche reliée à un tel compte, est réservée à DIRECTION ;
+  - numérotation : `0029` site, `0030` affectations, `0031` fiches, `0032` legacy, `0033` archivage, `0034` comptes, index `0113`, e2e `9103` ; 1d-2 commence à `0035` ;
+  - `/api/gestion-personnel/employes` reste ouverte en lecture aux autres modules mais ne leur renvoie que la projection `IdentiteEmployeDto` ; une affectation se désigne par son seul `siteId` ;
+  - clés de comptage des rapports de migration sans point (camelCase), refusées sinon ;
+  - rapport à blanc : `ops/mongo/rapport-a-blanc-1d.js` (avant), `ops/mongo/controles-apres-1d.js` (après), alignés sur les migrations par `RapportABlanc1dScriptIT`.
 
 ### 1e — Référentiel article unique (+ migration, stock chimie compris pour le catalogue)
 

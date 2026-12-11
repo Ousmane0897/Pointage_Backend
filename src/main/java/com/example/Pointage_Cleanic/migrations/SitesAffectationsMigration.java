@@ -155,23 +155,23 @@ public class SitesAffectationsMigration {
         DecisionsMigration.Decision d = fichier.get(cle);
         String action = d != null ? d.action().name() : null;
         String cibleId = d != null ? d.idCible() : null;
-        String source = "decisionsFichier";
+        String source = "DecisionsFichier";
         if (d == null) {
             Rapprochement.Decision ecran = attente.decision(NatureRapprochement.SITE_LIBELLE, LIBELLES, cle);
             if (ecran != null) {
                 action = ecran.getAction();
                 cibleId = ecran.getCibleId();
-                source = "decisionsEcran";
+                source = "DecisionsEcran";
             }
         }
         if (Action.IGNORER.name().equals(action)) {
-            c.compter("libelles." + source);
+            c.compter("libelles" + source);
             clore(cle, Action.IGNORER.name(), null, source);
             return "";
         }
         if (Action.LIER.name().equals(action)) {
             if (cibleId != null && sitesParId.containsKey(cibleId)) {
-                c.compter("libelles." + source);
+                c.compter("libelles" + source);
                 clore(cle, Action.LIER.name(), cibleId, source);
                 return cibleId;
             }
@@ -179,7 +179,7 @@ public class SitesAffectationsMigration {
         }
         ResolutionSites.Resultat r = ResolutionSites.resoudre(libelle, sites);
         if (r.etat() == ResolutionSites.Etat.RATTACHE) {
-            c.compter("libelles.regleSure");
+            c.compter("libellesRegleSure");
             clore(cle, Action.LIER.name(), r.site().getId(), "regleSure");
             return r.site().getId();
         }

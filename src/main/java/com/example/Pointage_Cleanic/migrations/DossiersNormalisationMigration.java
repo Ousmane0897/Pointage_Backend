@@ -148,7 +148,7 @@ public class DossiersNormalisationMigration {
     private void signalerGroupe(String motif, List<String> ids, Map<String, DecisionsMigration.Decision> fichier,
                                 RapportMigration.Contenu c) {
         String objetId = motif + ":" + ids.get(0);
-        c.ajouter("fichesEnDoublon." + motif, ids.size());
+        c.ajouter(RapportMigration.Contenu.cle("fichesEnDoublon", motif), ids.size());
         DecisionsMigration.Decision d = fichier.get(objetId);
         if (d != null && d.action() == DecisionsMigration.Action.IGNORER) {
             c.compter("groupesDeclaresDistincts");
