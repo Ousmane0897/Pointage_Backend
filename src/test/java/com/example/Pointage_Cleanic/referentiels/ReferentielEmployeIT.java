@@ -13,11 +13,14 @@ import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.http.MediaType;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -106,6 +109,37 @@ class ReferentielEmployeIT extends SecuriteITBase {
         // Sans droit : 403 ; sans jeton : 401
         mockMvc.perform(avec(get(BASE), jetonSansDroit())).andExpect(status().isForbidden());
         mockMvc.perform(get(BASE)).andExpect(status().isUnauthorized());
+    }
+
+    /**
+     * Vérification du 11/12 : une page du référentiel plafonne à 200 fiches. Au-delà, un employé reste
+     * accessible par la recherche côté serveur (`q`), que les écrans appellent à la frappe : la 250e
+     * fiche, absente de la première page, est retrouvée par son matricule et par son nom.
+     */
+    @Test
+    void au_dela_de_200_fiches_la_250e_est_retrouvee_par_la_recherche() throws Exception {
+        List<Document> fiches = new ArrayList<>();
+        for (int i = 1; i <= 260; i++) {
+            String n = String.format("%03d", i);
+            fiches.add(new Document("_id", "re-vol-" + n).append("matricule", "RE-V" + n).append("nom", "Volume")
+                    .append("prenom", "Agent" + n).append("departement", "Production").append("statut", "ACTIF")
+                    .append("version", 0L));
+        }
+        mongoTemplate.getCollection(DOSSIERS).insertMany(fiches);
+        String chimie = jetonCompte("chimie.volume@exemple.test", Map.of("productionChimie.ordres", NiveauDroit.SAISIE), Set.of());
+
+        // Une page demandée plus grande que le plafond : 200 fiches, la 250e n'y est pas.
+        mockMvc.perform(avec(get(BASE).param("statut", "ACTIF").param("size", "1000"), chimie)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(200)))
+                .andExpect(jsonPath("$.totalElements", greaterThanOrEqualTo(260)))
+                .andExpect(jsonPath("$.content[*].id", not(hasItem("re-vol-250"))));
+        // La recherche du serveur la retrouve, par matricule comme par nom.
+        mockMvc.perform(avec(get(BASE).param("q", "RE-V250").param("statut", "ACTIF").param("size", "20"), chimie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value("re-vol-250"));
+        mockMvc.perform(avec(get(BASE).param("q", "agent250").param("size", "20"), chimie)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].id", hasItem("re-vol-250")));
     }
 
     @Test

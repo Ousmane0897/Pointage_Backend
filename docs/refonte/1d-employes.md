@@ -290,6 +290,23 @@ Ceux du §9 ; aucun autre changement pendant la phase F, hors les `operationId` 
 
 **Commits de la phase F (front)** : `01cfea7` (F1), `ac2cd16` (F2), `b7fdd71` (F3), `e1ac218` (F4), `84e67f2` (F5), `24dff7d` (F6). Backend : `8c19402`, puis ce compte rendu. **Rien n'est fusionné ni poussé.**
 
+### 11.8 Vérification du 11/12 : plafond de 200 fiches du référentiel
+
+`GET /api/referentiels/employes` renvoie 200 fiches au plus par page. Chaque écran qui l'appelle a été vérifié :
+
+| Écran | Avant | Résultat |
+|---|---|---|
+| `selecteur-employe` (bons de Stock) | recherche côté serveur à la frappe (`q`, 2 caractères minimum, 20 résultats) | conforme |
+| `selecteur-agent` (Terrain, affectations RH, alertes, interventions, phytosanitaire…) | recherche côté serveur à la frappe (`q`, filtres département et statut, 20 résultats) | conforme |
+| « Cas à trancher » (recherche d'une fiche cible) | recherche côté serveur (`q`, 20 résultats) | conforme |
+| **Ordre de fabrication (Production Chimie)**, opérateur responsable | **une seule page de 200 fiches actives**, puis choix dans une liste déroulante : au-delà de 200 employés actifs, un opérateur était introuvable | **corrigé** : `app-selecteur-agent` (recherche côté serveur à la frappe, tous départements, personnel actif) ; le nom de l'opérateur vient de la fiche choisie |
+
+Aucun autre écran n'appelle le référentiel. Le suivi des participants aux formations lit `/api/gestion-personnel/employes` (500 fiches), et non le référentiel ; il est à reprendre en 1d-2 (§11.4).
+
+Tests :
+- backend, `ReferentielEmployeIT.au_dela_de_200_fiches_la_250e_est_retrouvee_par_la_recherche` : 260 fiches créées ; une page demandée à 1 000 renvoie 200 fiches sans la 250e ; la recherche la retrouve par son matricule (`RE-V250`, 1 résultat) et par son nom. 4 tests sur 4 verts ;
+- front, `formulaire-ordre.component.spec.ts` (nouvelle) : aucune page chargée à l'ouverture ; la frappe appelle le serveur avec `q`, `statut: ACTIF`, sans département ; l'OF est enregistré avec la 250e fiche et son nom. 3 tests sur 3 verts. `ng build` et `npm run lint:modifies` verts.
+
 ### 11.7 Écrans à retester (recette)
 
 Fiche employé (création et modification : choix du site, ancien libellé, capacité d'un site) ; sélecteurs d'employé des bons, d'agent du Terrain, d'opérateur d'OF ; Paramètres et accès › Rapprochement des comptes ; Personnel › Cas à trancher ; liste des sites (désactiver, réactiver) ; fiche et liste du Personnel avec un compte sans droit RH (coordonnées masquées) ; tableau des alertes Terrain avec la Directrice.
