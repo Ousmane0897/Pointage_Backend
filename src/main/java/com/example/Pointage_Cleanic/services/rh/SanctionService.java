@@ -7,7 +7,10 @@ import com.example.Pointage_Cleanic.Enum.rh.TypeSanction;
 import com.example.Pointage_Cleanic.Mapper.rh.SanctionMapper;
 import com.example.Pointage_Cleanic.entities.rh.Sanction;
 import com.example.Pointage_Cleanic.exception.ResourceNotFoundException;
+import com.example.Pointage_Cleanic.entities.rh.DossierEmploye;
 import com.example.Pointage_Cleanic.repositories.rh.SanctionRepository;
+import com.example.Pointage_Cleanic.services.referentiels.ReferentielEmployeLecture;
+import com.example.Pointage_Cleanic.services.terrain.CurrentUserProvider;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -27,9 +30,23 @@ public class SanctionService {
 
     private final SanctionRepository sanctionRepository;
     private final SanctionMapper sanctionMapper;
+    private final ReferentielEmployeLecture referentielEmploye;
+    private final CurrentUserProvider currentUser;
 
+    /**
+     * Identité recopiée depuis la fiche du Personnel (400 si elle n'existe pas), auteur pris du
+     * compte connecté : les valeurs de la requête sont ignorées (1d-2, catégorie B).
+     */
     public SanctionDto create(SanctionDto dto) {
         Sanction entity = sanctionMapper.toEntity(dto);
+        DossierEmploye fiche = referentielEmploye.charger(dto.getEmployeId());
+        entity.setEmployeId(fiche.getId());
+        entity.setMatricule(fiche.getMatricule());
+        entity.setNom(fiche.getNom());
+        entity.setPrenom(fiche.getPrenom());
+        entity.setDepartement(fiche.getDepartement());
+        entity.setCreeParId(currentUser.currentUserId());
+        entity.setCreeParNom(currentUser.currentUserNom());
         validateProcedure(entity);
         if (entity.getDateCreation() == null) entity.setDateCreation(LocalDate.now());
         if (entity.getStatut() == null) entity.setStatut(StatutSanction.CONVOCATION);

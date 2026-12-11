@@ -2,6 +2,7 @@ package com.example.Pointage_Cleanic.services.terrain;
 
 import com.example.Pointage_Cleanic.entities.comptes.Compte;
 import com.example.Pointage_Cleanic.repositories.comptes.CompteRepository;
+import com.example.Pointage_Cleanic.repositories.rh.DossierEmployeRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -23,6 +24,7 @@ import java.util.Optional;
 public class CurrentUserProvider {
 
     private final CompteRepository compteRepository;
+    private final DossierEmployeRepository dossierEmployeRepository;
 
     private Authentication auth() {
         return SecurityContextHolder.getContext().getAuthentication();
@@ -59,5 +61,15 @@ public class CurrentUserProvider {
             return null;
         }
         return compteCourant().map(Compte::nomComplet).orElse(email);
+    }
+
+    /**
+     * Fiche du Personnel du compte connecté (1d-2) : son {@code employeId}, s'il désigne une fiche
+     * existante. Vide pour un compte EXTERNE, TECHNIQUE ou à relier.
+     */
+    public Optional<String> employeIdCourant() {
+        return compteCourant().map(Compte::getEmployeId)
+                .filter(id -> !id.isBlank())
+                .filter(dossierEmployeRepository::existsById);
     }
 }

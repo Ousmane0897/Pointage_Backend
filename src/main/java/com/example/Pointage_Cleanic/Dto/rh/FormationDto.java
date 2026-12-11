@@ -28,6 +28,9 @@ public class FormationDto {
     private Integer dureeHeures;
 
     private TypeFormateur typeFormateur;
+    /** Fiche du formateur INTERNE (1d-2) : obligatoire si INTERNE, interdite si EXTERNE. */
+    private String formateurEmployeId;
+    /** INTERNE : recopié depuis la fiche par le serveur ; EXTERNE : texte libre. */
     private String formateurNom;
 
     private Long coutFcfa;

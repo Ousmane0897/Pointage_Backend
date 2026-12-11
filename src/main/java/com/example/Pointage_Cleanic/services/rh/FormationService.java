@@ -14,6 +14,8 @@ import com.example.Pointage_Cleanic.entities.rh.*;
 import com.example.Pointage_Cleanic.exception.ResourceNotFoundException;
 import com.example.Pointage_Cleanic.repositories.*;
 import com.example.Pointage_Cleanic.repositories.rh.*;
+import com.example.Pointage_Cleanic.Enum.rh.TypeFormateur;
+import com.example.Pointage_Cleanic.services.referentiels.ReferentielEmployeLecture;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -30,7 +32,7 @@ public class FormationService {
     private final SessionFormationRepository sessionFormationRepository;
     private final ParticipationFormationRepository participationFormationRepository;
     private final EvaluationFormationRepository evaluationFormationRepository;
-    private final DossierEmployeRepository dossierEmployeRepository;
+    private final ReferentielEmployeLecture referentielEmploye;
 
     private final FormationMapper formationMapper;
     private final SessionFormationMapper sessionFormationMapper;
@@ -41,6 +43,7 @@ public class FormationService {
 
     public FormationDto create(FormationDto dto) {
         Formation entity = formationMapper.toEntity(dto);
+        appliquerFormateur(entity, dto);
         entity.setDateCreation(LocalDate.now());
         entity.setDateModification(Instant.now());
         return formationMapper.toDto(formationRepository.save(entity));
@@ -67,12 +70,33 @@ public class FormationService {
     public FormationDto update(String id, FormationDto dto) {
         Formation existing = findFormation(id);
         formationMapper.updateEntityFromDto(dto, existing);
+        appliquerFormateur(existing, dto);
         existing.setDateModification(Instant.now());
         return formationMapper.toDto(formationRepository.save(existing));
     }
 
     public void delete(String id) {
         formationRepository.delete(findFormation(id));
+    }
+
+    /**
+     * Formateur (1d-2, catégorie B) : INTERNE = une fiche du Personnel ({@code formateurEmployeId},
+     * 400 si absente ou inconnue), nom recopié depuis la fiche ; EXTERNE = nom en texte libre, sans fiche.
+     * Aucun rattachement par le nom : une ancienne formation INTERNE sans fiche garde son nom
+     * jusqu'à ce qu'on lui en choisisse une.
+     */
+    private void appliquerFormateur(Formation formation, FormationDto dto) {
+        boolean ficheEnvoyee = dto.getFormateurEmployeId() != null && !dto.getFormateurEmployeId().isBlank();
+        if (formation.getTypeFormateur() == TypeFormateur.INTERNE) {
+            DossierEmploye fiche = referentielEmploye.charger(formation.getFormateurEmployeId());
+            formation.setFormateurEmployeId(fiche.getId());
+            formation.setFormateurNom(ReferentielEmployeLecture.nomComplet(fiche));
+            return;
+        }
+        if (ficheEnvoyee) {
+            throw new IllegalArgumentException("formateurEmployeId réservé à un formateur INTERNE");
+        }
+        formation.setFormateurEmployeId(null);
     }
 
     // ====================== Sessions ======================
@@ -112,12 +136,11 @@ public class FormationService {
             throw new IllegalStateException("Session pleine (capacité max atteinte : "
                     + session.getCapaciteMax() + ")");
         }
-        if (participationFormationRepository.existsBySessionIdAndEmployeId(sessionId, dto.getEmployeId())) {
+        // 1d-2 : fiche validée par le référentiel (400 si absente ou inconnue), identité recopiée.
+        DossierEmploye employe = referentielEmploye.charger(dto.getEmployeId());
+        if (participationFormationRepository.existsBySessionIdAndEmployeId(sessionId, employe.getId())) {
             throw new IllegalStateException("Employé déjà inscrit à cette session");
         }
-        DossierEmploye employe = dossierEmployeRepository.findById(dto.getEmployeId())
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Dossier employé introuvable : " + dto.getEmployeId()));
 
         ParticipationFormation participation = participationFormationMapper.toEntity(dto);
         participation.setSessionId(sessionId);

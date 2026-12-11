@@ -11,7 +11,6 @@ import lombok.*;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class ValiderBulletinRequest {
 
-    private String validateurId;
-    private String validateurNom;
+    // Le validateur est le compte connecté (1d-2) : plus de validateurId / validateurNom dans la requête.
     private String commentaire;
 }

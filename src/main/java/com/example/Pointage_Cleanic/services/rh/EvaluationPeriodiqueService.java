@@ -16,6 +16,8 @@ import com.example.Pointage_Cleanic.exception.ResourceNotFoundException;
 import com.example.Pointage_Cleanic.repositories.rh.BesoinFormationRepository;
 import com.example.Pointage_Cleanic.repositories.rh.EvaluationPeriodiqueRepository;
 import com.example.Pointage_Cleanic.repositories.rh.GrilleEvaluationRepository;
+import com.example.Pointage_Cleanic.services.referentiels.ReferentielEmployeLecture;
+import com.example.Pointage_Cleanic.services.terrain.CurrentUserProvider;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -38,8 +40,12 @@ public class EvaluationPeriodiqueService {
     private final BesoinFormationRepository besoinFormationRepository;
 
     private final EvaluationPeriodiqueMapper mapper;
+    private final ReferentielEmployeLecture referentielEmploye;
+    private final CurrentUserProvider currentUser;
 
+    /** Évalué recopié depuis la fiche du Personnel, 400 si elle n'existe pas (1d-2, catégorie B). */
     public EvaluationPeriodiqueDto create(EvaluationPeriodiqueDto dto) {
+        DossierEmploye fiche = referentielEmploye.charger(dto.getEmployeId());
         evaluationRepository.findByEmployeIdAndPeriode(dto.getEmployeId(), dto.getPeriode())
                 .ifPresent(e -> {
                     throw new IllegalStateException(
@@ -50,6 +56,12 @@ public class EvaluationPeriodiqueService {
         GrilleEvaluation grille = resolveGrille(dto.getGrilleId());
 
         EvaluationPeriodique entity = mapper.toEntity(dto);
+        entity.setEmployeId(fiche.getId());
+        entity.setMatricule(fiche.getMatricule());
+        entity.setNom(fiche.getNom());
+        entity.setPrenom(fiche.getPrenom());
+        entity.setDepartement(fiche.getDepartement());
+        entity.setPoste(fiche.getPoste());
         entity.setGrilleId(grille.getId());
         entity.setGrilleTitre(grille.getTitre());
         entity.setStatut(StatutEvaluation.BROUILLON);
@@ -123,8 +135,14 @@ public class EvaluationPeriodiqueService {
         e.setNotesManager(req.getNotesManager() != null ? req.getNotesManager() : new ArrayList<>());
         e.setCommentaireManager(req.getCommentaireManager());
         e.setObjectifsPeriodeSuivante(req.getObjectifsPeriodeSuivante());
-        e.setEvaluateurId(req.getEvaluateurId());
-        e.setEvaluateurNom(req.getEvaluateurNom());
+        // Évaluateur : fiche choisie (400 si inconnue), sinon celle du compte connecté ; nom recopié.
+        String evaluateurId = req.getEvaluateurId() != null && !req.getEvaluateurId().isBlank()
+                ? req.getEvaluateurId() : currentUser.employeIdCourant().orElse(null);
+        if (evaluateurId != null) {
+            DossierEmploye evaluateur = referentielEmploye.charger(evaluateurId);
+            e.setEvaluateurId(evaluateur.getId());
+            e.setEvaluateurNom(ReferentielEmployeLecture.nomComplet(evaluateur));
+        }
 
         GrilleEvaluation grille = resolveGrille(e.getGrilleId());
         double noteGlobale = calculerNoteGlobale(e.getNotesManager(), grille.getCriteres());
@@ -141,14 +159,10 @@ public class EvaluationPeriodiqueService {
         requireStatut(e, StatutEvaluation.EVALUATION_MANAGER);
 
         List<String> besoinsCrees = new ArrayList<>();
-        if (req.getBesoinsFormation() != null) {
+        if (req.getBesoinsFormation() != null && !req.getBesoinsFormation().isEmpty()) {
+            DossierEmploye fiche = referentielEmploye.charger(e.getEmployeId());
             for (BesoinFormationDto b : req.getBesoinsFormation()) {
                 BesoinFormation besoin = BesoinFormation.builder()
-                        .employeId(e.getEmployeId())
-                        .matricule(e.getMatricule())
-                        .nom(e.getNom())
-                        .prenom(e.getPrenom())
-                        .departement(e.getDepartement())
                         .competenceLacune(b.getCompetenceLacune())
                         .priorite(b.getPriorite())
                         .formationSuggereId(b.getFormationSuggereId())
@@ -156,14 +170,15 @@ public class EvaluationPeriodiqueService {
                         .statut(StatutBesoin.IDENTIFIE)
                         .dateIdentification(LocalDate.now())
                         .build();
+                BesoinFormationService.recopierIdentite(besoin, fiche);
                 besoinsCrees.add(besoinFormationRepository.save(besoin).getId());
             }
         }
         e.setBesoinsFormationIdentifies(besoinsCrees);
         e.setStatut(StatutEvaluation.VALIDE);
         e.setDateValidation(LocalDate.now());
-        if (req.getValidateurId() != null) e.setEvaluateurId(req.getValidateurId());
-        if (req.getValidateurNom() != null) e.setEvaluateurNom(req.getValidateurNom());
+        e.setValidateurCompteId(currentUser.currentUserId());
+        e.setValidateurNom(currentUser.currentUserNom());
         return mapper.toDto(evaluationRepository.save(e));
     }
 
