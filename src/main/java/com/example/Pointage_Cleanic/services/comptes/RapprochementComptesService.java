@@ -224,7 +224,7 @@ public class RapprochementComptesService {
         return new RapprochementCompteDto(r.getId(), r.getObjetId(),
                 c == null ? null : c.email(), c == null ? null : c.getPrenom(), c == null ? null : c.getNom(),
                 c != null && c.isActif(), r.getMotif(), candidats, r.getStatut(),
-                dec == null ? null : new RapprochementCompteDto.Decision(dec.getAction(), dec.getCibleId(),
+                dec == null ? null : new RapprochementCompteDto.DecisionCompte(dec.getAction(), dec.getCibleId(),
                         dec.getMotif(), dec.getAuteurNom(), dec.getLe()),
                 r.getCreeLe(), r.getVersion());
     }

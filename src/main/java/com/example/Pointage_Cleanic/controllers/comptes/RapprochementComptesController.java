@@ -1,5 +1,6 @@
 package com.example.Pointage_Cleanic.controllers.comptes;
 
+import io.swagger.v3.oas.annotations.Operation;
 import com.example.Pointage_Cleanic.Dto.rapprochements.DecisionRapprochementCompteRequest;
 import com.example.Pointage_Cleanic.Dto.rapprochements.RapprochementCompteDto;
 import com.example.Pointage_Cleanic.Enum.rapprochements.StatutRapprochement;
@@ -33,17 +34,20 @@ public class RapprochementComptesController {
     private final RapprochementComptesService service;
 
     @GetMapping
+    @Operation(operationId = "listerRapprochementsComptes")
     public List<RapprochementCompteDto> lister(@RequestParam(required = false) StatutRapprochement statut) {
         return service.lister(statut);
     }
 
     @GetMapping("/{id}")
+    @Operation(operationId = "lireRapprochementCompte")
     public RapprochementCompteDto lire(@PathVariable String id) {
         return service.lire(id);
     }
 
     @PostMapping("/{id}/decider")
     @PreAuthorize("@droits.peut('parametres.utilisateurs', 'VALIDATION')")
+    @Operation(operationId = "deciderRapprochementCompte")
     public RapprochementCompteDto decider(@PathVariable String id, @Valid @RequestBody DecisionRapprochementCompteRequest requete) {
         return service.decider(id, requete);
     }

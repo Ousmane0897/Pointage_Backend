@@ -1,5 +1,6 @@
 package com.example.Pointage_Cleanic.controllers.rh.gestionpersonnel;
 
+import io.swagger.v3.oas.annotations.Operation;
 import com.example.Pointage_Cleanic.Dto.rapprochements.DecisionRapprochementFicheRequest;
 import com.example.Pointage_Cleanic.Dto.rapprochements.RapprochementFicheDto;
 import com.example.Pointage_Cleanic.Enum.rapprochements.NatureRapprochement;
@@ -34,18 +35,21 @@ public class RapprochementFichesController {
     private final RapprochementFichesService service;
 
     @GetMapping
+    @Operation(operationId = "listerRapprochementsFiches")
     public List<RapprochementFicheDto> lister(@RequestParam(required = false) StatutRapprochement statut,
                                               @RequestParam(required = false) NatureRapprochement nature) {
         return service.lister(statut, nature);
     }
 
     @GetMapping("/{id}")
+    @Operation(operationId = "lireRapprochementFiche")
     public RapprochementFicheDto lire(@PathVariable String id) {
         return service.lire(id);
     }
 
     @PostMapping("/{id}/decider")
     @PreAuthorize("@droits.peut('rh.dossierEmploye', 'VALIDATION')")
+    @Operation(operationId = "deciderRapprochementFiche")
     public RapprochementFicheDto decider(@PathVariable String id, @Valid @RequestBody DecisionRapprochementFicheRequest requete) {
         return service.decider(id, requete);
     }

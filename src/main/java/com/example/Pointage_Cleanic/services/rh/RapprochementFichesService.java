@@ -270,18 +270,18 @@ public class RapprochementFichesService {
 
     private RapprochementFicheDto versDto(Rapprochement r, Set<String> reservees) {
         List<String> ficheIds = new ArrayList<>();
-        List<RapprochementFicheDto.Site> sites = new ArrayList<>();
-        RapprochementFicheDto.Objet objet = null;
+        List<RapprochementFicheDto.SiteCandidat> sites = new ArrayList<>();
+        RapprochementFicheDto.ObjetRapproche objet = null;
         int concernees;
         switch (r.getNature()) {
             case SITE_LIBELLE -> {
                 List<String> porteuses = fichesDuLibelle(r.getObjetId());
                 concernees = porteuses.size();
-                objet = new RapprochementFicheDto.Objet(r.getObjetId(), null, null, null, null);
+                objet = new RapprochementFicheDto.ObjetRapproche(r.getObjetId(), null, null, null, null);
                 for (String sid : r.getCandidatsIds()) {
                     SiteClient s = mongoTemplate.findById(sid, SiteClient.class);
                     if (s != null) {
-                        sites.add(new RapprochementFicheDto.Site(s.getId(), s.getCode(), s.getNom()));
+                        sites.add(new RapprochementFicheDto.SiteCandidat(s.getId(), s.getCode(), s.getNom()));
                     }
                 }
             }
@@ -290,7 +290,7 @@ public class RapprochementFichesService {
                 Document l = documentLegacy(r.getCollectionObjet(), r.getObjetId());
                 if (l != null) {
                     String agentId = l.getString("agentId") != null ? l.getString("agentId") : l.getString("codeSecret");
-                    objet = new RapprochementFicheDto.Objet(null, l.getString("nom"), l.getString("prenom"),
+                    objet = new RapprochementFicheDto.ObjetRapproche(null, l.getString("nom"), l.getString("prenom"),
                             l.getString("matricule"), agentId);
                 }
                 concernees = ficheIds.size();
@@ -300,11 +300,11 @@ public class RapprochementFichesService {
                 concernees = ficheIds.size();
             }
         }
-        List<RapprochementFicheDto.Fiche> fiches = new ArrayList<>();
+        List<RapprochementFicheDto.FicheConcernee> fiches = new ArrayList<>();
         for (String fid : ficheIds) {
             Document f = mongoTemplate.findById(fid, Document.class, DOSSIERS);
             if (f != null) {
-                fiches.add(new RapprochementFicheDto.Fiche(fid, f.getString("matricule"), f.getString("nom"),
+                fiches.add(new RapprochementFicheDto.FicheConcernee(fid, f.getString("matricule"), f.getString("nom"),
                         f.getString("prenom"), f.getString("poste"), f.getString("departement"), f.getString("statut"),
                         reservees.contains(fid)));
             }
@@ -312,7 +312,7 @@ public class RapprochementFichesService {
         Rapprochement.Decision dec = r.getDecision();
         return new RapprochementFicheDto(r.getId(), r.getNature(), r.getCollectionObjet(), r.getObjetId(), r.getMotif(),
                 objet, fiches, sites, concernees, r.getStatut(),
-                dec == null ? null : new RapprochementFicheDto.Decision(dec.getAction(), dec.getCibleId(), dec.getMotif(),
+                dec == null ? null : new RapprochementFicheDto.DecisionFiche(dec.getAction(), dec.getCibleId(), dec.getMotif(),
                         dec.getAuteurNom(), dec.getLe()),
                 r.getCreeLe(), r.getVersion());
     }

@@ -20,7 +20,7 @@ public record RapprochementCompteDto(
         String motif,
         List<FicheCandidate> candidats,
         StatutRapprochement statut,
-        Decision decision,
+        DecisionCompte decision,
         Instant creeLe,
         Long version) {
 
@@ -28,6 +28,6 @@ public record RapprochementCompteDto(
     public record FicheCandidate(String id, String matricule, String nom, String prenom, String poste, boolean dejaLiee) {
     }
 
-    public record Decision(String action, String employeId, String motif, String auteurNom, Instant le) {
+    public record DecisionCompte(String action, String employeId, String motif, String auteurNom, Instant le) {
     }
 }

@@ -24,26 +24,26 @@ public record RapprochementFicheDto(
         String collectionObjet,
         String objetId,
         String motif,
-        Objet objet,
-        List<Fiche> fiches,
-        List<Site> sites,
+        ObjetRapproche objet,
+        List<FicheConcernee> fiches,
+        List<SiteCandidat> sites,
         int fichesConcernees,
         StatutRapprochement statut,
-        Decision decision,
+        DecisionFiche decision,
         Instant creeLe,
         Long version) {
 
-    public record Objet(String libelle, String nom, String prenom, String matricule, String agentId) {
+    public record ObjetRapproche(String libelle, String nom, String prenom, String matricule, String agentId) {
     }
 
     /** {@code compteReserve} : la fiche est reliée à un compte DIRECTION ou ADMIN (décision réservée à DIRECTION). */
-    public record Fiche(String id, String matricule, String nom, String prenom, String poste, String departement,
+    public record FicheConcernee(String id, String matricule, String nom, String prenom, String poste, String departement,
                         String statut, boolean compteReserve) {
     }
 
-    public record Site(String id, String code, String nom) {
+    public record SiteCandidat(String id, String code, String nom) {
     }
 
-    public record Decision(String action, String cibleId, String motif, String auteurNom, Instant le) {
+    public record DecisionFiche(String action, String cibleId, String motif, String auteurNom, Instant le) {
     }
 }

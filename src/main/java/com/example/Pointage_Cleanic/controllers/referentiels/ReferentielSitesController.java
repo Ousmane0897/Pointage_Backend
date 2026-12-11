@@ -1,5 +1,6 @@
 package com.example.Pointage_Cleanic.controllers.referentiels;
 
+import io.swagger.v3.oas.annotations.Operation;
 import com.example.Pointage_Cleanic.Dto.referentiels.SiteReferenceDto;
 import com.example.Pointage_Cleanic.security.DroitsExpr;
 import com.example.Pointage_Cleanic.services.referentiels.ReferentielSiteLecture;
@@ -27,6 +28,7 @@ public class ReferentielSitesController {
     private final ReferentielSiteLecture lecture;
 
     @GetMapping
+    @Operation(operationId = "rechercherSitesReferentiel")
     public PageResponse<SiteReferenceDto> rechercher(@RequestParam(required = false) String q,
                                                      @RequestParam(defaultValue = "true") Boolean actif,
                                                      @RequestParam(defaultValue = "0") int page,
@@ -35,6 +37,7 @@ public class ReferentielSitesController {
     }
 
     @GetMapping("/{id}")
+    @Operation(operationId = "lireSiteReferentiel")
     public SiteReferenceDto parId(@PathVariable String id) {
         return lecture.parId(id);
     }

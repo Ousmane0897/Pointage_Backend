@@ -86,6 +86,11 @@ public class E2eReferentielsSeed {
                 .append("agentId", "9101").append("telephone", "+221770000001")
                 .append("email", "moussa.diop@e2e.pointic.test")
                 .append("superieurHierarchiqueId", DOSSIER_DIRECTRICE)
+                // Identité complète : le parcours affectation-site.spec traverse l'assistant de la fiche.
+                .append("numeroIdentification", "1751199000101").append("dateNaissance", LocalDate.of(1990, 1, 15))
+                .append("genre", "HOMME").append("nationalite", "Sénégalaise").append("situationMatrimoniale", "CELIBATAIRE")
+                // Date d'embauche : champ Mongo historique « dateEntree » (DossierEmploye.dateEmbauche).
+                .append("dateEntree", LocalDate.of(2020, 3, 1)).append("adresse", "Pikine, Dakar")
                 .append("affectations", List.of(affectation(SITE_1, "Siège essai"))));
         inserer(fiche(DOSSIER_AGENT_2, "E2E-A02", "Fall", "Aminata", "Agent de propreté", "Exploitation")
                 .append("agentId", "9102").append("telephone", "+221770000002")
@@ -172,6 +177,7 @@ public class E2eReferentielsSeed {
 
     private static Document affectation(String siteId, String nom) {
         return new Document("id", siteId + "-aff").append("siteId", siteId).append("site", nom)
+                .append("dateEntree", LocalDate.of(2020, 3, 1)).append("joursTravail", "LUN_VEN")
                 .append("horaireDebut", "07:00").append("horaireFin", "15:00");
     }
 

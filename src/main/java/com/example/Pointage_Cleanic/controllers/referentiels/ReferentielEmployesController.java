@@ -1,5 +1,6 @@
 package com.example.Pointage_Cleanic.controllers.referentiels;
 
+import io.swagger.v3.oas.annotations.Operation;
 import com.example.Pointage_Cleanic.Dto.referentiels.IdentiteEmployeDto;
 import com.example.Pointage_Cleanic.security.DroitsExpr;
 import com.example.Pointage_Cleanic.services.referentiels.ReferentielEmployeLecture;
@@ -28,6 +29,7 @@ public class ReferentielEmployesController {
     private final ReferentielEmployeLecture lecture;
 
     @GetMapping
+    @Operation(operationId = "rechercherEmployesReferentiel")
     public PageResponse<IdentiteEmployeDto> rechercher(@RequestParam(required = false) String q,
                                                        @RequestParam(required = false) String departement,
                                                        @RequestParam(required = false) String statut,
@@ -38,6 +40,7 @@ public class ReferentielEmployesController {
     }
 
     @GetMapping("/{id}")
+    @Operation(operationId = "lireEmployeReferentiel")
     public IdentiteEmployeDto parId(@PathVariable String id) {
         return lecture.parId(id);
     }
