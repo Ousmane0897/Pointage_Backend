@@ -32,7 +32,10 @@ public class ControleQualiteTerrainDto {
     private LocalDateTime dateControle;
 
     private String controleurEmployeId;
+    /** Lecture seule : recopié depuis la fiche du contrôleur (1d-2). */
     private String controleurNom;
+    /** Lecture seule : compte qui a saisi le contrôle, pris du jeton (1d-2). */
+    private String saisiParCompteId;
 
     private List<NotationCritere> notations;
 

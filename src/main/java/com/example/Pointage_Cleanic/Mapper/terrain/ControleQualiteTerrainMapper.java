@@ -21,6 +21,9 @@ public interface ControleQualiteTerrainMapper {
     @Mapping(target = "photos", ignore = true)
     @Mapping(target = "noteGlobale", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
+    // 1d-2 : posés par le serveur (fiche du contrôleur, jeton), jamais acceptés du client.
+    @Mapping(target = "controleurNom", ignore = true)
+    @Mapping(target = "saisiParCompteId", ignore = true)
     ControleQualiteTerrain toEntity(ControleQualiteTerrainDto dto);
 
     @Named("buildPhotos")

@@ -46,6 +46,7 @@ public class ControleQualiteService {
     private final MongoTemplate mongoTemplate;
     private final SiteClientService siteService;
     private final CurrentUserProvider currentUser;
+    private final com.example.Pointage_Cleanic.services.referentiels.ReferentielEmployeLecture referentielEmploye;
 
     // ───────────────────────── Grilles ─────────────────────────
 
@@ -144,10 +145,18 @@ public class ControleQualiteService {
             }
         }
 
-        // Contrôleur courant si non fourni
-        if (entity.getControleurEmployeId() == null || entity.getControleurEmployeId().isBlank()) {
-            entity.setControleurEmployeId(currentUser.currentUserId());
-            entity.setControleurNom(currentUser.currentUserNom());
+        // 1d-2 : le compte qui saisit vient du jeton ; le contrôleur est une fiche du Personnel validée
+        // (400 si inconnue), sinon celle du compte connecté, sinon vide. Nom recopié depuis la fiche.
+        entity.setSaisiParCompteId(currentUser.compteCourant().map(c -> c.getId()).orElse(null));
+        String controleurId = dto.getControleurEmployeId() != null && !dto.getControleurEmployeId().isBlank()
+                ? dto.getControleurEmployeId() : currentUser.employeIdCourant().orElse(null);
+        entity.setControleurEmployeId(null);
+        entity.setControleurNom(null);
+        if (controleurId != null) {
+            var controleur = referentielEmploye.charger(controleurId);
+            entity.setControleurEmployeId(controleur.getId());
+            entity.setControleurNom(com.example.Pointage_Cleanic.services.referentiels.ReferentielEmployeLecture
+                    .nomComplet(controleur));
         }
 
         // Note globale recalculée (moyenne pondérée normalisée)
