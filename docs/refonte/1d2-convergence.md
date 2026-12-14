@@ -2,7 +2,7 @@
 
 Branche `refonte/v3-1d2-convergence`, créée le 11/12/2026 dans les deux dépôts : backend depuis `f383bfb`, front depuis `b14904f`. Elle termine ce que 1d avait reporté (1d §3, §5, §11.4 ; conception §1d) : la fiche du Personnel (`dossiers_employes`) devient la seule source de l'identité **aussi** pour les pièces qui prenaient le nom dans la requête (catégorie B) et pour les copies qui vieillissaient (catégorie C). Plan validé le 11/12 (décisions 1 à 4, précisions « historique figé », « résolution en lot », « retour arrière par la sauvegarde »).
 
-> **Backend (B1 à B8) et écrans (F1 à F8) terminés** le 14/12/2026 ; point d'arrêt du backend validé le 14/12 ; écarts de la phase F acceptés le 14/12 (F7, F8 et compte qualité du jeu `9104` ajoutés ensuite, sur demande). **Parcours e2e à lancer** (3 fois de suite, par l'utilisateur). Rien n'est fusionné ni poussé.
+> **Backend (B1 à B8) et écrans (F1 à F8) terminés** le 14/12/2026 ; point d'arrêt du backend validé le 14/12 ; écarts de la phase F acceptés le 14/12 (F7, F8 et compte qualité du jeu `9104` ajoutés ensuite, sur demande). **Parcours e2e verts 3 fois de suite** (lancés par l'utilisateur le 14/12). Sous-branche poussée le 14/12 (front `7831834`), non fusionnée dans `refonte/v3`.
 
 ### Résumé en 10 lignes
 
@@ -151,7 +151,8 @@ Pour information seulement, **sans correction sur `main`** (décision du 11/12).
 
 ## 7. Questions et ce qui reste
 
-- **Parcours e2e** : `npm run e2e`, 3 fois de suite (§10.3), à lancer par l'utilisateur.
+- **Parcours e2e** : verts 3 fois de suite le 14/12 (§10.3, §10.6).
+- **Fusion dans `refonte/v3`** : en attente du feu vert.
 - Dette du lot Paie : calcul du bulletin et déclarations sociales (identité dans la requête).
 
 ## 8. Mesures
@@ -222,16 +223,16 @@ Aucun changement côté backend pendant la phase F : le front consomme les contr
 
 | Mesure | Résultat (14/12/2026) |
 |---|---|
-| `npm run e2e` | **à lancer par l'utilisateur, 3 fois de suite** (7 nouveaux parcours dans `convergence-identites.spec.ts`, en plus des parcours de 1d) |
+| `npm run e2e` | **44 parcours, verts 3 fois de suite** (lancés par l'utilisateur ; 9 parcours de 1d-2 : 7 dans `convergence-identites.spec.ts`, 2 dans `convergence-qualite-materiel.spec.ts`) |
 | `npm run test:ci` (Jest) | **54 suites, 430 tests, 0 échec** (48 suites et 412 tests au départ de la phase F) |
 | `ng build` | vert |
 | `npm run lint:modifies` | vert |
 | `./gradlew test` (backend, `16d142f`) | **1 242 tests, 0 échec** (aucun changement de backend en phase F) |
 | `./gradlew test` (backend, compte qualité du jeu `9104`) | **1 242 tests, 0 échec** (`E2eSeedIT` complété, 4/0 en ciblé) |
 
-**Commits de la phase F (front)** : `0d12e57` (F1), `b17413a` (F2), `1b9b60b` (F3), `8925713` (F4), `084a60e` (F5), `83b6ca9` (F6), `31bf087` (F7 : sanctions, statut et historique) et le commit des parcours qualité et matériel (F8). Backend : compte qualité du jeu `9104` (commit suivant `aa9d0fc`).
+**Commits de la phase F (front)** : `0d12e57` (F1), `b17413a` (F2), `1b9b60b` (F3), `8925713` (F4), `084a60e` (F5), `83b6ca9` (F6), `31bf087` (F7 : sanctions, statut et historique) `7831834` (F8 : parcours qualité et matériel). Backend : compte qualité du jeu `9104` (commit suivant `aa9d0fc`).
 
-**Méthode (consigne du 14/12)** : plus aucun commit réécrit (ni `amend` ni `rebase`), même non poussé ; une erreur se corrige par un nouveau commit. Le commit F4 (`8925713`) avait été amendé avant cette consigne (§10.2). Compte rendu de la phase F : `aa9d0fc`. **Rien n'est fusionné ni poussé.**
+**Méthode (consigne du 14/12)** : plus aucun commit réécrit (ni `amend` ni `rebase`), même non poussé ; une erreur se corrige par un nouveau commit. Le commit F4 (`8925713`) avait été amendé avant cette consigne (§10.2). Compte rendu de la phase F : `aa9d0fc`. **Poussé le 14/12, non fusionné.**
 
 ### 10.7 Écrans à retester (recette)
 
