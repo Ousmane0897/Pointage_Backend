@@ -1,5 +1,7 @@
 package com.example.Pointage_Cleanic.controllers.terrain;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 import com.example.Pointage_Cleanic.Dto.terrain.ControleQualiteTerrainDto;
@@ -24,6 +26,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 @PreAuthorize("@droits.peutUnParmi('terrain.*')")
+@Tag(name = "terrain")
 @RestController
 @RequestMapping("/api/terrain/controles-terrain")
 @RequiredArgsConstructor
@@ -34,28 +37,33 @@ public class ControlesTerrainController {
 
     // ───────────────────────── Grilles ─────────────────────────
 
+    @Operation(operationId = "listGrillesControleTerrain")
     @GetMapping("/grilles")
     public List<GrilleEvaluationTerrainDto> listGrilles() {
         return service.listGrilles();
     }
 
+    @Operation(operationId = "pourSiteControleTerrain")
     @GetMapping("/grilles/pour-site/{siteId}")
     public ResponseEntity<GrilleEvaluationTerrainDto> pourSite(@PathVariable String siteId) {
         return ResponseEntity.ok(service.pourSite(siteId));
     }
 
+    @Operation(operationId = "getGrilleControleTerrain")
     @GetMapping("/grilles/{id}")
     public GrilleEvaluationTerrainDto getGrille(@PathVariable String id) {
         return service.getGrille(id);
     }
 
     @PreAuthorize("@droits.peut('terrain.controleQualite')")
+    @Operation(operationId = "createGrilleControleTerrain")
     @PostMapping("/grilles")
     public ResponseEntity<GrilleEvaluationTerrainDto> createGrille(@Valid @RequestBody GrilleEvaluationTerrainDto dto) {
         return ResponseEntity.status(201).body(service.createGrille(dto));
     }
 
     @PreAuthorize("@droits.peut('terrain.controleQualite')")
+    @Operation(operationId = "updateGrilleControleTerrain")
     @PutMapping("/grilles/{id}")
     public GrilleEvaluationTerrainDto updateGrille(@PathVariable String id,
                                                    @RequestBody GrilleEvaluationTerrainDto dto) {
@@ -63,6 +71,7 @@ public class ControlesTerrainController {
     }
 
     @PreAuthorize("@droits.peut('terrain.controleQualite')")
+    @Operation(operationId = "deleteGrilleControleTerrain")
     @DeleteMapping("/grilles/{id}")
     public ResponseEntity<Void> deleteGrille(@PathVariable String id) {
         service.deleteGrille(id);
@@ -71,6 +80,7 @@ public class ControlesTerrainController {
 
     // ───────────────────────── Contrôles ─────────────────────────
 
+    @Operation(operationId = "listControleTerrain")
     @GetMapping
     public PageResponse<ControleQualiteTerrainDto> list(
             @RequestParam(defaultValue = "0") int page,
@@ -83,18 +93,21 @@ public class ControlesTerrainController {
         return service.list(page, size, dateDebut, dateFin, decision, controleurEmployeId, siteId);
     }
 
+    @Operation(operationId = "historiqueControleTerrain")
     @GetMapping("/historique/{siteId}")
     public List<EvolutionNotePoint> historique(@PathVariable String siteId,
                                                @RequestParam(defaultValue = "12") int nbPoints) {
         return service.historique(siteId, nbPoints);
     }
 
+    @Operation(operationId = "getControleControleTerrain")
     @GetMapping("/{id}")
     public ControleQualiteTerrainDto getControle(@PathVariable String id) {
         return service.getControle(id);
     }
 
     @PreAuthorize("@droits.peut('terrain.controleQualite')")
+    @Operation(operationId = "createControleTerrain")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ControleQualiteTerrainDto> create(
             @RequestPart("controle") String controleJson,
@@ -104,6 +117,7 @@ public class ControlesTerrainController {
         return ResponseEntity.status(201).body(service.create(dto, photos));
     }
 
+    @Operation(operationId = "photoControleTerrain")
     @GetMapping("/{id}/photos/{index}")
     public ResponseEntity<byte[]> photo(@PathVariable String id, @PathVariable int index) {
         PhotoControleFichier photo = service.getPhoto(id, index);

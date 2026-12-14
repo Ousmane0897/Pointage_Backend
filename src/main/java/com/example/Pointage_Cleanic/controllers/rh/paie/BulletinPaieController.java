@@ -1,5 +1,7 @@
 package com.example.Pointage_Cleanic.controllers.rh.paie;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 import com.example.Pointage_Cleanic.Dto.rh.BulletinPaieDto;
@@ -17,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 
 @PreAuthorize("@droits.peut('rh.calculBulletin')")
+@Tag(name = "paie")
 @RestController
 @RequestMapping("/api/paie/bulletins")
 @RequiredArgsConstructor
@@ -24,6 +27,7 @@ public class BulletinPaieController {
 
     private final BulletinPaieService bulletinPaieService;
 
+    @Operation(operationId = "calculerBulletin")
     @PostMapping("/calculer")
     public ResponseEntity<BulletinPaieDto> calculer(@RequestBody CalculBulletinRequest request) {
         BulletinPaieDto dto = bulletinPaieService.calculerEtSauvegarder(
@@ -33,6 +37,7 @@ public class BulletinPaieController {
     }
 
     @PreAuthorize("@droits.peutUnParmi('rh.calculBulletin', 'rh.historiquePaies')")
+    @Operation(operationId = "getHistoriqueBulletin")
     @GetMapping("/historique")
     public ResponseEntity<List<BulletinPaieDto>> getHistorique(
             @RequestParam String employeId,
@@ -42,6 +47,7 @@ public class BulletinPaieController {
     }
 
     @PreAuthorize("@droits.peutUnParmi('rh.calculBulletin', 'rh.historiquePaies')")
+    @Operation(operationId = "getAllBulletin")
     @GetMapping
     public ResponseEntity<List<BulletinPaieDto>> getAll(
             @RequestParam(required = false) String employeId,
@@ -56,11 +62,13 @@ public class BulletinPaieController {
     }
 
     @PreAuthorize("@droits.peutUnParmi('rh.calculBulletin', 'rh.historiquePaies')")
+    @Operation(operationId = "getByIdBulletin")
     @GetMapping("/{id}")
     public ResponseEntity<BulletinPaieDto> getById(@PathVariable String id) {
         return ResponseEntity.ok(bulletinPaieService.getById(id));
     }
 
+    @Operation(operationId = "updateBulletin")
     @PutMapping("/{id}")
     public ResponseEntity<BulletinPaieDto> update(
             @PathVariable String id, @RequestBody BulletinPaieDto dto
@@ -68,6 +76,7 @@ public class BulletinPaieController {
         return ResponseEntity.ok(bulletinPaieService.update(id, dto));
     }
 
+    @Operation(operationId = "deleteBulletin")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable String id) {
         bulletinPaieService.delete(id);
@@ -75,6 +84,7 @@ public class BulletinPaieController {
     }
 
     @PreAuthorize("@droits.peut('rh.calculBulletin', 'VALIDATION')")
+    @Operation(operationId = "validerBulletin")
     @PutMapping("/{id}/valider")
     public ResponseEntity<BulletinPaieDto> valider(
             @PathVariable String id,
@@ -83,12 +93,14 @@ public class BulletinPaieController {
         return ResponseEntity.ok(bulletinPaieService.valider(id, request));
     }
 
+    @Operation(operationId = "payerBulletin")
     @PutMapping("/{id}/payer")
     public ResponseEntity<BulletinPaieDto> payer(@PathVariable String id) {
         return ResponseEntity.ok(bulletinPaieService.marquerPaye(id));
     }
 
     @PreAuthorize("@droits.peut('rh.calculBulletin', 'TOUT')")
+    @Operation(operationId = "annulerBulletin")
     @PutMapping("/{id}/annuler")
     public ResponseEntity<BulletinPaieDto> annuler(
             @PathVariable String id,
@@ -99,6 +111,7 @@ public class BulletinPaieController {
     }
 
     @PreAuthorize("@droits.peutUnParmi('rh.calculBulletin', 'rh.historiquePaies')")
+    @Operation(operationId = "exportPdfBulletin")
     @GetMapping("/{id}/pdf")
     public ResponseEntity<byte[]> exportPdf(@PathVariable String id) {
         byte[] file = bulletinPaieService.exportPdf(id);

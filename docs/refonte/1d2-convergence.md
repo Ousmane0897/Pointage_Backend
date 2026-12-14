@@ -1,0 +1,172 @@
+# Lot 1 — Sous-branche 1d-2 : convergence des copies d'identité (catégories B et C)
+
+Branche `refonte/v3-1d2-convergence`, créée le 11/12/2026 dans les deux dépôts : backend depuis `f383bfb`, front depuis `b14904f`. Elle termine ce que 1d avait reporté (1d §3, §5, §11.4 ; conception §1d) : la fiche du Personnel (`dossiers_employes`) devient la seule source de l'identité **aussi** pour les pièces qui prenaient le nom dans la requête (catégorie B) et pour les copies qui vieillissaient (catégorie C). Plan validé le 11/12 (décisions 1 à 4, précisions « historique figé », « résolution en lot », « retour arrière par la sauvegarde »).
+
+> **Point d'arrêt : backend terminé (B1 à B8), avant les écrans** (14/12/2026). Rien n'est fusionné ni poussé.
+
+### Résumé en 10 lignes
+
+1. Sanctions, besoins de formation, évaluations, ordres de fabrication, contrôles qualité chimie, matériel : l'identité est **recopiée depuis la fiche** désignée par son id (400 si inconnue) ; les noms envoyés sont ignorés.
+2. Évaluation : évaluateur = fiche choisie, sinon celle du compte connecté ; validateur (`validateurCompteId`, `validateurNom`) pris du jeton.
+3. Formation : formateur INTERNE = une fiche (`formateurEmployeId`, nom recopié), EXTERNE = texte libre.
+4. Bulletin : le validateur est le compte connecté ; la requête de validation ne porte plus que le commentaire.
+5. Comptes reliés à une fiche : prénom, nom, poste et matricule **lus dans la fiche** (`IdentiteComptes`), plus recopiés.
+6. Supérieur hiérarchique : seul l'id est stocké (400 s'il est inconnu ou s'il désigne la fiche elle-même) ; le nom est **résolu à la lecture**. Les demandes de congé gardent le nom figé au dépôt.
+7. Contrôles Terrain : `saisiParCompteId` pris du jeton ; le contrôleur est une fiche (400 si inconnue), sinon la fiche du compte connecté, sinon vide.
+8. **Historique figé** : journaux, pièces validées et instantanés gardent le nom du moment ; seuls les affichages vivants et les nouvelles écritures lisent la fiche.
+9. Listes : noms résolus **en une requête par liste** (vérifié sur 60 éléments par le profileur de MongoDB).
+10. Migrations `0035` à `0038` (contrôle, contrôleur Terrain, copies des comptes, nom du supérieur) ; scripts prestataire `rapport-a-blanc-1d2.js` et `controles-apres-1d2.js` ; jeu e2e `9104`.
+
+## 0. En tête du point d'arrêt
+
+### 0.1 Rapports des migrations 0035 à 0038 sur les jeux de test
+
+Produits par `ConvergenceMigrationsIT` (jeux construits dans le test) dans `build/rapports-1d2/migration-00xx.txt`. Rapports dans `migration_rapports` : identifiants et motifs seulement, aucune donnée personnelle (vérifié par le test). Rejeu : aucune donnée modifiée.
+
+| Migration | Jeu de test | Comptages | Par motif |
+|---|---|---|---|
+| `0035-references-pieces` (aucune écriture) | 4 fiches ; 2 sanctions, 2 besoins (dont 1 sans référence), 1 évaluation (évaluateur inconnu), 2 OF (dont 1 référence vide), 1 contrôle chimie, 1 événement et 1 maintenance du matériel | contrôlées : sanctions 2, besoins 1, évaluations (évalué) 1, évaluations (évaluateur) 1, OF 1, contrôles chimie 1, événements matériel 1, maintenances 1 ; mortes : sanctions 1, évaluateur 1, contrôle chimie 1, événement matériel 1 | **`REFERENCE_MORTE` : 4** |
+| `0036-controles-terrain-controleur` | 6 contrôles : contrôleur = fiche, compte relié, compte sans fiche, compte dont la fiche a disparu, id inconnu, sans contrôleur | `compteVersFiche` 1, `compteSansFiche` 2, `referencesMortes` 1 | **`COMPTE_SANS_FICHE` : 2 ; `REFERENCE_MORTE` : 1** |
+| `0037-comptes-identite-fiche` | 7 comptes : INTERNE et AGENT reliés, AGENT vers une fiche disparue, INTERNE à relier, EXTERNE avec fiche, TECHNIQUE, INTERNE sans fiche | `identiteEffacee` 2, `aRelierLaisses` 1, `referencesMortes` 1 | **`REFERENCE_MORTE` : 1** |
+| `0038-dossiers-superieur-nom` | 4 fiches : supérieur inconnu (avec nom stocké), supérieur valide (avec nom stocké), soi-même, sans supérieur | `nomsEffaces` 2, `referencesMortes` 1, `superieurSoiMeme` 1 | **`REFERENCE_MORTE` : 1 ; `SUPERIEUR_SOI_MEME` : 1** |
+
+Sans aucun cas (base vide ou propre), aucune des quatre n'écrit de rapport (`base_sans_cas_aucun_rapport`).
+
+`RapportABlanc1d2ScriptIT` rejoue les mêmes règles avec les scripts du prestataire sur un second jeu (comptes à `_id` ObjectId, comme en production) et compare ligne à ligne : voir §4.
+
+### 0.2 Contrats d'API modifiés (à annoncer au front)
+
+| Route / DTO | Avant | Après 1d-2 |
+|---|---|---|
+| `POST/PUT /api/developpement-rh/sanctions` | `matricule`, `nom`, `prenom`, `departement` pris de la requête | lecture seule, recopiés depuis la fiche `employeId` (400 si inconnue) ; `employeId` non modifiable |
+| `POST/PUT /api/developpement-rh/besoins-formation` | idem | idem |
+| `POST /api/developpement-rh/evaluations`, `PUT /{id}/evaluer-manager` | évalué et évaluateur nommés par la requête | évalué validé (400) ; `evaluateurId` = fiche choisie, sinon celle du compte connecté ; `evaluateurNom` recopié |
+| `PUT /api/developpement-rh/evaluations/{id}/valider` | `ValidationEvaluationRequest.validateurId/validateurNom` | champs supprimés ; `validateurCompteId`, `validateurNom` (lecture) pris du jeton ; l'évaluateur n'est plus touché |
+| `POST/PUT /api/developpement-rh/formations` | `formateurNom` texte libre | `formateurEmployeId` (nouveau) obligatoire si INTERNE (400 sinon), interdit si EXTERNE ; `formateurNom` recopié si INTERNE, texte libre si EXTERNE |
+| `POST /api/developpement-rh/formations/sessions/{id}/participants` | fiche inconnue → 404 | → **400** |
+| `PUT /api/paie/bulletins/{id}/valider` | `validateurId`, `validateurNom` dans la requête | `ValiderBulletinRequest` = `{commentaire}` ; validateur = compte connecté |
+| `POST/PUT /api/production-chimie/ordres` | `operateurResponsableNom` pris de la requête | ignoré en écriture, recopié depuis la fiche `operateurResponsableId` (400 si inconnue) |
+| `POST /api/production-chimie/controle-qualite/controles` | `controleurNom` pris de la requête | `controleurId` validé (400), sinon fiche du compte connecté, sinon vide ; `controleurNom` recopié, ignoré en écriture |
+| `POST /api/terrain/materiel/{id}/maintenance`, `POST /maintenance-programmee` | technicien limité à l'Exploitation, nom vide | technicien de tout département (400 si inconnu) ; `technicienNom` recopié ; `MaintenanceProgrammee.technicienNom` nouveau (lecture) |
+| `POST /api/terrain/controles-terrain` | `controleurEmployeId` = id du **compte** si absent ; `controleurNom` = nom du compte | `controleurEmployeId` = fiche validée (400), sinon fiche du compte connecté, sinon vide ; `controleurNom` recopié (lecture) ; **`saisiParCompteId`** nouveau (lecture, jeton) |
+| `POST/PUT /api/gestion-personnel/employes` (`DossierEmployeDto`) | `superieurHierarchiqueNom` accepté et stocké | lecture seule, calculé à la lecture ; `superieurHierarchiqueId` : 400 s'il ne désigne aucune fiche ou la fiche elle-même |
+| `POST /api/gestion-personnel/employes/bulk` | id et nom du supérieur résolus par matricule | id seul résolu par matricule |
+| `GET /api/gestion-personnel/organigramme/departements`, `GET /api/temps-presences/conges/moi`, `/employes-selectionnables` | nom du supérieur stocké | résolu à la lecture (en lot) |
+| `GET /api/parametres/comptes`, `/{id}`, `/api/moi/droits`, rapprochement des comptes | `prenom`, `nom`, `poste` du compte | lus dans la fiche pour un compte INTERNE ou AGENT relié ; `matricule` de la fiche |
+| OpenAPI | `operationId` générés (`create_12`…) | **`operationId` explicites et tags** sur les 10 contrôleurs touchés (développement RH, bulletins, ordres et contrôles chimie, matériel et contrôles Terrain, fiche employé) : `createSanction`, `validerBulletin`, `createControleTerrain`… Contrat exporté par `ContratOpenApiExportIT` (`openapi/pointic-api.json` du front). |
+
+### 0.3 Inventaire : formulaires du front qui envoient une personne
+
+| Écran (front) | Aujourd'hui | Après 1d-2 (écrans, après accord) |
+|---|---|---|
+| Sanctions, `formulaire-sanction` | liste de 200 fiches ; **multipart** vers une route JSON (en échec) | `app-selecteur-agent` → `employeId` ; JSON par le client généré |
+| Besoins de formation, `formulaire-besoin` | liste de 500 → `employeId` + `departement` | sélecteur → `employeId` seul |
+| Besoins générés depuis une évaluation | `employeId, nom, prenom` | `employeId` seul |
+| Évaluations, `formulaire-evaluation` | liste de 200 ; PATCH vers des routes absentes | sélecteur ; évaluateur (fiche du compte connecté par défaut) ; PUT `/auto-evaluer`, `/evaluer-manager`, `/valider` |
+| Formations, `formulaire-formation` | `formateurNom` libre, même INTERNE | INTERNE : sélecteur → `formateurEmployeId` ; EXTERNE : texte libre |
+| Participants, `suivi-participants` | 500 fiches, POST `/inscrire` (route absente) | recherche serveur `/api/referentiels/employes` ; POST `/sessions/{id}/participants` |
+| Validation du bulletin, `fiche-bulletin` | PATCH `/{id}/statut` (route absente) | PUT `/{id}/valider {commentaire}` |
+| Ordre de fabrication, `formulaire-ordre` | id + nom de l'opérateur | id seul |
+| Contrôle qualité chimie, `formulaire-controle` | aucun contrôleur | sélecteur facultatif |
+| Matériel, maintenance déclarée / programmée | technicien sans nom / aucun technicien | inchangé / sélecteur facultatif |
+| Contrôles Terrain, `formulaire-controle-terrain` | sélecteur facultatif | inchangé (le serveur valide) |
+| Fiche employé, `formulaire-employe` | liste de 500 → id + nom du supérieur | sélecteur → id ; nom en lecture seule |
+| Comptes, rapprochement des comptes | — | inchangés |
+
+Déjà conformes : contrats, documents, absences, heures sup., congés, affectations, interventions, phyto, alertes, bons de stock. Dette du lot Paie (inventoriée, sans changement) : calcul du bulletin (POST `/paie/bulletins` avec l'identité) et déclarations sociales.
+
+## 1. Backend : étapes
+
+| Étape | Contenu | Commit |
+|---|---|---|
+| B1-B2 | `CurrentUserProvider.employeIdCourant()` ; mappers : identité ignorée en écriture ; RH : sanctions, besoins, évaluations (évaluateur, validateur du jeton), formations (formateur INTERNE/EXTERNE, participants 400), bulletin (validateur du jeton) | `bd29564` |
+| B3 | OF (opérateur), contrôle qualité chimie (contrôleur), matériel (technicien de tout département, `MaintenanceProgrammee.technicienNom`) | `ab7140b` |
+| B4 | `IdentiteComptes` : nom des comptes reliés lu dans la fiche (liste des comptes en lot, `/api/moi`, droits, alertes, rapprochement, utilisateur courant) ; création INTERNE et « relier » (écran et `0034`) sans copie | `3c6fc32` |
+| B5 | `NomsSuperieurs` : nom du supérieur résolu à la lecture (fiche, liste, organigramme, congés), id validé ; champ retiré de l'entité ; instantané du congé au dépôt | `cbdf696` |
+| B6 | Contrôles Terrain : `saisiParCompteId`, contrôleur = fiche validée ou fiche du compte connecté | `1869a02` |
+| B7 | Migrations `0035` à `0038`, `ConvergenceMigrationsIT`, `MigrationsIT` complété (0029 à 0038) | `4e68837` |
+| B8 | Scripts prestataire et `RapportABlanc1d2ScriptIT`, annexe 1d-2 de `basculement-v3.md`, jeu e2e `9104`, `operationId` et tags, `CLAUDE.md`, écarts dans la conception, ce compte rendu | voir §9 |
+
+**Historique figé** (précision du 11/12) : `IdentiteComptes` et `NomsSuperieurs` ne servent qu'aux affichages vivants et aux nouvelles écritures. Rien ne recalcule un nom déjà écrit : journal d'audit, journal des accès, événements, pièces validées (`validateurNom`, `evaluateurNom`, `operateurResponsableNom`, `controleurNom`, `technicienNom`, `formateurNom`), demandes de congé. Vérifié par `IdentiteComptesIT` (audit et bulletin validés avant et après un renommage) et `SuperieurHierarchiqueIT` (demande de congé).
+
+## 2. Migrations
+
+Toutes transactionnelles et rejouables ; rapport (`RapportMigration`, clés sans point, identifiants seuls) seulement s'il y a quelque chose à rapporter ; **aucun rattachement par le nom**. Pas de nouvel index.
+
+| ChangeUnit | Effet | Motifs |
+|---|---|---|
+| `0035-references-pieces` | contrôle **sans écriture** des références des sanctions, besoins, évaluations (évalué, évaluateur), OF (opérateur), contrôles chimie (contrôleur), événements et maintenances du matériel (technicien) ; comptages par collection et champ | `REFERENCE_MORTE` |
+| `0036-controles-terrain-controleur` | id qui désigne un compte → `saisiParCompteId`, puis `controleurEmployeId` = `employeId` du compte, ou vide ; id d'une fiche → rien ; id inconnu → rapporté, laissé ; `controleurNom` non touché | `COMPTE_SANS_FICHE`, `REFERENCE_MORTE` |
+| `0037-comptes-identite-fiche` | `$unset` de prénom, nom et poste sur les comptes INTERNE et AGENT dont l'`employeId` désigne une fiche ; comptes `aRelier` comptés, laissés ; `employeId` sans fiche rapporté, champs gardés | `REFERENCE_MORTE` |
+| `0038-dossiers-superieur-nom` | `$unset` de `superieurHierarchiqueNom` ; `superieurHierarchiqueId` mort ou désignant la fiche elle-même rapporté, laissé | `REFERENCE_MORTE`, `SUPERIEUR_SOI_MEME` |
+
+La `0034` (1d) est modifiée : « relier » fait un `$unset` des copies au lieu d'un `$set` ; une base où elle est déjà passée est reprise par la `0037`. **Retour arrière** de `0037` et `0038` (`$unset`, non réversible par script) : par la sauvegarde d'avant le basculement (annexe 1d-2).
+
+## 3. Tests
+
+| Test | Vérifie |
+|---|---|
+| `ConvergenceIdentiteRhIT` | nom envoyé ignoré, 400 sur fiche inconnue, identité de la fiche, validateur du jeton, formateur INTERNE / EXTERNE |
+| `ConvergenceIdentiteChimieTerrainIT` | opérateur, contrôleur chimie, technicien |
+| `IdentiteComptesIT` | renommage visible (liste des comptes, `/api/moi/droits`) ; audit et bulletin validés gardent l'ancien nom ; à relier, EXTERNE, TECHNIQUE, fiche disparue gardent leurs champs ; 60 comptes = 1 requête sur les fiches |
+| `SuperieurHierarchiqueIT` | 400 (inconnu, soi-même), nom jamais stocké, renommage visible (fiche, `/conges/moi`, organigramme), instantané du congé inchangé ; 60 fiches = autant de requêtes qu'une |
+| `ControleTerrainControleurIT` | 400, nom recopié, `saisiParCompteId` du jeton, fiche du compte connecté sinon vide, filtre de liste |
+| `ConvergenceMigrationsIT` | §0.1 ; rapport sans donnée personnelle ; rejeu sans effet ; aucun rapport sans cas |
+| `RapportABlanc1d2ScriptIT` | scripts du prestataire alignés sur les migrations ; contrôles d'après à 0 |
+| `MigrationsIT` | 0029 à 0038 appliquées une fois, non rejouées |
+| `E2eSeedIT` | jeu `9104` |
+
+Les compteurs de requêtes utilisent le profileur de MongoDB (`CompteurRequetesMongo`, niveau 2) sur la collection `dossiers_employes`.
+
+## 4. Écarts avec la conception (reportés dans `lot-1-conception.md`, à valider)
+
+1. `EvaluationPeriodique.validateurCompteId` / `validateurNom` (jeton) : nouveaux champs.
+2. Technicien du matériel de n'importe quel département.
+3. Contrôleur (Terrain et chimie) absent → la fiche du compte connecté, sinon vide.
+4. `superieurHierarchiqueNom` n'est plus stocké (champ retiré de l'entité, effacé par la `0038`).
+5. `addParticipant` : 404 → 400.
+6. Routes du front Développement RH et du bulletin réalignées (écrans) ; calcul du bulletin et déclarations restent en dette du lot Paie.
+7. La `0034` est modifiée (`$unset` au lieu de `$set`) pour les bases où elle n'est pas encore passée.
+8. `ControleQualiteTerrain.saisiParCompteId` : nouveau champ ; le nom du contrôleur est vide quand ni la requête ni le compte connecté ne désignent une fiche (avant : le nom du compte).
+9. `0035` : rapport écrit seulement s'il existe une référence morte (un contrôle sans écart n'a rien à rapporter).
+
+## 5. Exploitation
+
+Annexe 1d-2 de `docs/exploitation/basculement-v3.md` : rapport à blanc avant le basculement (`ops/mongo/rapport-a-blanc-1d2.js`), table des migrations, résultats attendus, contrôles après (`ops/mongo/controles-apres-1d2.js`, 3 lignes « attendu 0 », 4 lignes égales au rapport à blanc), retour arrière par la sauvegarde de l'étape 1. Les deux fichiers sont ajoutés à la liste des résultats à renvoyer.
+
+## 6. Écrans cassés en production (version actuelle)
+
+Pour information seulement, **sans correction sur `main`** (décision du 11/12). Appels du front actuel comparés aux routes de `main` ; réponses attendues d'après le code de `main` (Spring : les exceptions de requête ne passent pas par `GlobalExceptionHandler`), non rejouées sur le serveur.
+
+| Écran | Appel qui échoue | Réponse du serveur |
+|---|---|---|
+| Sanction (création) | `POST /api/developpement-rh/sanctions` en **multipart** ; la route attend du JSON (`@RequestBody`) | **415** Unsupported Media Type |
+| Évaluations (auto-évaluation, évaluation manager, validation) | `PATCH /api/developpement-rh/evaluations/{id}/auto-evaluation`, `/evaluation-manager`, `/valider` ; les routes sont `PUT /{id}/auto-evaluer`, `/evaluer-manager`, `/valider` | **404** pour les deux premiers (chemins inconnus) ; **405** Method Not Allowed pour `PATCH /{id}/valider` (le chemin existe en `PUT`) |
+| Inscription des participants | `POST /api/developpement-rh/formations/sessions/{id}/inscrire {employeIds}` ; la route est `POST /sessions/{id}/participants` (un participant par appel) | **404** |
+| Validation du bulletin | `PATCH /api/paie/bulletins/{id}/statut` ; la route est `PUT /{id}/valider` | **404** |
+| Calcul du bulletin | `POST /api/paie/bulletins` avec l'identité ; la route est `POST /calculer` | **405** (le chemin n'existe qu'en `GET`) |
+
+## 7. Questions et ce qui reste
+
+- **Écrans (phase F, après accord)** : F1 à F6 du plan (client généré, RH, bulletin, chimie et matériel, fiche employé, Jest et parcours e2e).
+- Dette du lot Paie : calcul du bulletin et déclarations sociales (identité dans la requête).
+
+## 8. Mesures
+
+Suites complètes avant chaque commit : B1-B2 1 221/0, B3 1 224/0, B4 1 228/0, B5 1 231/0, B6 1 235/0, B7 et B8 **1 242/0** (une seule suite pour les deux : la première suite de B7 avait été arrêtée par manque de mémoire du poste, sans échec).
+
+Sorties des scripts prestataire sur le jeu de `RapportABlanc1d2ScriptIT` (`build/rapports-1d2/`) : rapport à blanc `[0035] REFERENCE_MORTE : 2`, `[0036] compteVersFiche : 1`, `COMPTE_SANS_FICHE : 1`, `REFERENCE_MORTE : 1`, `[0037] identiteEffacee : 2`, `aRelierLaisses : 1`, `REFERENCE_MORTE : 1`, `[0038] nomsEffaces : 2`, `REFERENCE_MORTE : 1`, `SUPERIEUR_SOI_MEME : 1`, identiques aux rapports des migrations ; contrôles d'après : 3 lignes « attendu 0 » à 0, 4 lignes égales au rapport à blanc.
+
+## 9. Commits et suite complète
+
+| Commit | Étape |
+|---|---|
+| `bd29564` | B1-B2 |
+| `ab7140b` | B3 |
+| `3c6fc32` | B4 |
+| `cbdf696` | B5 |
+| `1869a02` | B6 |
+| `4e68837` | B7 |
+| ce commit | B8 (scripts, annexe, e2e `9104`, `operationId`, documentation) |
+
+Le contrat `openapi/pointic-api.json` exporté dans le dépôt front (`../pointage-agents`) est modifié, non commité : il le sera avec les écrans (F1).

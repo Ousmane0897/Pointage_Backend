@@ -1,5 +1,7 @@
 package com.example.Pointage_Cleanic.controllers.rh.developpementrh;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 import com.example.Pointage_Cleanic.Dto.rh.BesoinFormationDto;
@@ -27,6 +29,7 @@ import java.util.Map;
  * spécifique.
  */
 @PreAuthorize("@droits.peut('rh.formations')")
+@Tag(name = "developpement-rh")
 @RestController
 @RequestMapping("/api/developpement-rh/formations/besoins")
 @RequiredArgsConstructor
@@ -34,11 +37,13 @@ public class BesoinFormationController {
 
     private final BesoinFormationService besoinFormationService;
 
+    @Operation(operationId = "createBesoinFormation")
     @PostMapping
     public ResponseEntity<BesoinFormationDto> create(@RequestBody BesoinFormationDto dto) {
         return ResponseEntity.status(HttpStatus.CREATED).body(besoinFormationService.create(dto));
     }
 
+    @Operation(operationId = "searchBesoinFormation")
     @GetMapping
     public ResponseEntity<List<BesoinFormationDto>> search(
             @RequestParam(required = false) String departement,
@@ -48,16 +53,19 @@ public class BesoinFormationController {
         return ResponseEntity.ok(besoinFormationService.search(departement, priorite, statut));
     }
 
+    @Operation(operationId = "getByIdBesoinFormation")
     @GetMapping("/{id}")
     public ResponseEntity<BesoinFormationDto> getById(@PathVariable String id) {
         return ResponseEntity.ok(besoinFormationService.getById(id));
     }
 
+    @Operation(operationId = "getByEmployeBesoinFormation")
     @GetMapping("/employe/{employeId}")
     public ResponseEntity<List<BesoinFormationDto>> getByEmploye(@PathVariable String employeId) {
         return ResponseEntity.ok(besoinFormationService.getByEmploye(employeId));
     }
 
+    @Operation(operationId = "updateBesoinFormation")
     @PutMapping("/{id}")
     public ResponseEntity<BesoinFormationDto> update(
             @PathVariable String id, @RequestBody BesoinFormationDto dto
@@ -65,6 +73,7 @@ public class BesoinFormationController {
         return ResponseEntity.ok(besoinFormationService.update(id, dto));
     }
 
+    @Operation(operationId = "changerStatutBesoinFormation")
     @PutMapping("/{id}/statut")
     public ResponseEntity<BesoinFormationDto> changerStatut(
             @PathVariable String id, @RequestBody Map<String, String> body
@@ -73,6 +82,7 @@ public class BesoinFormationController {
         return ResponseEntity.ok(besoinFormationService.changerStatut(id, statut));
     }
 
+    @Operation(operationId = "deleteBesoinFormation")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable String id) {
         besoinFormationService.delete(id);
