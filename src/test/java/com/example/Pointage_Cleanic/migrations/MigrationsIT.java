@@ -55,6 +55,11 @@ class MigrationsIT {
             "0020-seuils-stock", "0023-listes-choix-initiales",
             "0024-profils-de-depart", "0025-comptes", "0026-archivage-comptes",
             "0027-decisions-direction", "0028-revue-profils-migres",
+            // Lot 1 / 1d puis 1d-2.
+            "0029-sites-referentiel", "0030-sites-affectations", "0031-dossiers-normalisation",
+            "0032-employes-legacy", "0033-archivage-employes-legacy", "0034-comptes-rapprochement",
+            "0035-references-pieces", "0036-controles-terrain-controleur", "0037-comptes-identite-fiche",
+            "0038-dossiers-superieur-nom",
             "0106-compteurs-pieces");
     private static final List<String> TOUJOURS = List.of(
             "0007-stock-entrepot-unique", "0008-affectations-sites-complement");
