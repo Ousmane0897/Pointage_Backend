@@ -71,6 +71,21 @@ public class ListeChoixService {
         return new ListeChoixDto(d.id(), d.libelle(), d.module(), d.attributs(), elements);
     }
 
+    /** Vrai si {@code code} est un élément de {@code liste} proposé le jour {@code date} (écritures métier). */
+    public boolean estValable(String liste, String code, LocalDate date) {
+        if (code == null || code.isBlank()) {
+            return false;
+        }
+        return repository.findByListeAndCode(liste, code).filter(e -> e.valableLe(date)).isPresent();
+    }
+
+    /** Libellés de tous les éléments d'une liste, par code (affichage ; un élément clôturé garde son libellé). */
+    public Map<String, String> libelles(String liste) {
+        Map<String, String> m = new java.util.LinkedHashMap<>();
+        repository.findByListeOrderByOrdreAscLibelleAsc(liste).forEach(e -> m.put(e.getCode(), e.getLibelle()));
+        return m;
+    }
+
     public ElementListeDto ajouter(String liste, ElementListeRequest r) {
         CatalogueListes.DefinitionListe d = catalogue.definition(liste);
         String code = codeValide(r.code());

@@ -1,6 +1,8 @@
 package com.example.Pointage_Cleanic.services.stockv2;
 
-import com.example.Pointage_Cleanic.Enum.comptes.NiveauDroit;
+import com.example.Pointage_Cleanic.Enum.audit.ActionAudit;
+import com.example.Pointage_Cleanic.configurations.ExecuteurTransactionnel;
+import com.example.Pointage_Cleanic.services.audit.JournalAudit;
 import com.example.Pointage_Cleanic.Dto.stockv2.CategoriePayload;
 import com.example.Pointage_Cleanic.Dto.stockv2.CategorieStockDto;
 import com.example.Pointage_Cleanic.Mapper.stockv2.CategorieStockMapper;
@@ -24,6 +26,11 @@ public class CategorieStockService {
     private final HabilitationStock habilitation;
     private final ProduitStockRepository produitRepository;
     private final CategorieStockMapper mapper;
+    private final ExecuteurTransactionnel executeur;
+    private final JournalAudit journalAudit;
+
+    static final String OBJET_AUDIT = "CATEGORIE_ARTICLE";
+    static final int MOTIF_MINIMUM = 10;
 
     public List<CategorieStockDto> racines() {
         return repository.findByParentIdIsNull().stream().map(this::toDtoEnrichi).toList();
@@ -50,6 +57,7 @@ public class CategorieStockService {
                 .parentId(normalise(payload.getParentId()))
                 .niveau(calculerNiveau(normalise(payload.getParentId())))
                 .description(payload.getDescription())
+                .actif(true)
                 .createdAt(LocalDateTime.now())
                 .updatedAt(LocalDateTime.now())
                 .build();
@@ -72,17 +80,53 @@ public class CategorieStockService {
         return toDtoEnrichi(repository.save(entity));
     }
 
-    public void delete(String id) {
-        // Suppression d'un référentiel : irréversible et visible de tous les écrans.
-        habilitation.exiger("stock.catalogue", NiveauDroit.TOUT, "La suppression d'une catégorie");
-        CategorieStock entity = loadOrThrow(id);
-        long enfants = repository.countByParentId(id);
-        long produits = produitRepository.countByCategorieId(id);
-        if (enfants > 0 || produits > 0) {
-            throw new EntiteReferenceeException(
-                    "Catégorie non vide (" + enfants + " sous-catégorie(s), " + produits + " produit(s)) — suppression interdite");
+    /**
+     * Une catégorie ne se supprime pas (lot 1 / 1e, D4) : elle se désactive, avec un motif tracé.
+     * Refusée tant qu'elle a une sous-catégorie ou un article actifs (409).
+     */
+    public CategorieStockDto desactiver(String id, String motif) {
+        String m = motif == null ? "" : motif.strip();
+        if (m.length() < MOTIF_MINIMUM) {
+            throw new IllegalArgumentException("Motif obligatoire (au moins " + MOTIF_MINIMUM + " caractères)");
         }
-        repository.delete(entity);
+        CategorieStock c = executeur.executer(() -> {
+            CategorieStock entity = loadOrThrow(id);
+            if (!entity.isActif()) {
+                return entity;
+            }
+            long enfants = repository.findByParentId(id).stream().filter(CategorieStock::isActif).count();
+            long articles = produitRepository.countByCategorieIdAndActifTrue(id);
+            if (enfants > 0 || articles > 0) {
+                throw new EntiteReferenceeException("Catégorie encore utilisée (" + enfants
+                        + " sous-catégorie(s) active(s), " + articles + " article(s) actif(s)) : désactivation refusée");
+            }
+            CategorieStock avant = entity.toBuilder().build();
+            entity.setActif(false);
+            entity.setMotifDesactivation(m);
+            entity.setUpdatedAt(LocalDateTime.now());
+            CategorieStock enregistre = repository.save(entity);
+            journalAudit.enregistrer(ActionAudit.DESACTIVATION, OBJET_AUDIT, id, entity.getLibelle(), avant, enregistre, m);
+            return enregistre;
+        });
+        return toDtoEnrichi(c);
+    }
+
+    public CategorieStockDto reactiver(String id) {
+        CategorieStock c = executeur.executer(() -> {
+            CategorieStock entity = loadOrThrow(id);
+            if (entity.isActif()) {
+                return entity;
+            }
+            CategorieStock avant = entity.toBuilder().build();
+            entity.setActif(true);
+            entity.setMotifDesactivation(null);
+            entity.setUpdatedAt(LocalDateTime.now());
+            CategorieStock enregistre = repository.save(entity);
+            journalAudit.enregistrer(ActionAudit.MODIFICATION, OBJET_AUDIT, id, entity.getLibelle(), avant, enregistre,
+                    "réactivation");
+            return enregistre;
+        });
+        return toDtoEnrichi(c);
     }
 
     /** Résout ou crée une catégorie racine par libellé (utilisé par l'import bulk). */
@@ -98,6 +142,7 @@ public class CategorieStockService {
                         .libelle(cible)
                         .parentId(null)
                         .niveau(0)
+                        .actif(true)
                         .createdAt(LocalDateTime.now())
                         .updatedAt(LocalDateTime.now())
                         .build()));

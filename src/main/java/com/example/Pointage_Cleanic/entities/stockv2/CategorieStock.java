@@ -14,7 +14,7 @@ import java.time.LocalDateTime;
  * nbEnfants / nbProduits sont calculés à la lecture, pas stockés.
  */
 @Data
-@Builder
+@Builder(toBuilder = true)
 @NoArgsConstructor
 @AllArgsConstructor
 @Document(collection = "stockv2_categories")
@@ -31,6 +31,10 @@ public class CategorieStock {
     private int niveau;
 
     private String description;
+
+    /** Une catégorie ne se supprime pas (lot 1 / 1e) : elle se désactive ; {@code true} posé par la 0040. */
+    private boolean actif;
+    private String motifDesactivation;
 
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

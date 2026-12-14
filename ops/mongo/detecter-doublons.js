@@ -25,7 +25,7 @@ const UNIQUES = [
   ['stockv2_chantiers', 'reference_unique', { reference: 1 }, { reference: { $type: 'string' } }],
   ['stockv2_inventaires', 'reference_unique', { reference: 1 }, { reference: { $type: 'string' } }],
   ['stockv2_mouvements', 'reference_unique', { reference: 1 }, { reference: { $type: 'string' } }],
-  ['stockv2_produits', 'code_unique', { code: 1 }, { code: { $type: 'string' } }],
+  ['articles', 'code_unique', { code: 1 }, { code: { $type: 'string' } }],
   ['stockv2_etats_stock', 'produit_site_unique', { produitId: 1, siteId: 1 }, null],
   ['terrain_materiel', 'code_unique', { code: 1 }, { code: { $type: 'string' } }],
   ['produits_phyto', 'numeroHomologation_unique', { numeroHomologation: 1 }, { numeroHomologation: { $type: 'string' } }],
@@ -53,9 +53,15 @@ const UNIQUES = [
 // normalisation, et le garde dans telephoneOrigine). Leurs doublons sont comptés, sans bloquer.
 const RESOLUS_PAR_MIGRATION = { 'dossiers_employes.telephone_unique': '0031-dossiers-normalisation' };
 
+// Collections renommées par une migration qui passe avant la création des index (lot 1 / 1e : la
+// 0039 renomme stockv2_produits en articles). Sur l'ancienne base, on lit l'ancien nom.
+const ANCIENS_NOMS = { articles: 'stockv2_produits' };
+
 let bloquants = 0;
 print('=== Index uniques : valeurs en double ===');
-for (const [collection, nom, cles, filtre] of UNIQUES) {
+for (const [nomCible, nom, cles, filtre] of UNIQUES) {
+  const collection = !db.getCollectionNames().includes(nomCible) && ANCIENS_NOMS[nomCible]
+    ? ANCIENS_NOMS[nomCible] : nomCible;
   if (!db.getCollectionNames().includes(collection)) {
     print(`  ${collection}.${nom} : collection absente (rien à vérifier)`);
     continue;

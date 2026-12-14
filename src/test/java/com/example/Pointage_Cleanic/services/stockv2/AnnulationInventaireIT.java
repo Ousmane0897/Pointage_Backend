@@ -7,7 +7,6 @@ import com.example.Pointage_Cleanic.Enum.pieces.StatutPiece;
 import com.example.Pointage_Cleanic.Enum.stockv2.PerimetreInventaire;
 import com.example.Pointage_Cleanic.Enum.stockv2.StatutInventaire;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeMouvement;
-import com.example.Pointage_Cleanic.Enum.stockv2.TypeProduit;
 import com.example.Pointage_Cleanic.Enum.stockv2.UniteStock;
 import com.example.Pointage_Cleanic.config.AuthentificationTest;
 import com.example.Pointage_Cleanic.config.MongoTestContainer;
@@ -74,7 +73,7 @@ class AnnulationInventaireIT extends MongoTestContainer {
         }
         mongoTemplate.save(SiteClient.builder().id(SITE_A).code("A").nom("Dakar").ville("Dakar").actif(true).build());
         produitId = produitRepository.save(ProduitStock.builder()
-                .code("P1").libelle("Savon").typeProduit(TypeProduit.CONSOMMABLE)
+                .code("P1").libelle("Savon").famille("CONSOMMABLES")
                 .unite(UniteStock.PIECE).seuilAlerte(5).prixUnitaire(1000L).actif(true).build()).getId();
         AuthentificationTest.connecterSuperAdmin(mongoTemplate);
     }

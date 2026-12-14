@@ -10,7 +10,6 @@ import com.example.Pointage_Cleanic.Dto.stockv2.ParametrageValorisationPayload;
 import com.example.Pointage_Cleanic.Enum.stockv2.AlerteCout;
 import com.example.Pointage_Cleanic.Enum.stockv2.MethodeValorisation;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeEntree;
-import com.example.Pointage_Cleanic.Enum.stockv2.TypeProduit;
 import com.example.Pointage_Cleanic.Enum.stockv2.UniteStock;
 import com.example.Pointage_Cleanic.config.AuthentificationTest;
 import com.example.Pointage_Cleanic.config.MongoTestContainer;
@@ -76,7 +75,7 @@ class ValorisationServiceIT extends MongoTestContainer {
 
     private String produit(String code, long prix, MethodeValorisation methode) {
         return produitRepository.save(ProduitStock.builder()
-                .code(code).libelle("Produit " + code).typeProduit(TypeProduit.CONSOMMABLE)
+                .code(code).libelle("Produit " + code).famille("CONSOMMABLES")
                 .unite(UniteStock.PIECE).seuilAlerte(5).prixUnitaire(prix)
                 .methodeValorisation(methode).actif(true).build()).getId();
     }

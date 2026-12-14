@@ -1,6 +1,5 @@
 package com.example.Pointage_Cleanic.Dto.stockv2;
 
-import com.example.Pointage_Cleanic.Enum.stockv2.TypeProduit;
 import com.example.Pointage_Cleanic.Enum.stockv2.UniteStock;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.AllArgsConstructor;
@@ -28,7 +27,10 @@ public class ProduitBulkRequest {
         private Integer numeroLigne;
         private String code;
         private String libelle;
-        private TypeProduit typeProduit;
+        /** Code de la famille (liste {@code stock.famillesArticles}), obligatoire (1e). */
+        private String famille;
+        private com.example.Pointage_Cleanic.Enum.stockv2.NatureArticle nature;
+        private Integer dureeVieMois;
         private String categorieLibelle;
         private String sousCategorie;
         private UniteStock unite;

@@ -65,10 +65,12 @@ class MigrationDroitsIT extends SecuriteITBase {
 
     /**
      * Routes retirées après 1g et remplacées (rien ne se supprime) : la route de remplacement doit
-     * donner, compte par compte, la même décision que l'ancienne (lot 1 / 1d).
+     * donner, compte par compte, la même décision que l'ancienne (lot 1 / 1d, puis 1e).
      */
     static final Map<String, String> ROUTES_REMPLACEES = Map.ofEntries(
-            Map.entry("DELETE /api/terrain/sites-clients/{id}", "POST /api/terrain/sites-clients/{id}/desactiver"));
+            Map.entry("DELETE /api/terrain/sites-clients/{id}", "POST /api/terrain/sites-clients/{id}/desactiver"),
+            Map.entry("DELETE /api/stock/produits/{id}", "POST /api/stock/produits/{id}/desactiver"),
+            Map.entry("DELETE /api/stock/categories/{id}", "POST /api/stock/categories/{id}/desactiver"));
 
     /**
      * Module retiré sans remplacement route pour route (lot 1 / 1d, conception : suppression du

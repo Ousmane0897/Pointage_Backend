@@ -138,9 +138,9 @@ class E2eSeedIT {
 
         assertThat(db.getCollection("sites_clients").countDocuments(new Document("code", E2eStockSeed.CODE_SITE)))
                 .isEqualTo(1);
-        assertThat(db.getCollection("stockv2_produits").countDocuments())
+        assertThat(db.getCollection("articles").countDocuments())
                 .isEqualTo(E2eStockSeed.ARTICLES.size());
-        Document sortie = db.getCollection("stockv2_produits").find(new Document("code", "E2E-SORTIE")).first();
+        Document sortie = db.getCollection("articles").find(new Document("code", "E2E-SORTIE")).first();
         Document solde = db.getCollection("stockv2_etats_stock")
                 .find(new Document("produitId", sortie.getObjectId("_id").toHexString())).first();
         assertThat(solde).as("stock initial dans l'entrepôt unique").isNotNull();

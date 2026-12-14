@@ -2,7 +2,6 @@ package com.example.Pointage_Cleanic.services.stockv2;
 
 import com.example.Pointage_Cleanic.Dto.stockv2.ProduitBulkRequest;
 import com.example.Pointage_Cleanic.Dto.stockv2.ProduitBulkResponse;
-import com.example.Pointage_Cleanic.Enum.stockv2.TypeProduit;
 import com.example.Pointage_Cleanic.Enum.stockv2.UniteStock;
 import com.example.Pointage_Cleanic.config.MongoTestContainer;
 import com.example.Pointage_Cleanic.entities.stockv2.CategorieStock;
@@ -48,7 +47,7 @@ class ProduitStockBulkServiceIT extends MongoTestContainer {
     private ProduitBulkRequest.LigneImport ligne(int n, String code, Double stockInitial) {
         return ProduitBulkRequest.LigneImport.builder()
                 .numeroLigne(n).code(code).libelle("Produit " + code)
-                .typeProduit(TypeProduit.CONSOMMABLE).categorieLibelle("Hygiène")
+                .famille("CONSOMMABLES").categorieLibelle("Hygiène")
                 .unite(UniteStock.PIECE).seuilAlerte(5.0).prixUnitaire(1000L)
                 .stockInitial(stockInitial).actif(true).build();
     }

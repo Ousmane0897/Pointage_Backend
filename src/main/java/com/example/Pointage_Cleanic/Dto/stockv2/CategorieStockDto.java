@@ -24,6 +24,8 @@ public class CategorieStockDto {
     private Integer nbEnfants;
     private Integer nbProduits;
     private String description;
+    private boolean actif;
+    private String motifDesactivation;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

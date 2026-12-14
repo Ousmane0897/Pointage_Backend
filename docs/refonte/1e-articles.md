@@ -98,6 +98,8 @@ Mêmes règles qu'en 1d :
 | `0114-index-articles` | index | `articles` (famille, actif), `idsHistoriques` ; `articleId` de la matière première, du phyto et du matériel ; `magasins` (code unique, siteId). Suppression de `MatierePremiere.code_unique` et `Produit.search_idx` | — |
 | `9105-e2e-articles` | profil `e2e` | Jeu de départ des parcours (B9) | — |
 
+**Ordre des ChangeUnits.** Le basculement joue toutes les ChangeUnits à la suite. Celles qui passent avant la `0039` et touchent les produits ne citent que le nom littéral `stockv2_produits` : c'est le cas de la `0011` (version initiale). Elles s'appliquent donc à la collection d'origine, avant son renommage. Les index de la `0103` sont créés après la `0039`, directement sur `articles`. Le script `detecter-doublons.js`, joué sur l'ancienne base, lit `stockv2_produits` tant que `articles` n'existe pas.
+
 **Contrôles avant et après, sur les jeux de test** :
 - `ValeurStockService` donne la même valeur, au total et par site ;
 - la somme des `quantiteEnStock` chimie est inchangée ;
@@ -118,7 +120,8 @@ Mêmes règles qu'en 1d :
 7. **Formulation.** `matierePremiereNom` envoyé par le client est ignoré. Code, libellé et unité de l'article sont résolus à la lecture, en lot. L'`unite` de l'ingrédient reste l'unité du dosage. Les versions passées gardent leur copie.
 8. **Masquage et auteurs.** `Materiel.prixAcquisition` passe sous `@Sensible(PRIX_ACHAT)`. `AuditorAware` est posé sur `articles` et `magasins`.
 9. **Fournisseur et valorisation.** Le fournisseur reste en texte jusqu'à 1f ; `methodeValorisation` garde ses 3 valeurs.
-10. **Unité** (Q-e2). L'enum `UniteStock` sert d'unité ; il n'y a pas de liste `stock.unites`.
+10. **Niveau de la désactivation** (constaté en B1, à valider). Pour les articles et les catégories, désactiver et réactiver demandent **TOUT** sur `stock.catalogue`, comme l'ancien `DELETE`, et non SAISIE comme pour les sites. Avec SAISIE, le magasinier aurait obtenu un droit qu'il n'avait pas, et `MigrationDroitsIT` (chaque compte garde ses décisions) l'a relevé. Les deux routes sont déclarées comme remplaçantes dans ce test.
+11. **Unité** (Q-e2). L'enum `UniteStock` sert d'unité ; il n'y a pas de liste `stock.unites`.
 
 ## 5. Ce qui reste (complété au fil de la sous-branche)
 

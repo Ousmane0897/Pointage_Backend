@@ -5,7 +5,6 @@ import com.example.Pointage_Cleanic.Enum.stockv2.GraviteDerive;
 import com.example.Pointage_Cleanic.Enum.stockv2.MethodeValorisation;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeDerive;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeMouvement;
-import com.example.Pointage_Cleanic.Enum.stockv2.TypeProduit;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeSortie;
 import com.example.Pointage_Cleanic.Enum.stockv2.UniteStock;
 import com.example.Pointage_Cleanic.config.MongoTestContainer;
@@ -47,7 +46,7 @@ class TableauBordFinancierIT extends MongoTestContainer {
 
     private String produit(String code, long cout, MethodeValorisation methode) {
         return produitRepository.save(ProduitStock.builder()
-                .code(code).libelle("Produit " + code).typeProduit(TypeProduit.CONSOMMABLE)
+                .code(code).libelle("Produit " + code).famille("CONSOMMABLES")
                 .unite(UniteStock.PIECE).seuilAlerte(5).prixUnitaire(cout).methodeValorisation(methode)
                 .actif(true).build()).getId();
     }

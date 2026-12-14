@@ -9,7 +9,6 @@ import com.example.Pointage_Cleanic.Dto.stockv2.LignePayload;
 import com.example.Pointage_Cleanic.Enum.stockv2.PerimetreInventaire;
 import com.example.Pointage_Cleanic.Enum.stockv2.StatutInventaire;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeEntree;
-import com.example.Pointage_Cleanic.Enum.stockv2.TypeProduit;
 import com.example.Pointage_Cleanic.Enum.stockv2.UniteStock;
 import com.example.Pointage_Cleanic.config.AuthentificationTest;
 import com.example.Pointage_Cleanic.config.MongoTestContainer;
@@ -64,7 +63,7 @@ class InventaireWorkflowServiceIT extends MongoTestContainer {
         mongoTemplate.remove(new Query(), SiteClient.class);
         mongoTemplate.save(SiteClient.builder().id(SITE_A).code("A").nom("Dakar").ville("Dakar").actif(true).build());
         produitId = produitRepository.save(ProduitStock.builder()
-                .code("P1").libelle("Savon").typeProduit(TypeProduit.CONSOMMABLE)
+                .code("P1").libelle("Savon").famille("CONSOMMABLES")
                 .unite(UniteStock.PIECE).seuilAlerte(5).prixUnitaire(1000L).actif(true).build()).getId();
         // stock système = 20 sur SITE_A (les saisies directes étant consolidées, on alimente le solde du site directement)
         balanceService.appliquerDelta(produitId, SITE_A, 20);

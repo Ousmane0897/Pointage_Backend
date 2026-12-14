@@ -3,7 +3,6 @@ package com.example.Pointage_Cleanic.services.stockv2;
 import com.example.Pointage_Cleanic.Dto.stockv2.EtatStockDto;
 import com.example.Pointage_Cleanic.Dto.stockv2.SeuilPayload;
 import com.example.Pointage_Cleanic.Enum.stockv2.StatutStock;
-import com.example.Pointage_Cleanic.Enum.stockv2.TypeProduit;
 import com.example.Pointage_Cleanic.entities.stockv2.ProduitStock;
 import com.example.Pointage_Cleanic.entities.stockv2.StockParSite;
 import com.example.Pointage_Cleanic.exception.ResourceNotFoundException;
@@ -38,9 +37,9 @@ public class EtatStockService {
     private final MongoTemplate mongoTemplate;
 
     public PageResponse<EtatStockDto> list(int page, int size, String q, String categorieId,
-                                           TypeProduit typeProduit, String siteId, StatutStock statut,
+                                           String famille, String siteId, StatutStock statut,
                                            Boolean parSite) {
-        List<ProduitStock> produits = produitsFiltres(q, categorieId, typeProduit);
+        List<ProduitStock> produits = produitsFiltres(q, categorieId, famille);
         Map<String, String> categories = libellesCategories(produits);
 
         List<EtatStockDto> rows = new ArrayList<>();
@@ -147,7 +146,7 @@ public class EtatStockService {
 
     // ---------------------------------------------------------------- helpers
 
-    private List<ProduitStock> produitsFiltres(String q, String categorieId, TypeProduit typeProduit) {
+    private List<ProduitStock> produitsFiltres(String q, String categorieId, String famille) {
         Query query = new Query();
         if (q != null && !q.isBlank()) {
             String regex = ".*" + Pattern.quote(q) + ".*";
@@ -159,8 +158,8 @@ public class EtatStockService {
         if (categorieId != null && !categorieId.isBlank()) {
             query.addCriteria(Criteria.where("categorieId").is(categorieId));
         }
-        if (typeProduit != null) {
-            query.addCriteria(Criteria.where("typeProduit").is(typeProduit));
+        if (famille != null && !famille.isBlank()) {
+            query.addCriteria(Criteria.where("famille").is(famille));
         }
         return mongoTemplate.find(query, ProduitStock.class);
     }
@@ -171,7 +170,7 @@ public class EtatStockService {
                 .produitId(p.getId())
                 .produitCode(p.getCode())
                 .produitLibelle(p.getLibelle())
-                .typeProduit(p.getTypeProduit())
+                .famille(p.getFamille())
                 .categorieLibelle(categories.get(p.getCategorieId()))
                 .unite(p.getUnite())
                 .siteId(siteId)

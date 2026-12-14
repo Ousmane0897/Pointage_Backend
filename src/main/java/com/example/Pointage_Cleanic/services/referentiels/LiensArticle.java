@@ -1,0 +1,28 @@
+package com.example.Pointage_Cleanic.services.referentiels;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.stereotype.Component;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Fiches actives des autres modules qui désignent un article (lot 1 / 1e) : matière première
+ * (Chimie), produit phyto et unité de matériel (Terrain). Lecture seule ; sert à refuser la
+ * désactivation d'un article encore utilisé (409 {@code ARTICLE_UTILISE}, règle du 14/12).
+ *
+ * <p>Chaque extension est ajoutée avec son {@code articleId} (B4 à B6) ; le message dit laquelle bloque.
+ */
+@Component
+@RequiredArgsConstructor
+public class LiensArticle {
+
+    private final MongoTemplate mongoTemplate;
+
+    /** Descriptions lisibles des liens actifs (vide si l'article peut être désactivé). */
+    public List<String> liensActifs(String articleId) {
+        List<String> liens = new ArrayList<>();
+        return liens;
+    }
+}

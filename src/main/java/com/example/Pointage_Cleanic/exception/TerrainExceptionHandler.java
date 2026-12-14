@@ -90,6 +90,14 @@ public class TerrainExceptionHandler {
      * Paramètres datés (lot 1 / 1c) : date passée 422, valeur invalide 422, doublon 409. Sans cette
      * entrée, le repli {@code Exception} renverrait 500.
      */
+    /** Règles du référentiel article (lot 1 / 1e) : même format Terrain, plus le code d'erreur. */
+    @ExceptionHandler(ReferentielArticleException.class)
+    public ResponseEntity<Map<String, Object>> handleReferentielArticle(ReferentielArticleException ex) {
+        Map<String, Object> corps = body(ex.getMessage(), ex.getStatut());
+        corps.put("error", ex.getCode());
+        return ResponseEntity.status(ex.getStatut()).body(corps);
+    }
+
     @ExceptionHandler(ParametreException.class)
     public ResponseEntity<Map<String, Object>> handleParametre(ParametreException ex) {
         return ResponseEntity.status(ex.getStatus()).body(body(ex.getMessage(), ex.getStatus()));

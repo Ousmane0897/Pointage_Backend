@@ -2,7 +2,6 @@ package com.example.Pointage_Cleanic.services.stockv2;
 
 import com.example.Pointage_Cleanic.Dto.stockv2.ProduitDto;
 import com.example.Pointage_Cleanic.Enum.stockv2.MethodeValorisation;
-import com.example.Pointage_Cleanic.Enum.stockv2.TypeProduit;
 import com.example.Pointage_Cleanic.Enum.stockv2.UniteStock;
 import com.example.Pointage_Cleanic.config.MongoTestContainer;
 import com.example.Pointage_Cleanic.entities.stockv2.ProduitStock;
@@ -34,7 +33,7 @@ class ProduitValorisationIT extends MongoTestContainer {
 
     private String produit() {
         return repository.save(ProduitStock.builder()
-                .code("P1").libelle("Savon").typeProduit(TypeProduit.CONSOMMABLE)
+                .code("P1").libelle("Savon").famille("CONSOMMABLES")
                 .unite(UniteStock.PIECE).seuilAlerte(5).prixUnitaire(1000L).actif(true).build()).getId();
     }
 
@@ -57,7 +56,7 @@ class ProduitValorisationIT extends MongoTestContainer {
 
         // Tentative via le formulaire produit 7.3 (mapper) de modifier les champs financiers.
         ProduitDto dto = ProduitDto.builder()
-                .code("P1").libelle("Savon renommé").typeProduit(TypeProduit.CONSOMMABLE)
+                .code("P1").libelle("Savon renommé").famille("CONSOMMABLES")
                 .unite(UniteStock.PIECE).seuilAlerte(5).prixUnitaire(1000L)
                 .methodeValorisation(MethodeValorisation.DERNIER_PRIX).prixVente(99L)
                 .build();

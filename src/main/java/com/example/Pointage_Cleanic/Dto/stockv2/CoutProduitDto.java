@@ -4,7 +4,6 @@ import com.example.Pointage_Cleanic.Enum.comptes.DroitSensible;
 import com.example.Pointage_Cleanic.security.Sensible;
 import com.example.Pointage_Cleanic.Enum.stockv2.AlerteCout;
 import com.example.Pointage_Cleanic.Enum.stockv2.MethodeValorisation;
-import com.example.Pointage_Cleanic.Enum.stockv2.TypeProduit;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -23,7 +22,7 @@ public class CoutProduitDto {
     private String produitId;
     private String produitCode;
     private String produitLibelle;
-    private TypeProduit typeProduit;
+    private String famille;
     private String categorieLibelle;
     private com.example.Pointage_Cleanic.Enum.stockv2.UniteStock unite;
 

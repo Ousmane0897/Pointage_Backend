@@ -8,7 +8,6 @@ import com.example.Pointage_Cleanic.Enum.evenements.StatutEvenement;
 import com.example.Pointage_Cleanic.Enum.stockv2.StatutBon;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeDestinataire;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeEntree;
-import com.example.Pointage_Cleanic.Enum.stockv2.TypeProduit;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeSortie;
 import com.example.Pointage_Cleanic.Enum.stockv2.UniteStock;
 import com.example.Pointage_Cleanic.config.AuthentificationTest;
@@ -139,7 +138,7 @@ class AnnulationConcurrenteIT extends MongoTestContainer {
 
     private String produit(String code) {
         return produitRepository.save(ProduitStock.builder()
-                .code(code).libelle("Savon " + code).typeProduit(TypeProduit.CONSOMMABLE)
+                .code(code).libelle("Savon " + code).famille("CONSOMMABLES")
                 .unite(UniteStock.PIECE).seuilAlerte(5).prixUnitaire(1000L).actif(true).build()).getId();
     }
 

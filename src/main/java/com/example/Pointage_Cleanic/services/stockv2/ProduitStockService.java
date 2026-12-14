@@ -2,13 +2,18 @@ package com.example.Pointage_Cleanic.services.stockv2;
 
 import com.example.Pointage_Cleanic.Enum.comptes.DroitSensible;
 import com.example.Pointage_Cleanic.security.masquage.ProtectionChampsSensibles;
-import com.example.Pointage_Cleanic.Enum.comptes.NiveauDroit;
 import com.example.Pointage_Cleanic.Dto.stockv2.ProduitBulkRequest;
 import com.example.Pointage_Cleanic.Dto.stockv2.ProduitBulkResponse;
 import com.example.Pointage_Cleanic.Dto.stockv2.ProduitDto;
 import com.example.Pointage_Cleanic.Enum.stockv2.MotifMouvement;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeMouvement;
-import com.example.Pointage_Cleanic.Enum.stockv2.TypeProduit;
+import com.example.Pointage_Cleanic.Enum.stockv2.NatureArticle;
+import com.example.Pointage_Cleanic.Enum.audit.ActionAudit;
+import com.example.Pointage_Cleanic.configurations.ExecuteurTransactionnel;
+import com.example.Pointage_Cleanic.exception.ReferentielArticleException;
+import com.example.Pointage_Cleanic.services.audit.JournalAudit;
+import com.example.Pointage_Cleanic.services.parametres.ListeChoixService;
+import com.example.Pointage_Cleanic.services.referentiels.LiensArticle;
 import com.example.Pointage_Cleanic.Mapper.stockv2.ProduitStockMapper;
 import com.example.Pointage_Cleanic.entities.stockv2.CategorieStock;
 import com.example.Pointage_Cleanic.entities.stockv2.MouvementStock;
@@ -58,10 +63,20 @@ public class ProduitStockService {
     private final CompteurStockService compteurService;
     private final CurrentUserProvider currentUser;
     private final MongoTemplate mongoTemplate;
+    private final ExecuteurTransactionnel executeur;
+    private final ListeChoixService listesChoix;
+    private final JournalAudit journalAudit;
+    private final LiensArticle liensArticle;
+
+    /** Liste de choix des 6 familles du CDC §8.1 (1c, ChangeUnit 0023). */
+    public static final String LISTE_FAMILLES = "stock.famillesArticles";
+    public static final String FAMILLE_MATERIEL = "MATERIEL";
+    static final String OBJET_AUDIT = "ARTICLE";
+    static final int MOTIF_MINIMUM = 10;
 
     // ---------------------------------------------------------------- LISTE
 
-    public PageResponse<ProduitDto> list(int page, int size, String q, TypeProduit typeProduit,
+    public PageResponse<ProduitDto> list(int page, int size, String q, String famille,
                                          String categorieId, String fournisseur,
                                          Boolean sousSeuil, Boolean actif) {
         Query query = new Query().with(Sort.by("libelle").ascending());
@@ -73,8 +88,8 @@ public class ProduitStockService {
                     Criteria.where("fournisseurPrincipal").regex(regex, "i")
             ));
         }
-        if (typeProduit != null) {
-            query.addCriteria(Criteria.where("typeProduit").is(typeProduit));
+        if (famille != null && !famille.isBlank()) {
+            query.addCriteria(Criteria.where("famille").is(famille));
         }
         if (categorieId != null && !categorieId.isBlank()) {
             query.addCriteria(Criteria.where("categorieId").is(categorieId));
@@ -90,6 +105,7 @@ public class ProduitStockService {
 
         Map<String, Double> totals = totalsParProduit(matched.stream().map(ProduitStock::getId).toList());
         Map<String, String> categories = libellesCategories(matched);
+        Map<String, String> familles = listesChoix.libelles(LISTE_FAMILLES);
 
         List<ProduitDto> dtos = new ArrayList<>(matched.size());
         for (ProduitStock p : matched) {
@@ -97,7 +113,7 @@ public class ProduitStockService {
             if (Boolean.TRUE.equals(sousSeuil) && total > p.getSeuilAlerte()) {
                 continue;
             }
-            dtos.add(toDto(p, total, categories));
+            dtos.add(toDto(p, total, categories, familles));
         }
 
         long totalElements = dtos.size();
@@ -110,11 +126,13 @@ public class ProduitStockService {
     public List<ProduitDto> listActifs() {
         List<ProduitStock> actifs = repository.findByActifTrue();
         Map<String, String> categories = libellesCategories(actifs);
+        Map<String, String> familles = listesChoix.libelles(LISTE_FAMILLES);
         return actifs.stream()
                 .sorted((a, b) -> safe(a.getLibelle()).compareToIgnoreCase(safe(b.getLibelle())))
                 .map(p -> {
                     ProduitDto dto = mapper.toDto(p);
                     dto.setCategorieLibelle(categories.get(p.getCategorieId()));
+                    dto.setFamilleLibelle(familles.get(p.getFamille()));
                     return dto;
                 })
                 .toList();
@@ -122,7 +140,8 @@ public class ProduitStockService {
 
     public ProduitDto getById(String id) {
         ProduitStock p = loadOrThrow(id);
-        return toDto(p, balanceService.quantiteTotale(id), libellesCategories(List.of(p)));
+        return toDto(p, balanceService.quantiteTotale(id), libellesCategories(List.of(p)),
+                listesChoix.libelles(LISTE_FAMILLES));
     }
 
     // ---------------------------------------------------------------- CRUD
@@ -137,13 +156,16 @@ public class ProduitStockService {
         protection.proteger(dto, null);
         ProduitStock entity = mapper.toEntity(dto);
         entity.setId(null);
+        entity.setActif(true);
+        controlerFamille(entity.getFamille());
+        controlerNature(entity);
         appliquerPhoto(entity, photo, false);
         appliquerFiche(entity, ficheTechnique, false);
         LocalDateTime now = LocalDateTime.now();
         entity.setCreatedAt(now);
         entity.setUpdatedAt(now);
         ProduitStock saved = repository.save(entity);
-        return toDto(saved, 0.0, libellesCategories(List.of(saved)));
+        return toDto(saved, 0.0, libellesCategories(List.of(saved)), listesChoix.libelles(LISTE_FAMILLES));
     }
 
     public ProduitDto update(String id, ProduitDto dto, MultipartFile photo, MultipartFile ficheTechnique,
@@ -156,19 +178,106 @@ public class ProduitStockService {
             entity.setCode(dto.getCode());
         }
         protection.proteger(dto, entity);
+        String familleAvant = entity.getFamille();
         mapper.updateEntityFromDto(dto, entity);
+        if (!java.util.Objects.equals(familleAvant, entity.getFamille())) {
+            controlerFamille(entity.getFamille());
+        }
+        controlerNature(entity);
         appliquerPhoto(entity, photo, supprimerPhoto);
         appliquerFiche(entity, ficheTechnique, supprimerFicheTechnique);
         entity.setUpdatedAt(LocalDateTime.now());
         ProduitStock saved = repository.save(entity);
-        return toDto(saved, balanceService.quantiteTotale(id), libellesCategories(List.of(saved)));
+        return toDto(saved, balanceService.quantiteTotale(id), libellesCategories(List.of(saved)),
+                listesChoix.libelles(LISTE_FAMILLES));
     }
 
-    public void delete(String id) {
-        // Suppression d'un référentiel : irréversible et visible de tous les écrans.
-        habilitation.exiger("stock.catalogue", NiveauDroit.TOUT, "La suppression d'un produit");
-        ProduitStock entity = loadOrThrow(id);
-        repository.delete(entity);
+    /**
+     * Un article ne se supprime pas (lot 1 / 1e, D4) : il se désactive, avec un motif d'au moins
+     * {@value #MOTIF_MINIMUM} caractères, tracé au journal d'audit. Refusé (409 {@code ARTICLE_UTILISE})
+     * tant qu'il reste du stock ou qu'une fiche active d'un autre module le désigne (règle du 14/12).
+     * Sans effet sur un article déjà inactif.
+     */
+    public ProduitDto desactiver(String id, String motif) {
+        String m = motif == null ? "" : motif.strip();
+        if (m.length() < MOTIF_MINIMUM) {
+            throw new IllegalArgumentException("Motif obligatoire (au moins " + MOTIF_MINIMUM + " caractères)");
+        }
+        executeur.executer(() -> {
+            ProduitStock entity = loadOrThrow(id);
+            if (!entity.isActif()) {
+                return entity;
+            }
+            List<String> blocages = new ArrayList<>();
+            double quantite = balanceService.quantiteTotale(id);
+            if (quantite != 0.0) {
+                blocages.add("une quantité en stock de " + quantite);
+            }
+            blocages.addAll(liensArticle.liensActifs(id));
+            if (!blocages.isEmpty()) {
+                throw ReferentielArticleException.articleUtilise(
+                        "Article " + entity.getCode() + " encore utilisé : " + String.join(" ; ", blocages)
+                                + ". Désactivation refusée.");
+            }
+            ProduitStock avant = entity.toBuilder().build();
+            entity.setActif(false);
+            entity.setMotifDesactivation(m);
+            entity.setUpdatedAt(LocalDateTime.now());
+            ProduitStock enregistre = repository.save(entity);
+            journalAudit.enregistrer(ActionAudit.DESACTIVATION, OBJET_AUDIT, id, entity.getCode(), avant, enregistre, m);
+            return enregistre;
+        });
+        return getById(id);
+    }
+
+    /** Réactive un article : sa famille doit encore être proposée. */
+    public ProduitDto reactiver(String id) {
+        executeur.executer(() -> {
+            ProduitStock entity = loadOrThrow(id);
+            if (entity.isActif()) {
+                return entity;
+            }
+            controlerFamille(entity.getFamille());
+            ProduitStock avant = entity.toBuilder().build();
+            entity.setActif(true);
+            entity.setMotifDesactivation(null);
+            entity.setUpdatedAt(LocalDateTime.now());
+            ProduitStock enregistre = repository.save(entity);
+            journalAudit.enregistrer(ActionAudit.MODIFICATION, OBJET_AUDIT, id, entity.getCode(), avant, enregistre,
+                    "réactivation");
+            return enregistre;
+        });
+        return getById(id);
+    }
+
+    /** Famille obligatoire : un élément de {@code stock.famillesArticles} proposé aujourd'hui (CDC §8.1). */
+    void controlerFamille(String famille) {
+        if (famille == null || famille.isBlank()) {
+            throw new IllegalArgumentException("La famille de l'article est obligatoire");
+        }
+        if (!listesChoix.estValable(LISTE_FAMILLES, famille, listesChoix.aujourdhui())) {
+            throw new IllegalArgumentException("Famille d'article inconnue ou clôturée : " + famille);
+        }
+    }
+
+    /**
+     * Nature (CDC §8.1) : à défaut, DURABLE pour la famille matériel, CONSOMMABLE sinon ; un durable
+     * a une durée de vie en mois, un consommable n'en a pas.
+     */
+    static void controlerNature(ProduitStock entity) {
+        if (entity.getNature() == null) {
+            entity.setNature(FAMILLE_MATERIEL.equals(entity.getFamille()) ? NatureArticle.DURABLE : NatureArticle.CONSOMMABLE);
+        }
+        if (entity.getNature() == NatureArticle.DURABLE) {
+            if (entity.getDureeVieMois() == null || entity.getDureeVieMois() <= 0) {
+                throw new IllegalArgumentException("Durée de vie en mois obligatoire pour un article durable");
+            }
+        } else {
+            entity.setDureeVieMois(null);
+        }
+        if (entity.getStockSecurite() != null && entity.getStockSecurite() < 0) {
+            throw new IllegalArgumentException("Le stock de sécurité ne peut pas être négatif");
+        }
     }
 
     // ---------------------------------------------------------------- 7.6 Valorisation (PATCH dédiés)
@@ -234,73 +343,13 @@ public class ProduitStockService {
             return echec(total, errors);
         }
 
-        // 2. Insertion avec compensation manuelle (MongoDB standalone, pas de transaction multi-doc)
-        List<String> createdProduitIds = new ArrayList<>();
-        List<String> createdCategorieIds = new ArrayList<>();
-        List<String> createdMouvementIds = new ArrayList<>();
-        List<String> createdStockIds = new ArrayList<>();
-        Map<String, String> categorieCache = new HashMap<>();
+        // 2. Insertion en une transaction (lot 1 / 1e, D1) : tout ou rien, plus de compensation.
         LocalDateTime now = LocalDateTime.now();
         String utilisateur = currentUser.currentUserNom();
-
+        List<String> createdProduitIds;
         try {
-            for (ProduitBulkRequest.LigneImport l : lignes) {
-                String categorieId = resoudreCategorie(l.getCategorieLibelle(), categorieCache, createdCategorieIds);
-
-                ProduitStock p = ProduitStock.builder()
-                        .code(l.getCode().trim())
-                        .libelle(l.getLibelle().trim())
-                        .typeProduit(l.getTypeProduit())
-                        .categorieId(categorieId)
-                        .sousCategorie(l.getSousCategorie())
-                        .unite(l.getUnite())
-                        .fournisseurPrincipal(l.getFournisseurPrincipal())
-                        .seuilAlerte(l.getSeuilAlerte())
-                        .prixUnitaire(l.getPrixUnitaire())
-                        .actif(l.getActif() == null || l.getActif())
-                        .remarque(l.getRemarque())
-                        .createdAt(now)
-                        .updatedAt(now)
-                        .build();
-                p = repository.save(p);
-                createdProduitIds.add(p.getId());
-
-                if (l.getStockInitial() != null && l.getStockInitial() != 0.0) {
-                    MouvementStock mvt = MouvementStock.builder()
-                            .reference(compteurService.genererReference("MVT"))
-                            .produitId(p.getId())
-                            .produitCode(p.getCode())
-                            .produitLibelle(p.getLibelle())
-                            .unite(p.getUnite())
-                            .type(TypeMouvement.ENTREE)
-                            .motif(MotifMouvement.AJUSTEMENT)
-                            .quantite(l.getStockInitial())
-                            .date(LocalDate.now())
-                            .utilisateur(utilisateur)
-                            .commentaire("Stock initial (import)")
-                            .createdAt(now)
-                            .build();
-                    mvt = mouvementRepository.save(mvt);
-                    createdMouvementIds.add(mvt.getId());
-
-                    StockParSite solde = balanceService.appliquerDelta(p.getId(), null, l.getStockInitial());
-                    createdStockIds.add(solde.getId());
-                }
-            }
-        } catch (Exception ex) {
-            // ROLLBACK total
-            if (!createdStockIds.isEmpty()) {
-                stockParSiteRepository.deleteAllById(createdStockIds);
-            }
-            if (!createdMouvementIds.isEmpty()) {
-                mouvementRepository.deleteAllById(createdMouvementIds);
-            }
-            if (!createdProduitIds.isEmpty()) {
-                repository.deleteAllById(createdProduitIds);
-            }
-            if (!createdCategorieIds.isEmpty()) {
-                categorieRepository.deleteAllById(createdCategorieIds);
-            }
+            createdProduitIds = executeur.executer(() -> inserer(lignes, now, utilisateur));
+        } catch (RuntimeException ex) {
             return echec(total, List.of(ProduitBulkResponse.BulkError.builder()
                     .message("Échec de l'import, aucune ligne enregistrée : " + ex.getMessage())
                     .build()));
@@ -313,6 +362,56 @@ public class ProduitStockService {
                 .insertedIds(createdProduitIds)
                 .errors(List.of())
                 .build();
+    }
+
+    /** Corps transactionnel de l'import : rejouable en entier par {@link ExecuteurTransactionnel}. */
+    private List<String> inserer(List<ProduitBulkRequest.LigneImport> lignes, LocalDateTime now, String utilisateur) {
+        List<String> ids = new ArrayList<>();
+        Map<String, String> categorieCache = new HashMap<>();
+        for (ProduitBulkRequest.LigneImport l : lignes) {
+            String categorieId = resoudreCategorie(l.getCategorieLibelle(), categorieCache);
+
+            ProduitStock p = ProduitStock.builder()
+                    .code(l.getCode().trim())
+                    .libelle(l.getLibelle().trim())
+                    .famille(l.getFamille().trim())
+                    .nature(l.getNature())
+                    .dureeVieMois(l.getDureeVieMois())
+                    .categorieId(categorieId)
+                    .sousCategorie(l.getSousCategorie())
+                    .unite(l.getUnite())
+                    .fournisseurPrincipal(l.getFournisseurPrincipal())
+                    .seuilAlerte(l.getSeuilAlerte())
+                    .prixUnitaire(l.getPrixUnitaire())
+                    .actif(l.getActif() == null || l.getActif())
+                    .remarque(l.getRemarque())
+                    .createdAt(now)
+                    .updatedAt(now)
+                    .build();
+            controlerNature(p);
+            p = repository.save(p);
+            ids.add(p.getId());
+
+            if (l.getStockInitial() != null && l.getStockInitial() != 0.0) {
+                MouvementStock mvt = MouvementStock.builder()
+                        .reference(compteurService.genererReference("MVT"))
+                        .produitId(p.getId())
+                        .produitCode(p.getCode())
+                        .produitLibelle(p.getLibelle())
+                        .unite(p.getUnite())
+                        .type(TypeMouvement.ENTREE)
+                        .motif(MotifMouvement.AJUSTEMENT)
+                        .quantite(l.getStockInitial())
+                        .date(LocalDate.now())
+                        .utilisateur(utilisateur)
+                        .commentaire("Stock initial (import)")
+                        .createdAt(now)
+                        .build();
+                mouvementRepository.save(mvt);
+                balanceService.appliquerDelta(p.getId(), null, l.getStockInitial());
+            }
+        }
+        return ids;
     }
 
     private void valider(ProduitBulkRequest.LigneImport l, Set<String> codesVus,
@@ -332,8 +431,13 @@ public class ProduitStockService {
         if (l.getLibelle() == null || l.getLibelle().isBlank()) {
             errors.add(erreur(numero, code, "libelle", "Libellé obligatoire"));
         }
-        if (l.getTypeProduit() == null) {
-            errors.add(erreur(numero, code, "typeProduit", "Type de produit obligatoire"));
+        if (l.getFamille() == null || l.getFamille().isBlank()) {
+            errors.add(erreur(numero, code, "famille", "Famille obligatoire"));
+        } else if (!listesChoix.estValable(LISTE_FAMILLES, l.getFamille().trim(), listesChoix.aujourdhui())) {
+            errors.add(erreur(numero, code, "famille", "Famille inconnue ou clôturée : " + l.getFamille()));
+        }
+        if (l.getNature() == NatureArticle.DURABLE && (l.getDureeVieMois() == null || l.getDureeVieMois() <= 0)) {
+            errors.add(erreur(numero, code, "dureeVieMois", "Durée de vie obligatoire pour un article durable"));
         }
         if (l.getUnite() == null) {
             errors.add(erreur(numero, code, "unite", "Unité obligatoire"));
@@ -346,7 +450,7 @@ public class ProduitStockService {
         }
     }
 
-    private String resoudreCategorie(String libelle, Map<String, String> cache, List<String> createdIds) {
+    private String resoudreCategorie(String libelle, Map<String, String> cache) {
         if (libelle == null || libelle.isBlank()) {
             return null;
         }
@@ -372,7 +476,6 @@ public class ProduitStockService {
                 .updatedAt(now)
                 .build());
         cache.put(cacheKey, creee.getId());
-        createdIds.add(creee.getId());
         return creee.getId();
     }
 
@@ -444,10 +547,12 @@ public class ProduitStockService {
         return map;
     }
 
-    private ProduitDto toDto(ProduitStock entity, double quantiteTotale, Map<String, String> categories) {
+    private ProduitDto toDto(ProduitStock entity, double quantiteTotale, Map<String, String> categories,
+                             Map<String, String> familles) {
         ProduitDto dto = mapper.toDto(entity);
         dto.setQuantiteTotale(quantiteTotale);
         dto.setCategorieLibelle(categories.get(entity.getCategorieId()));
+        dto.setFamilleLibelle(familles.get(entity.getFamille()));
         return dto;
     }
 

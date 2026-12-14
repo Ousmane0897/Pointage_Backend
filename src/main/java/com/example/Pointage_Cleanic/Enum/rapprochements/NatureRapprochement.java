@@ -9,5 +9,10 @@ public enum NatureRapprochement {
     /** Deux fiches du Personnel qui semblent désigner la même personne (migration 0031). */
     DOUBLON_FICHE,
     /** Libellé de site d'une affectation RH sans site unique (migration 0030). */
-    SITE_LIBELLE
+    SITE_LIBELLE,
+    /**
+     * Famille d'un article à poser ou à revoir (migration 0040, lot 1 / 1e) : type inconnu, ou
+     * reclassement proposé vers les emballages ou le matériel. Écran « Cas à trancher » du catalogue.
+     */
+    ARTICLE_FAMILLE
 }
