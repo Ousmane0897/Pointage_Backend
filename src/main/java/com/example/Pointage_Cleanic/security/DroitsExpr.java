@@ -28,6 +28,13 @@ public final class DroitsExpr {
             "@droits.peutUnParmi('referentiels.sites', 'rh.*', 'terrain.*', 'stock.*', 'productionChimie.*', 'dashboard')";
 
     /**
+     * Référentiel article en lecture (lot 1 / 1e, D8) : {@code referentiels.articles} ou toute
+     * sous-rubrique d'un module qui choisit des articles (Stock, Chimie, Terrain), ou le tableau de bord.
+     */
+    public static final String REFERENTIEL_ARTICLES =
+            "@droits.peutUnParmi('referentiels.articles', 'stock.*', 'productionChimie.*', 'terrain.*', 'dashboard')";
+
+    /**
      * Saisie des paramètres datés et des listes de choix (lot 1 / 1c, D7). Branché en 1g sur le
      * droit {@code parametres.seuils} au niveau SAISIE (profil ADMIN ; Q2 tranchée le 01/12 : la
      * Directrice Générale, ou le compte à qui elle attribue ADMIN). Fin de la garde super-admin.

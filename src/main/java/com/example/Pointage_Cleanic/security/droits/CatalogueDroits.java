@@ -179,9 +179,10 @@ public class CatalogueDroits {
         l.add(parametres.rubrique("Paramètres et accès"));
 
         Constructeur referentiels = new Constructeur("referentiels");
-        referentiels.groupe("Référentiels communs (D8, 1d)")
+        referentiels.groupe("Référentiels communs (D8, 1d, 1e)")
                 .saisie("employes", "Employés")
-                .saisie("sites", "Sites");
+                .saisie("sites", "Sites")
+                .saisie("articles", "Articles");
         l.add(referentiels.rubrique("Référentiels"));
 
         return List.copyOf(l);
