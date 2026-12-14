@@ -123,6 +123,17 @@ class E2eSeedIT {
             assertThat(db.getCollection("bulletins_paie").countDocuments(new Document("statut", "BROUILLON"))).isEqualTo(1);
             assertThat(db.getCollection("production_chimie_lots").countDocuments(new Document("statutControle", "EN_ATTENTE_CONTROLE"))).isEqualTo(1);
             assertThat(db.getCollection("terrain_materiel").countDocuments(new Document("_id", E2eConvergenceSeed.MATERIEL))).isEqualTo(1);
+            // Compte qualité relié à sa fiche, profil de saisie contrôle chimie + matériel Terrain
+            Document qualite = db.getCollection("comptes")
+                    .find(new Document("identifiants.email", E2eConvergenceSeed.EMAIL_QUALITE)).first();
+            assertThat(qualite).isNotNull();
+            assertThat(qualite.getString("employeId")).isEqualTo(E2eConvergenceSeed.DOSSIER_QUALITE);
+            assertThat(qualite).doesNotContainKeys("prenom", "nom", "poste");
+            Document profilQualite = db.getCollection("profils")
+                    .find(new Document("code", E2eConvergenceSeed.PROFIL_QUALITE)).first();
+            assertThat(profilQualite).isNotNull();
+            assertThat(qualite.getList("profilIds", Object.class)).extracting(String::valueOf)
+                    .containsExactly(String.valueOf(profilQualite.get("_id")));
         }
 
         assertThat(db.getCollection("sites_clients").countDocuments(new Document("code", E2eStockSeed.CODE_SITE)))

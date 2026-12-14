@@ -1,6 +1,9 @@
 package com.example.Pointage_Cleanic.migrations;
 
+import com.example.Pointage_Cleanic.Enum.comptes.DroitSensible;
 import com.example.Pointage_Cleanic.Enum.comptes.ModeConnexion;
+import com.example.Pointage_Cleanic.Enum.comptes.NatureProfil;
+import com.example.Pointage_Cleanic.Enum.comptes.NiveauDroit;
 import com.example.Pointage_Cleanic.Enum.comptes.TypeCompte;
 import com.example.Pointage_Cleanic.entities.comptes.Compte;
 import com.example.Pointage_Cleanic.entities.comptes.Profil;
@@ -19,7 +22,10 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Essais de bout en bout de 1d-2 (ChangeUnit {@code 9104}, profil {@code e2e}, base dont le nom contient
@@ -30,7 +36,11 @@ import java.util.List;
  *       validateur et contrôleur pris du jeton) ;</li>
  *   <li>une formation INTERNE (formatrice = cette fiche, nom recopié) et une session planifiée ;</li>
  *   <li>une grille d'évaluation active ; un bulletin calculé (brouillon) de l'agent 1 à valider ;</li>
- *   <li>un lot de production en attente de contrôle ; un matériel en service sur le site 1.</li>
+ *   <li>un lot de production en attente de contrôle ; un matériel en service sur le site 1 ;</li>
+ *   <li>une fiche de technicienne qualité et son compte, <b>relié à la fiche</b>, profil {@code E2E-QUALITE-MATERIEL}
+ *       (SAISIE sur {@code productionChimie.controleQualite} et {@code terrain.materiel}, LECTURE sur
+ *       {@code productionChimie.lots}, où l'écran revient après le contrôle) : contrôleur chimie par défaut
+ *       et maintenance programmée.</li>
  * </ul>
  * Les sanctions se saisissent sur les fiches d'agents du jeu {@code 9103}.
  */
@@ -48,6 +58,9 @@ public class E2eConvergenceSeed {
     public static final String BULLETIN = "e2e-bulletin-agent-1";
     public static final String LOT = "e2e-lot-a-controler";
     public static final String MATERIEL = "e2e-materiel-1";
+    public static final String EMAIL_QUALITE = "qualite@e2e.pointic.test";
+    public static final String DOSSIER_QUALITE = "e2e-dossier-qualite";
+    public static final String PROFIL_QUALITE = "E2E-QUALITE-MATERIEL";
 
     private final MongoTemplate mongoTemplate;
     private final PasswordEncoder passwordEncoder;
@@ -124,6 +137,28 @@ public class E2eConvergenceSeed {
                 .append("siteAffecteId", E2eReferentielsSeed.SITE_1).append("siteAffecteNom", "Siège essai")
                 .append("statut", "EN_SERVICE").append("intervalleMaintenanceJours", 90)
                 .append("createdAt", maintenant).append("updatedAt", maintenant));
-        log.info("Profil e2e : jeu 1d-2 créé (formation, session, grille, bulletin, lot, matériel, compte RH formation).");
+        // Technicienne qualité : fiche, profil de saisie (contrôle chimie, matériel Terrain) et compte relié à la fiche
+        mongoTemplate.getCollection("dossiers_employes").insertOne(new Document("_id", DOSSIER_QUALITE)
+                .append("matricule", "E2E-Q01").append("nom", "Fall").append("prenom", "Awa")
+                .append("poste", "Technicienne qualité").append("departement", "Production")
+                .append("email", EMAIL_QUALITE).append("superieurHierarchiqueId", E2eReferentielsSeed.DOSSIER_DIRECTRICE)
+                .append("statut", "ACTIF").append("version", 0L));
+        Map<String, NiveauDroit> droits = new LinkedHashMap<>();
+        droits.put("productionChimie.controleQualite", NiveauDroit.SAISIE);
+        droits.put("productionChimie.lots", NiveauDroit.LECTURE);
+        droits.put("terrain.materiel", NiveauDroit.SAISIE);
+        Profil qualite = mongoTemplate.insert(Profil.builder()
+                .code(PROFIL_QUALITE).libelle("Essai : contrôle qualité chimie et matériel Terrain")
+                .nature(NatureProfil.METIER).droits(Profil.versListe(droits))
+                .droitsSensibles(EnumSet.noneOf(DroitSensible.class))
+                .actif(true).origine(Profil.ORIGINE_SAISIE).creeLe(clock.instant()).build());
+        mongoTemplate.insert(Compte.builder()
+                .type(TypeCompte.INTERNE).modeConnexion(ModeConnexion.MOT_DE_PASSE)
+                .identifiants(new Compte.Identifiants(EMAIL_QUALITE, null))
+                .employeId(DOSSIER_QUALITE)
+                .motDePasseHash(hash).profilIds(new ArrayList<>(List.of(qualite.getId())))
+                .perimetre(new Compte.Perimetre()).actif(true).mustChangePassword(false).aRelier(false)
+                .creeLe(clock.instant()).build());
+        log.info("Profil e2e : jeu 1d-2 créé (formation, session, grille, bulletin, lot, matériel, comptes RH formation et qualité).");
     }
 }
