@@ -149,10 +149,9 @@ public class ComptesRapprochementMigration {
     private void lier(Compte compte, Document fiche, Set<String> fichesLiees, RapportMigration.Contenu c, String parQuoi) {
         String ficheId = String.valueOf(fiche.get("_id"));
         mongoTemplate.updateFirst(Query.query(Criteria.where("_id").is(compte.getId()).and("aRelier").is(true)),
+                // 1d-2 : l'identité reste dans la fiche (IdentiteComptes) ; les copies du compte sont effacées.
                 new Update().set("employeId", ficheId).set("aRelier", false)
-                        .set("prenom", fiche.getString("prenom"))
-                        .set("nom", fiche.getString("nom"))
-                        .set("poste", fiche.getString("poste")),
+                        .unset("prenom").unset("nom").unset("poste"),
                 Compte.class);
         fichesLiees.add(ficheId);
         c.compter("lies");

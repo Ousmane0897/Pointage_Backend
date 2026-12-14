@@ -45,6 +45,7 @@ public class ServiceDroits {
     private final CompteRepository compteRepository;
     private final ProfilRepository profilRepository;
     private final Clock clock;
+    private final IdentiteComptes identiteComptes;
 
     private final Map<String, EntreeCache> cache = new ConcurrentHashMap<>();
 
@@ -160,7 +161,7 @@ public class ServiceDroits {
                 compte.email(),
                 compte.getType(),
                 compte.getEmployeId(),
-                compte.nomComplet(),
+                identiteComptes.de(compte).nomComplet(),
                 estActif(compte, LocalDate.now(clock)),
                 compte.isMustChangePassword(),
                 Collections.unmodifiableMap(niveaux),

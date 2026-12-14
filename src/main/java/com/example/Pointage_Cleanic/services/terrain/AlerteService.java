@@ -21,6 +21,7 @@ import com.example.Pointage_Cleanic.repositories.terrain.AlerteTerrainRepository
 import com.example.Pointage_Cleanic.services.parametres.DefinitionsParametres.Escalade;
 import com.example.Pointage_Cleanic.services.parametres.ParametreService;
 import com.example.Pointage_Cleanic.util.PageResponse;
+import com.example.Pointage_Cleanic.services.comptes.IdentiteComptes;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -51,6 +52,7 @@ public class AlerteService {
     private final TerrainNotificationService notification;
     private final CompteRepository compteRepository;
     private final MongoTemplate mongoTemplate;
+    private final IdentiteComptes identiteComptes;
 
     // ───────────────────────── Lecture ─────────────────────────
 
@@ -340,7 +342,7 @@ public class AlerteService {
     private String resoudreNom(String compteId) {
         if (compteId == null) return null;
         return compteRepository.findById(compteId)
-                .map(Compte::nomComplet)
+                .map(c -> identiteComptes.de(c).nomComplet())
                 .orElse(null);
     }
 }

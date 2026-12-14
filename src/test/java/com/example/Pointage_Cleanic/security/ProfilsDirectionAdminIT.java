@@ -38,6 +38,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  */
 class ProfilsDirectionAdminIT extends SecuriteITBase {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.example.Pointage_Cleanic.services.comptes.IdentiteComptes identiteComptes;
+
     static final String FICHE = "fiche-recrue-1g";
     static final String EMAIL_RECRUE = "recrue.1g@cleanic.sn";
 
@@ -99,7 +102,8 @@ class ProfilsDirectionAdminIT extends SecuriteITBase {
         String id = creerDepuisLaFiche(directrice);
 
         Compte cree = mongoTemplate.findById(id, Compte.class);
-        assertThat(cree.getPrenom()).as("identité lue dans la fiche, jamais ressaisie").isEqualTo("Awa");
+        assertThat(cree.getPrenom()).as("identité jamais recopiée sur le compte (1d-2)").isNull();
+        assertThat(identiteComptes.de(cree).prenom()).as("identité lue dans la fiche, jamais ressaisie").isEqualTo("Awa");
         assertThat(cree.email()).isEqualTo(EMAIL_RECRUE);
         assertThat(cree.isMustChangePassword()).isTrue();
 
