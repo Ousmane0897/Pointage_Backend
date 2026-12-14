@@ -63,7 +63,8 @@ class DemandeCongeServiceScopeTest {
         when(parametresCongesService.baremesPourCalcul(org.mockito.ArgumentMatchers.any())).thenReturn(BaremesParExercice.constant(BaremeConges.defaut()));
         service = new DemandeCongeService(demandeCongeRepository, dossierEmployeRepository,
                 new CongeMapper(), workflowService, identite, new CongeAcquisCalculator(),
-                parametresCongesService, jourFerieServiceVide(), Clock.systemUTC());
+                parametresCongesService, jourFerieServiceVide(),
+                new com.example.Pointage_Cleanic.services.rh.NomsSuperieurs(dossierEmployeRepository), Clock.systemUTC());
     }
 
     // ─── Fixtures ─────────────────────────────────────────────────────────────

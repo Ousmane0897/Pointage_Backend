@@ -62,7 +62,8 @@ class DemandeCongeServiceTest {
         when(parametresCongesService.baremesPourCalcul(org.mockito.ArgumentMatchers.any())).thenReturn(BaremesParExercice.constant(bareme));
         service = new DemandeCongeService(demandeCongeRepository, dossierEmployeRepository,
                 new CongeMapper(), workflowService, identite, calculator,
-                parametresCongesService, jourFerieServiceVide(), clock);
+                parametresCongesService, jourFerieServiceVide(),
+                new com.example.Pointage_Cleanic.services.rh.NomsSuperieurs(dossierEmployeRepository), clock);
 
         droitsTotaux = acquis(ANNEE - 3) + acquis(ANNEE - 2) + acquis(ANNEE - 1) + acquis(ANNEE);
 

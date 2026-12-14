@@ -65,7 +65,8 @@ class DossierEmployeAffectationServiceTest {
                 com.example.Pointage_Cleanic.security.DoublesDroits.protectionNeutre(),
                 com.example.Pointage_Cleanic.security.DoublesDroits.perimetreNeutre(), mongoTemplate, CLOCK,
                 null, null, com.example.Pointage_Cleanic.services.parametres.ParametresDeTest.defauts().service(),
-                com.example.Pointage_Cleanic.services.referentiels.ResolutionSitesDeTest.toutRattacher());
+                com.example.Pointage_Cleanic.services.referentiels.ResolutionSitesDeTest.toutRattacher(),
+                new com.example.Pointage_Cleanic.services.rh.NomsSuperieurs(repository));
 
         when(mapper.toEntity(any(DossierEmployeDto.class))).thenAnswer(inv -> {
             DossierEmployeDto dto = inv.getArgument(0);

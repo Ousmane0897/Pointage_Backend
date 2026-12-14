@@ -63,7 +63,8 @@ class CongeWorkflowServiceTest {
         org.mockito.Mockito.lenient()
                 .when(jourFerieService.datesFeriees(any(), any())).thenReturn(java.util.Set.of());
         service = new CongeWorkflowService(demandeCongeRepository, dossierEmployeRepository,
-                identite, new CongeMapper(), notificationService, mailService, jourFerieService);
+                identite, new CongeMapper(), notificationService, mailService, jourFerieService,
+                new NomsSuperieurs(dossierEmployeRepository));
 
         when(demandeCongeRepository.save(any(DemandeConge.class)))
                 .thenAnswer(inv -> inv.getArgument(0));
@@ -131,9 +132,12 @@ class CongeWorkflowServiceTest {
         void demarre_au_niveau_du_superieur_et_fige_le_validateur() {
             DossierEmploye moi = DossierEmploye.builder()
                     .id(MOI).nom("Fall").prenom("Moussa").matricule("M-1")
-                    .superieurHierarchiqueId("emp-chef").superieurHierarchiqueNom("Awa Ndiaye")
+                    .superieurHierarchiqueId("emp-chef")
                     .build();
             when(identite.employeCourant()).thenReturn(Optional.of(moi));
+            // 1d-2 : le nom du supérieur est lu dans sa fiche au dépôt, puis figé sur la demande.
+            when(dossierEmployeRepository.findById("emp-chef")).thenReturn(Optional.of(DossierEmploye.builder()
+                    .id("emp-chef").prenom("Awa").nom("Ndiaye").build()));
 
             DemandeCongeDto res = service.creer(payload(null));
 

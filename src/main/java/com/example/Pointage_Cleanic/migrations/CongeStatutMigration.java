@@ -90,7 +90,10 @@ public class CongeStatutMigration {
                 : dossierEmployeRepository.findById(demande.getEmployeId());
 
         String superieurId = employe.map(DossierEmploye::getSuperieurHierarchiqueId).orElse(null);
-        String superieurNom = employe.map(DossierEmploye::getSuperieurHierarchiqueNom).orElse(null);
+        // 1d-2 : le nom n'est plus stocké sur la fiche ; instantané lu dans la fiche du supérieur.
+        String superieurNom = superieurId == null || superieurId.isBlank() ? null
+                : dossierEmployeRepository.findById(superieurId)
+                        .map(com.example.Pointage_Cleanic.services.rh.NomsSuperieurs::nomComplet).orElse(null);
         boolean sansSuperieur = superieurId == null || superieurId.isBlank();
 
         demande.setSuperieurHierarchiqueId(superieurId);

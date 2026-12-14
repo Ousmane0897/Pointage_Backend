@@ -23,6 +23,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
@@ -38,6 +39,7 @@ public class DemandeCongeService {
     private final CongeAcquisCalculator acquisCalculator;
     private final ParametresCongesService parametresCongesService;
     private final JourFerieService jourFerieService;
+    private final NomsSuperieurs nomsSuperieurs;
     /** Bean de {@code configurations.TimeConfig} (Africa/Dakar) — « aujourd'hui » testable. */
     private final Clock clock;
 
@@ -181,6 +183,8 @@ public class DemandeCongeService {
         }
 
         String moi = perimetre.moi();
+        // 1d-2 : noms des supérieurs résolus en une seule requête pour toute la liste.
+        Map<String, String> nomsSup = nomsSuperieurs.nomsDesSuperieursDe(employes);
         return employes.stream()
                 .map(e -> EmployeSelectionnableDto.builder()
                         .id(e.getId())
@@ -189,7 +193,7 @@ public class DemandeCongeService {
                         .prenom(e.getPrenom())
                         .departement(e.getDepartement())
                         .superieurHierarchiqueId(e.getSuperieurHierarchiqueId())
-                        .superieurHierarchiqueNom(e.getSuperieurHierarchiqueNom())
+                        .superieurHierarchiqueNom(e.getSuperieurHierarchiqueId() == null ? null : nomsSup.get(e.getSuperieurHierarchiqueId()))
                         .estMoi(e.getId() != null && e.getId().equals(moi))
                         .build())
                 .sorted(Comparator.comparing(EmployeSelectionnableDto::isEstMoi).reversed()
