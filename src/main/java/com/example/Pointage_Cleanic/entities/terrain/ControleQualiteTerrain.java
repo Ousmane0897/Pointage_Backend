@@ -31,8 +31,12 @@ public class ControleQualiteTerrain {
 
     private LocalDateTime dateControle;
 
+    /** Fiche du Personnel du contrôleur (1d-2) : validée, ou celle du compte connecté, sinon vide. */
     private String controleurEmployeId;
+    /** Recopié depuis la fiche du contrôleur à la création (instantané), jamais pris de la requête. */
     private String controleurNom;
+    /** Compte qui a saisi le contrôle (1d-2), pris du jeton ; lecture seule. */
+    private String saisiParCompteId;
 
     @Builder.Default
     private List<NotationCritere> notations = new ArrayList<>();

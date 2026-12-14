@@ -76,7 +76,8 @@ class DemandeCongeServiceSoldeTest {
         Clock clock = Clock.fixed(AUJOURDHUI.atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC);
         service = new DemandeCongeService(demandeCongeRepository, dossierEmployeRepository,
                 new CongeMapper(), workflowService, identite, calculator,
-                parametresCongesService, jourFerieServiceVide(), clock);
+                parametresCongesService, jourFerieServiceVide(),
+                new com.example.Pointage_Cleanic.services.rh.NomsSuperieurs(dossierEmployeRepository), clock);
 
         acquisCourant = acquis(ANNEE, ENTREE);
         reportPlein = acquis(ANNEE - 3, ENTREE) + acquis(ANNEE - 2, ENTREE) + acquis(ANNEE - 1, ENTREE);

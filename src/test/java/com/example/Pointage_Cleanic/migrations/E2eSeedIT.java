@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Jeu de départ des essais de bout en bout (profil {@code e2e}, ChangeUnits 9101/9102/9103) : créé sur
+ * Jeu de départ des essais de bout en bout (profil {@code e2e}, ChangeUnits 9101/9102/9103/9104) : créé sur
  * une base d'essai, refusé sur toute autre base, absent hors profil.
  */
 class E2eSeedIT {
@@ -109,6 +109,31 @@ class E2eSeedIT {
             assertThat(agent.getList("idsHistoriques", String.class)).containsExactly("employes_complet:e2e-leg-1");
             assertThat(db.getCollection("terrain_alertes").countDocuments(new Document("niveauActuel", "DIRECTION_GENERALE"))).isEqualTo(1);
             assertThat(db.getCollection("comptes").countDocuments(new Document("identifiants.email", E2eReferentielsSeed.EMAIL_RH))).isEqualTo(1);
+            // 1d-2 (9104) : compte RH formation relié à sa fiche, sans copie de l'identité
+            assertThat(executions(db, "9104-e2e-convergence")).isEqualTo(1);
+            Document rhFormation = db.getCollection("comptes")
+                    .find(new Document("identifiants.email", E2eConvergenceSeed.EMAIL_RH_FORMATION)).first();
+            assertThat(rhFormation).isNotNull();
+            assertThat(rhFormation.getString("employeId")).isEqualTo(E2eConvergenceSeed.DOSSIER_FORMATRICE);
+            assertThat(rhFormation).doesNotContainKeys("prenom", "nom", "poste");
+            assertThat(db.getCollection("formations").countDocuments(new Document("typeFormateur", "INTERNE")
+                    .append("formateurEmployeId", E2eConvergenceSeed.DOSSIER_FORMATRICE))).isEqualTo(1);
+            assertThat(db.getCollection("sessions_formation").countDocuments(new Document("formationId", E2eConvergenceSeed.FORMATION))).isEqualTo(1);
+            assertThat(db.getCollection("grilles_evaluation").countDocuments(new Document("actif", true))).isEqualTo(1);
+            assertThat(db.getCollection("bulletins_paie").countDocuments(new Document("statut", "BROUILLON"))).isEqualTo(1);
+            assertThat(db.getCollection("production_chimie_lots").countDocuments(new Document("statutControle", "EN_ATTENTE_CONTROLE"))).isEqualTo(1);
+            assertThat(db.getCollection("terrain_materiel").countDocuments(new Document("_id", E2eConvergenceSeed.MATERIEL))).isEqualTo(1);
+            // Compte qualité relié à sa fiche, profil de saisie contrôle chimie + matériel Terrain
+            Document qualite = db.getCollection("comptes")
+                    .find(new Document("identifiants.email", E2eConvergenceSeed.EMAIL_QUALITE)).first();
+            assertThat(qualite).isNotNull();
+            assertThat(qualite.getString("employeId")).isEqualTo(E2eConvergenceSeed.DOSSIER_QUALITE);
+            assertThat(qualite).doesNotContainKeys("prenom", "nom", "poste");
+            Document profilQualite = db.getCollection("profils")
+                    .find(new Document("code", E2eConvergenceSeed.PROFIL_QUALITE)).first();
+            assertThat(profilQualite).isNotNull();
+            assertThat(qualite.getList("profilIds", Object.class)).extracting(String::valueOf)
+                    .containsExactly(String.valueOf(profilQualite.get("_id")));
         }
 
         assertThat(db.getCollection("sites_clients").countDocuments(new Document("code", E2eStockSeed.CODE_SITE)))

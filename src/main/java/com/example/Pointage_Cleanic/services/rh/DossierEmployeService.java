@@ -86,6 +86,9 @@ public class DossierEmployeService {
     /** Référentiel site (lot 1 / 1d, §3.2) : rattachement des affectations par {@code siteId}. */
     private final com.example.Pointage_Cleanic.services.referentiels.ResolutionSites resolutionSites;
 
+    /** 1d-2 : nom du supérieur résolu à la lecture, id du supérieur contrôlé à l'écriture. */
+    private final NomsSuperieurs nomsSuperieurs;
+
     /** Borne de garde sur la taille du sous-document enfants. */
     private static final int MAX_ENFANTS = 20;
 
@@ -133,8 +136,10 @@ public class DossierEmployeService {
         query.with(pageable);
         List<DossierEmploye> results = mongoTemplate.find(query, DossierEmploye.class);
 
+        // 1d-2 : noms des supérieurs de la page résolus en une seule requête.
+        Map<String, String> nomsSup = nomsSuperieurs.nomsDesSuperieursDe(results);
         return PageableExecutionUtils.getPage(results, pageable, () -> total)
-                .map(this::toDtoWithUrl);
+                .map(d -> toDtoWithUrl(d, nomsSup));
     }
 
     public DossierEmployeDto getById(String id) {
@@ -161,6 +166,7 @@ public class DossierEmployeService {
         validerJoursTravail(dto.getJoursTravail());
 
         validerCoherenceEnfants(dto.getEnfants());
+        nomsSuperieurs.verifier(dto.getSuperieurHierarchiqueId(), null);
 
         protection.proteger(dto, null);
         DossierEmploye entity = mapper.toEntity(dto);
@@ -199,6 +205,7 @@ public class DossierEmployeService {
         // merge null-safe → valeur existante conservée, pas de validation requise).
         validerJoursTravail(dto.getJoursTravail());
         validerCoherenceEnfants(dto.getEnfants());
+        nomsSuperieurs.verifier(dto.getSuperieurHierarchiqueId(), existing.getId());
 
         // Capturé AVANT le merge, qui écrase l'ancien code.
         boolean codeChange = dto.getAgentId() != null && !dto.getAgentId().equals(existing.getAgentId());
@@ -288,7 +295,17 @@ public class DossierEmployeService {
     }
 
     private DossierEmployeDto toDtoWithUrl(DossierEmploye entity) {
+        DossierEmployeDto dto = toDtoWithUrl(entity, Map.of());
+        dto.setSuperieurHierarchiqueNom(nomsSuperieurs.nom(entity.getSuperieurHierarchiqueId()));
+        return dto;
+    }
+
+    /** {@code nomsSup} : noms des supérieurs déjà lus en lot ({@link NomsSuperieurs#noms}). */
+    private DossierEmployeDto toDtoWithUrl(DossierEmploye entity, Map<String, String> nomsSup) {
         DossierEmployeDto dto = mapper.toDto(entity);
+        if (entity.getSuperieurHierarchiqueId() != null) {
+            dto.setSuperieurHierarchiqueNom(nomsSup.get(entity.getSuperieurHierarchiqueId()));
+        }
         if (entity.getPhoto() != null && entity.getPhoto().length > 0) {
             dto.setPhotoUrl("/api/dossier-employe/" + entity.getId() + "/photo");
         }
@@ -886,8 +903,8 @@ public class DossierEmployeService {
             if (dto.getSuperieurHierarchiqueMatricule() != null
                     && superieursBaseParMatricule.containsKey(dto.getSuperieurHierarchiqueMatricule())) {
                 DossierEmploye sup = superieursBaseParMatricule.get(dto.getSuperieurHierarchiqueMatricule());
+                // 1d-2 : seul l'id est enregistré ; le nom se lit dans la fiche du supérieur.
                 entity.setSuperieurHierarchiqueId(sup.getId());
-                entity.setSuperieurHierarchiqueNom(buildNomComplet(sup.getNom(), sup.getPrenom()));
             }
             nettoyerChampsOptionnels(entity);
             entity.setTelephone(com.example.Pointage_Cleanic.migrations.rapprochement.Normalisation
@@ -923,9 +940,7 @@ public class DossierEmployeService {
                 mongoTemplate.updateFirst(
                         Query.query(Criteria.where("_id").is(ligneSauvee.getId())),
                         new Update()
-                                .set("superieurHierarchiqueId", superieurSauve.getId())
-                                .set("superieurHierarchiqueNom",
-                                        buildNomComplet(superieurSauve.getNom(), superieurSauve.getPrenom())),
+                                .set("superieurHierarchiqueId", superieurSauve.getId()),
                         DossierEmploye.class);
             }
         } catch (RuntimeException ex) {
@@ -1307,15 +1322,5 @@ public class DossierEmployeService {
                     "REFERENCE_CIRCULAIRE",
                     "Référence circulaire détectée entre plusieurs lignes du batch"));
         }
-    }
-
-    private String buildNomComplet(String nom, String prenom) {
-        StringBuilder sb = new StringBuilder();
-        if (prenom != null && !prenom.isBlank()) sb.append(prenom.trim());
-        if (nom != null && !nom.isBlank()) {
-            if (sb.length() > 0) sb.append(' ');
-            sb.append(nom.trim());
-        }
-        return sb.length() == 0 ? null : sb.toString();
     }
 }

@@ -51,6 +51,7 @@ class OrdreFabricationServiceTest {
     @Mock private CompteurOfService compteurOfService;
     @Mock private CompteurLotService compteurLotService;
     @Mock private MongoTemplate mongoTemplate;
+    @Mock private com.example.Pointage_Cleanic.services.referentiels.ReferentielEmployeLecture referentielEmploye;
 
     @InjectMocks
     private OrdreFabricationService service;

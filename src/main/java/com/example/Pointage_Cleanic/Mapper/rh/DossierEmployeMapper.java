@@ -26,6 +26,8 @@ public interface DossierEmployeMapper {
     DossierEmploye toEntity(DossierEmployeDto dto);
 
     @Mapping(target = "photoUrl", ignore = true)
+    // 1d-2 : résolu à la lecture par le service (NomsSuperieurs), plus stocké sur la fiche.
+    @Mapping(target = "superieurHierarchiqueNom", ignore = true)
     DossierEmployeDto toDto(DossierEmploye entity);
 
     // affectations + siteAffecte + enfants sont pilotés explicitement par le service

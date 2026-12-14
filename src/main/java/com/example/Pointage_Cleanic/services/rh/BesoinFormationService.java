@@ -6,7 +6,9 @@ import com.example.Pointage_Cleanic.Enum.rh.StatutBesoin;
 import com.example.Pointage_Cleanic.Mapper.rh.BesoinFormationMapper;
 import com.example.Pointage_Cleanic.entities.rh.BesoinFormation;
 import com.example.Pointage_Cleanic.exception.ResourceNotFoundException;
+import com.example.Pointage_Cleanic.entities.rh.DossierEmploye;
 import com.example.Pointage_Cleanic.repositories.rh.BesoinFormationRepository;
+import com.example.Pointage_Cleanic.services.referentiels.ReferentielEmployeLecture;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -20,9 +22,12 @@ public class BesoinFormationService {
 
     private final BesoinFormationRepository besoinFormationRepository;
     private final BesoinFormationMapper besoinFormationMapper;
+    private final ReferentielEmployeLecture referentielEmploye;
 
+    /** Identité recopiée depuis la fiche du Personnel, 400 si elle n'existe pas (1d-2, catégorie B). */
     public BesoinFormationDto create(BesoinFormationDto dto) {
         BesoinFormation entity = besoinFormationMapper.toEntity(dto);
+        recopierIdentite(entity, referentielEmploye.charger(dto.getEmployeId()));
         if (entity.getStatut() == null) entity.setStatut(StatutBesoin.IDENTIFIE);
         if (entity.getDateIdentification() == null) entity.setDateIdentification(LocalDate.now());
         return besoinFormationMapper.toDto(besoinFormationRepository.save(entity));
@@ -71,6 +76,15 @@ public class BesoinFormationService {
 
     public void delete(String id) {
         besoinFormationRepository.delete(findEntity(id));
+    }
+
+    /** Identité d'un besoin recopiée depuis la fiche (aussi pour les besoins issus d'une évaluation). */
+    public static void recopierIdentite(BesoinFormation besoin, DossierEmploye fiche) {
+        besoin.setEmployeId(fiche.getId());
+        besoin.setMatricule(fiche.getMatricule());
+        besoin.setNom(fiche.getNom());
+        besoin.setPrenom(fiche.getPrenom());
+        besoin.setDepartement(fiche.getDepartement());
     }
 
     private BesoinFormation findEntity(String id) {

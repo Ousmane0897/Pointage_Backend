@@ -16,5 +16,9 @@ public interface ParticipationFormationMapper {
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "sessionId", ignore = true)
     @Mapping(target = "employeId", ignore = true)
+    @Mapping(target = "matricule", ignore = true)
+    @Mapping(target = "nom", ignore = true)
+    @Mapping(target = "prenom", ignore = true)
+    @Mapping(target = "departement", ignore = true)
     void updateEntityFromDto(ParticipationFormationDto dto, @MappingTarget ParticipationFormation entity);
 }

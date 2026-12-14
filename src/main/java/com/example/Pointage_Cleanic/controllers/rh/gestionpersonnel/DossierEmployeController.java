@@ -1,5 +1,7 @@
 package com.example.Pointage_Cleanic.controllers.rh.gestionpersonnel;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.example.Pointage_Cleanic.security.Droits;
 import com.example.Pointage_Cleanic.security.DroitsExpr;
@@ -25,6 +27,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 
 @PreAuthorize("@droits.peut('rh.dossierEmploye')")
+@Tag(name = "gestion-personnel")
 @RestController
 @RequestMapping("/api/gestion-personnel/employes")
 @RequiredArgsConstructor
@@ -46,6 +49,7 @@ public class DossierEmployeController {
     }
 
     @PreAuthorize(DroitsExpr.REFERENTIEL)
+    @Operation(operationId = "listDossierEmploye")
     @GetMapping
     public ResponseEntity<Page<?>> list(
             @RequestParam(defaultValue = "0") int page,
@@ -61,12 +65,14 @@ public class DossierEmployeController {
     }
 
     @PreAuthorize(DroitsExpr.REFERENTIEL)
+    @Operation(operationId = "getByIdDossierEmploye")
     @GetMapping("/{id}")
     public ResponseEntity<?> getById(@PathVariable String id) {
         DossierEmployeDto dossier = service.getById(id);
         return ResponseEntity.ok(vueComplete() ? dossier : IdentiteEmployeDto.de(dossier, java.time.LocalDate.now(clock)));
     }
 
+    @Operation(operationId = "createDossierEmploye")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<DossierEmployeDto> create(
             @RequestPart("dossier") String dossierJson,
@@ -76,6 +82,7 @@ public class DossierEmployeController {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.create(dto, photo));
     }
 
+    @Operation(operationId = "updateDossierEmploye")
     @PutMapping(value = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<DossierEmployeDto> update(
             @PathVariable String id,
@@ -86,12 +93,14 @@ public class DossierEmployeController {
         return ResponseEntity.ok(service.update(id, dto, photo));
     }
 
+    @Operation(operationId = "deleteDossierEmploye")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable String id) {
         service.delete(id);
         return ResponseEntity.noContent().build();
     }
 
+    @Operation(operationId = "updateStatutDossierEmploye")
     @PutMapping("/{id}/statut")
     public ResponseEntity<DossierEmployeDto> updateStatut(
             @PathVariable String id,
@@ -101,6 +110,7 @@ public class DossierEmployeController {
     }
 
     @PreAuthorize(DroitsExpr.REFERENTIEL)
+    @Operation(operationId = "getPhotoDossierEmploye")
     @GetMapping("/{id}/photo")
     public ResponseEntity<byte[]> getPhoto(@PathVariable String id) {
         byte[] photo = service.getPhoto(id);
@@ -127,6 +137,7 @@ public class DossierEmployeController {
      *   <li>422 : stratégie TOUT_OU_RIEN avec au moins une erreur → aucune insertion.</li>
      * </ul>
      */
+    @Operation(operationId = "importBulkDossierEmploye")
     @PostMapping(value = "/bulk", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<DossierEmployeBulkImportResponse> importBulk(
             @RequestBody DossierEmployeBulkImportRequest request

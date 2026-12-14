@@ -74,6 +74,7 @@ public class RapprochementComptesService {
     private final JournalAcces journalAcces;
     private final ExecuteurTransactionnel executeur;
     private final Clock clock;
+    private final IdentiteComptes identiteComptes;
 
     /** Cas de rapprochement des comptes ; {@code statut} absent = à traiter. */
     public List<RapprochementCompteDto> lister(StatutRapprochement statut) {
@@ -128,9 +129,10 @@ public class RapprochementComptesService {
                         throw GardeFouComptesException.compteExistant("Cette fiche du Personnel a déjà un compte.");
                     }
                     compte.setEmployeId(fiche.getId());
-                    compte.setPrenom(fiche.getPrenom());
-                    compte.setNom(fiche.getNom());
-                    compte.setPoste(fiche.getPoste());
+                    // 1d-2 : l'identité vient désormais de la fiche (IdentiteComptes) ; les copies sont effacées.
+                    compte.setPrenom(null);
+                    compte.setNom(null);
+                    compte.setPoste(null);
                 }
                 case EXTERNE -> {
                     if (d.dateExpiration() == null) {
@@ -221,8 +223,10 @@ public class RapprochementComptesService {
                         f.getPrenom(), f.getPoste(), fichesLiees.contains(f.getId())))
                 .toList();
         Rapprochement.Decision dec = r.getDecision();
+        IdentiteComptes.Identite identite = c == null ? null : identiteComptes.de(c);
         return new RapprochementCompteDto(r.getId(), r.getObjetId(),
-                c == null ? null : c.email(), c == null ? null : c.getPrenom(), c == null ? null : c.getNom(),
+                c == null ? null : c.email(), identite == null ? null : identite.prenom(),
+                identite == null ? null : identite.nom(),
                 c != null && c.isActif(), r.getMotif(), candidats, r.getStatut(),
                 dec == null ? null : new RapprochementCompteDto.DecisionCompte(dec.getAction(), dec.getCibleId(),
                         dec.getMotif(), dec.getAuteurNom(), dec.getLe()),

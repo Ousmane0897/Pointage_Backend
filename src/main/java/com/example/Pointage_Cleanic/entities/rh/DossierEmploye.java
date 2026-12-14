@@ -89,7 +89,8 @@ public class DossierEmploye {
 
     private StatutDossierEmploye statut;
     private String superieurHierarchiqueId;
-    private String superieurHierarchiqueNom;
+    // 1d-2 : plus de superieurHierarchiqueNom stocké ; résolu à la lecture (services/rh/NomsSuperieurs),
+    // champ effacé par la migration 0038.
     private Integer dureeEssaiMois;
 
     /** Date de sortie (statut SORTI, lot 1 / 1g) : le compte est désactivé ce jour-là. */

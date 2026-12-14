@@ -75,19 +75,29 @@ public class GestionComptesService {
     private final ExecuteurTransactionnel executeur;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
+    private final IdentiteComptes identiteComptes;
 
     // ─── Lecture ────────────────────────────────────────────────────────────────────────────
 
     public List<CompteDto> lister() {
         Map<String, Profil> profils = profilsParId();
-        return compteRepository.findAll().stream()
-                .sorted(Comparator.comparing((Compte c) -> c.nomComplet() == null ? "" : c.nomComplet().toLowerCase()))
-                .map(c -> versDto(c, profils))
+        List<Compte> comptes = compteRepository.findAll();
+        // 1d-2 : noms des comptes reliés lus dans les fiches, en une seule requête pour toute la liste.
+        Map<String, DossierEmploye> fiches = identiteComptes.fiches(comptes);
+        return comptes.stream()
+                .map(c -> versDto(c, profils, fiches))
+                .sorted(Comparator.comparing((CompteDto d) -> nomTri(d)))
                 .toList();
     }
 
     public CompteDto lire(String id) {
-        return versDto(charger(id), profilsParId());
+        Compte c = charger(id);
+        return versDto(c, profilsParId(), identiteComptes.fiches(List.of(c)));
+    }
+
+    private static String nomTri(CompteDto d) {
+        String complet = ((d.prenom() == null ? "" : d.prenom().trim()) + " " + (d.nom() == null ? "" : d.nom().trim())).trim();
+        return (complet.isBlank() ? (d.email() == null ? "" : d.email()) : complet).toLowerCase(java.util.Locale.ROOT);
     }
 
     // ─── Écriture ───────────────────────────────────────────────────────────────────────────
@@ -122,7 +132,8 @@ public class GestionComptesService {
                         throw GardeFouComptesException.compteExistant("Cette fiche du Personnel a déjà un compte.");
                     }
                     email = Compte.normaliserEmail(d.getEmail() != null && !d.getEmail().isBlank() ? d.getEmail() : r.email());
-                    b.employeId(d.getId()).prenom(d.getPrenom()).nom(d.getNom()).poste(d.getPoste());
+                    // 1d-2 : l'identité reste dans la fiche, jamais recopiée sur le compte (IdentiteComptes).
+                    b.employeId(d.getId());
                 }
                 case EXTERNE -> {
                     if (r.dateExpiration() == null) {
@@ -385,16 +396,15 @@ public class GestionComptesService {
         return m;
     }
 
-    private CompteDto versDto(Compte c, Map<String, Profil> profils) {
+    private CompteDto versDto(Compte c, Map<String, Profil> profils, Map<String, DossierEmploye> fiches) {
         List<String> ids = c.getProfilIds() == null ? List.of() : c.getProfilIds();
         Instant verrou = c.email() == null ? null : tentativeRepository.findById(c.email())
                 .map(TentativeConnexion::getVerrouilleJusqua)
                 .filter(fin -> fin.isAfter(clock.instant()))
                 .orElse(null);
-        String matricule = c.getEmployeId() == null ? null
-                : dossierEmployeRepository.findById(c.getEmployeId()).map(DossierEmploye::getMatricule).orElse(null);
-        return new CompteDto(c.getId(), c.getEmployeId(), matricule, c.getType(), c.getModeConnexion(), c.email(),
-                c.getPrenom(), c.getNom(), c.getPoste(), ids,
+        IdentiteComptes.Identite identite = identiteComptes.de(c, fiches);
+        return new CompteDto(c.getId(), c.getEmployeId(), identite.matricule(), c.getType(), c.getModeConnexion(), c.email(),
+                identite.prenom(), identite.nom(), identite.poste(), ids,
                 ids.stream().map(profils::get).filter(Objects::nonNull).map(Profil::getCode).toList(),
                 c.getPerimetre() == null ? List.of() : c.getPerimetre().getSiteIds(),
                 c.isActif(), c.getMotifDesactivation(), c.getDateExpiration(), c.getDesactivationProgrammeeLe(),

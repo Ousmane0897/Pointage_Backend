@@ -21,6 +21,6 @@ public class EvaluationManagerRequest {
     private String commentaireManager;
     private String objectifsPeriodeSuivante;
 
+    /** Fiche de l'évaluateur ; la fiche du compte connecté si absent. Le nom est recopié par le serveur. */
     private String evaluateurId;
-    private String evaluateurNom;
 }

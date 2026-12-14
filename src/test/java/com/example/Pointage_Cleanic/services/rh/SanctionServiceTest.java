@@ -27,7 +27,7 @@ class SanctionServiceTest {
     void setUp() {
         repository = mock(SanctionRepository.class);
         mapper = mock(SanctionMapper.class);
-        service = new SanctionService(repository, mapper);
+        service = new SanctionService(repository, mapper, null, null);
     }
 
     @Test

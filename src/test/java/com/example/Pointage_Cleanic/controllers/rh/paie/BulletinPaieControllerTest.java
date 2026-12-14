@@ -124,7 +124,7 @@ class BulletinPaieControllerTest {
         mockMvc.perform(put("/api/paie/bulletins/bp-1/valider")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
-                                new ValiderBulletinRequest("mgr-1", "Diallo", "OK"))))
+                                new ValiderBulletinRequest("OK"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.statut").value("VALIDE"));
     }

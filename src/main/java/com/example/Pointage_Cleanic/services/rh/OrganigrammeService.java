@@ -24,6 +24,7 @@ public class OrganigrammeService {
             List.of(StatutDossierEmploye.ACTIF, StatutDossierEmploye.EN_PERIODE_ESSAI);
 
     private final DossierEmployeRepository dossierEmployeRepository;
+    private final NomsSuperieurs nomsSuperieurs;
 
     public List<OrganigrammeNodeDto> getOrganigramme(String departement) {
         List<DossierEmploye> employes = dossierEmployeRepository.findByStatutIn(STATUTS_ACTIFS);
@@ -34,8 +35,10 @@ public class OrganigrammeService {
                     .collect(Collectors.toList());
         }
 
+        // 1d-2 : noms des supérieurs résolus en une seule requête pour toute la liste.
+        Map<String, String> nomsSup = nomsSuperieurs.nomsDesSuperieursDe(employes);
         return employes.stream()
-                .map(this::toNodeDto)
+                .map(e -> toNodeDto(e, nomsSup))
                 .sorted(Comparator.comparing(OrganigrammeNodeDto::getPoste, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(OrganigrammeNodeDto::getNomComplet, Comparator.nullsLast(Comparator.naturalOrder())))
                 .collect(Collectors.toList());
@@ -74,14 +77,14 @@ public class OrganigrammeService {
         return toArbreDto(emp, sousOrdres);
     }
 
-    private OrganigrammeNodeDto toNodeDto(DossierEmploye emp) {
+    private OrganigrammeNodeDto toNodeDto(DossierEmploye emp, Map<String, String> nomsSup) {
         return OrganigrammeNodeDto.builder()
                 .id(emp.getId())
                 .agentId(emp.getAgentId())
                 .nomComplet(nomComplet(emp))
                 .poste(emp.getPoste())
                 .agence(emp.getDepartement())
-                .managerOps(emp.getSuperieurHierarchiqueNom())
+                .managerOps(emp.getSuperieurHierarchiqueId() == null ? null : nomsSup.get(emp.getSuperieurHierarchiqueId()))
                 .statut(emp.getStatut() != null ? emp.getStatut().name() : null)
                 .photo(emp.getPhoto())
                 .build();

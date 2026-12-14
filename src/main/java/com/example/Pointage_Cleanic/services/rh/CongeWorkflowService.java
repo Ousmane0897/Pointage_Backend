@@ -68,6 +68,7 @@ public class CongeWorkflowService {
     private final CongeNotificationService notificationService;
     private final CongeMailNotificationService mailService;
     private final JourFerieService jourFerieService;
+    private final NomsSuperieurs nomsSuperieurs;
 
     // ─── Profil de l'appelant ─────────────────────────────────────────────────
 
@@ -83,7 +84,7 @@ public class CongeWorkflowService {
                 .email(identite.emailCourant())
                 .departement(employe.map(DossierEmploye::getDepartement).orElse(null))
                 .superieurHierarchiqueId(employe.map(DossierEmploye::getSuperieurHierarchiqueId).orElse(null))
-                .superieurHierarchiqueNom(employe.map(DossierEmploye::getSuperieurHierarchiqueNom).orElse(null))
+                .superieurHierarchiqueNom(employe.map(e -> nomsSuperieurs.nom(e.getSuperieurHierarchiqueId())).orElse(null))
                 .niveauxValidables(niveaux)
                 .nbDemandesAValider(compteurs().getTotal())
                 .build();
@@ -121,7 +122,8 @@ public class CongeWorkflowService {
         // Validateur N1 figé à la création : un changement d'organigramme ne doit pas
         // rerouter une demande déjà en vol.
         demande.setSuperieurHierarchiqueId(demandeur.getSuperieurHierarchiqueId());
-        demande.setSuperieurHierarchiqueNom(demandeur.getSuperieurHierarchiqueNom());
+        // 1d-2 : instantané du nom lu dans la fiche du supérieur, figé ici (jamais recalculé ensuite).
+        demande.setSuperieurHierarchiqueNom(nomsSuperieurs.nom(demandeur.getSuperieurHierarchiqueId()));
 
         boolean sansSuperieur = demandeur.getSuperieurHierarchiqueId() == null
                 || demandeur.getSuperieurHierarchiqueId().isBlank();

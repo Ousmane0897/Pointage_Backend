@@ -49,6 +49,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 class RapprochementComptesIT extends SecuriteITBase {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.example.Pointage_Cleanic.services.comptes.IdentiteComptes identiteComptes;
+
     private static final String DOSSIERS = "dossiers_employes";
     private static final String BASE = "/api/parametres/rapprochements/comptes";
     private static final Map<String, NiveauDroit> VALIDATEUR = Map.of("parametres.utilisateurs", NiveauDroit.VALIDATION);
@@ -130,8 +133,11 @@ class RapprochementComptesIT extends SecuriteITBase {
 
         assertThat(compte("rk-1").getEmployeId()).isEqualTo("f1");
         assertThat(compte("rk-1").isARelier()).isFalse();
-        assertThat(compte("rk-1").getNom()).as("identité relue dans la fiche").isEqualTo("Nom-f1");
-        assertThat(compte("rk-1").getPoste()).isEqualTo("Poste-f1");
+        // 1d-2 : les copies du compte sont effacées, l'identité est lue dans la fiche (IdentiteComptes).
+        assertThat(compte("rk-1").getNom()).as("copie du nom effacée").isNull();
+        assertThat(compte("rk-1").getPoste()).isNull();
+        assertThat(identiteComptes.de(compte("rk-1")).nom()).as("identité relue dans la fiche").isEqualTo("Nom-f1");
+        assertThat(identiteComptes.de(compte("rk-1")).poste()).isEqualTo("Poste-f1");
         assertThat(compte("rk-2").getEmployeId()).isEqualTo("f9");
         assertThat(compte("rk-4").getEmployeId()).isEqualTo("f4");
         for (String id : List.of("rk-3", "rk-5", "rk-6", "rk-7", "rk-dg")) {
@@ -194,7 +200,8 @@ class RapprochementComptesIT extends SecuriteITBase {
                 .andExpect(jsonPath("$.statut").value("TRAITE"))
                 .andExpect(jsonPath("$.decision.action").value("LIER"));
         assertThat(compte("rk-3").getEmployeId()).isEqualTo("f2");
-        assertThat(compte("rk-3").getNom()).isEqualTo("Nom-f2");
+        assertThat(compte("rk-3").getNom()).as("copie du nom effacée (1d-2)").isNull();
+        assertThat(identiteComptes.de(compte("rk-3")).nom()).isEqualTo("Nom-f2");
         assertThat(mongoTemplate.exists(new Query(Criteria.where("type").is(TypeEvenementAcces.RAPPROCHEMENT_COMPTE)
                 .and("compteId").is("rk-3")), EntreeAcces.class)).isTrue();
         assertThat(mongoTemplate.exists(new Query(Criteria.where("objetId").is("rk-3").and("objetType").is("Compte")), EntreeAudit.class)).isTrue();

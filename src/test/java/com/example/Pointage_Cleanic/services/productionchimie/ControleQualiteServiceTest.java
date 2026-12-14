@@ -38,6 +38,8 @@ class ControleQualiteServiceTest {
     @Mock private LotRepository lotRepository;
     @Mock private GrilleControleRepository grilleRepository;
     @Mock private MongoTemplate mongoTemplate;
+    @Mock private com.example.Pointage_Cleanic.services.referentiels.ReferentielEmployeLecture referentielEmploye;
+    @Mock private com.example.Pointage_Cleanic.services.terrain.CurrentUserProvider currentUser;
 
     @InjectMocks
     private ControleQualiteService service;

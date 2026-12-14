@@ -16,6 +16,7 @@ import com.lowagie.text.*;
 import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
+import com.example.Pointage_Cleanic.services.terrain.CurrentUserProvider;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -34,6 +35,7 @@ public class BulletinPaieService {
     private final BulletinPaieRepository bulletinPaieRepository;
     private final BulletinPaieMapper bulletinPaieMapper;
     private final CalculPaieService calculPaieService;
+    private final CurrentUserProvider currentUser;
 
     public BulletinPaieDto calculerEtSauvegarder(String employeId, String categorieCode, int mois, int annee) {
         bulletinPaieRepository.findByEmployeIdAndPeriodeMoisAndPeriodeAnnee(employeId, mois, annee)
@@ -111,11 +113,10 @@ public class BulletinPaieService {
 
         bulletin.setStatut(StatutBulletin.VALIDE);
         bulletin.setDateValidation(LocalDate.now());
-        if (request != null) {
-            bulletin.setValidateurId(request.getValidateurId());
-            bulletin.setValidateurNom(request.getValidateurNom());
-            if (request.getCommentaire() != null) bulletin.setCommentaire(request.getCommentaire());
-        }
+        // 1d-2 : validateur = compte connecté, jamais la requête ; nom figé au moment de la validation.
+        bulletin.setValidateurId(currentUser.currentUserId());
+        bulletin.setValidateurNom(currentUser.currentUserNom());
+        if (request != null && request.getCommentaire() != null) bulletin.setCommentaire(request.getCommentaire());
 
         calculerCumulsAnnuels(bulletin);
         return bulletinPaieMapper.toDto(bulletinPaieRepository.save(bulletin));

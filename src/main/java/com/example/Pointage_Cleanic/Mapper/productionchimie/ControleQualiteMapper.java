@@ -19,6 +19,7 @@ public interface ControleQualiteMapper {
 
     @Mapping(target = "photos", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
+    @Mapping(target = "controleurNom", ignore = true)
     ControleQualite toEntity(ControleQualiteDto dto);
 
     @Named("buildPhotoDtos")

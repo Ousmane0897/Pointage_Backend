@@ -18,7 +18,7 @@ import static org.assertj.core.api.Assertions.within;
 class EvaluationPeriodiqueServiceTest {
 
     private final EvaluationPeriodiqueService service =
-            new EvaluationPeriodiqueService(null, null, null, null);
+            new EvaluationPeriodiqueService(null, null, null, null, null, null);
 
     @Test
     void calculer_note_globale_moyenne_ponderee() {

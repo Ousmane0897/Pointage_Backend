@@ -15,6 +15,8 @@ import com.example.Pointage_Cleanic.repositories.terrain.EvenementMaterielReposi
 import com.example.Pointage_Cleanic.repositories.terrain.MaintenanceProgrammeeRepository;
 import com.example.Pointage_Cleanic.repositories.terrain.MaterielRepository;
 import com.example.Pointage_Cleanic.util.PageResponse;
+import com.example.Pointage_Cleanic.entities.rh.DossierEmploye;
+import com.example.Pointage_Cleanic.services.referentiels.ReferentielEmployeLecture;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -29,6 +31,7 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 @Service
@@ -40,6 +43,7 @@ public class MaterielService {
     private final MaintenanceProgrammeeRepository maintenanceRepository;
     private final MongoTemplate mongoTemplate;
     private final SiteClientService siteService;
+    private final ReferentielEmployeLecture referentielEmploye;
 
     // ───────────────────────── CRUD ─────────────────────────
 
@@ -155,6 +159,9 @@ public class MaterielService {
             evenement.setDate(LocalDateTime.now());
         }
         evenement.setCreatedAt(LocalDateTime.now());
+        Optional<DossierEmploye> technicien = technicien(evenement.getTechnicienEmployeId());
+        evenement.setTechnicienEmployeId(technicien.map(DossierEmploye::getId).orElse(null));
+        evenement.setTechnicienNom(technicien.map(ReferentielEmployeLecture::nomComplet).orElse(null));
         EvenementMateriel saved = evenementRepository.save(evenement);
 
         LocalDate derniere = evenement.getDate().toLocalDate();
@@ -179,7 +186,19 @@ public class MaterielService {
             repository.findById(maintenance.getMaterielId())
                     .ifPresent(m -> maintenance.setMaterielNom(m.getNom()));
         }
+        Optional<DossierEmploye> technicien = technicien(maintenance.getTechnicienEmployeId());
+        maintenance.setTechnicienEmployeId(technicien.map(DossierEmploye::getId).orElse(null));
+        maintenance.setTechnicienNom(technicien.map(ReferentielEmployeLecture::nomComplet).orElse(null));
         return maintenanceRepository.save(maintenance);
+    }
+
+    /**
+     * Technicien facultatif (1d-2) : fiche du Personnel de n'importe quel département (400 si
+     * l'id est inconnu), vide si aucun id n'est envoyé.
+     */
+    private Optional<DossierEmploye> technicien(String employeId) {
+        if (employeId == null || employeId.isBlank()) return Optional.empty();
+        return Optional.of(referentielEmploye.charger(employeId));
     }
 
     // ───────────────────────── Alertes maintenance ─────────────────────────

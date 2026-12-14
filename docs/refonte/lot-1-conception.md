@@ -919,6 +919,16 @@ Chaque sous-branche est créée depuis `refonte/v3` et fusionnée dans `refonte/
   - téléphone en double retiré du champ indexé et gardé dans `telephoneOrigine` ;
   - cas des fiches tranchés avec VALIDATION sur `rh.dossierEmploye`, cas des comptes avec VALIDATION sur `parametres.utilisateurs` ; une décision qui touche un compte DIRECTION ou ADMIN, ou la fiche reliée à un tel compte, est réservée à DIRECTION ;
   - numérotation : `0029` site, `0030` affectations, `0031` fiches, `0032` legacy, `0033` archivage, `0034` comptes, index `0113`, e2e `9103` ; 1d-2 commence à `0035` ;
+- **1d-2 (convergence des copies d'identité, réalisé le 14/12, compte rendu `docs/refonte/1d2-convergence.md`)**, écarts (les 7 du plan et l'absence d'`IdentiteRecopiee` acceptés le 14/12 ; les nouveaux décrits en une ligne, §4 et §10.5 du compte rendu) :
+  1. `EvaluationPeriodique.validateurCompteId` / `validateurNom` (pris du jeton) : nouveaux champs ; l'évaluateur n'est plus touché à la validation ;
+  2. technicien du matériel de n'importe quel département ;
+  3. contrôleur (Terrain et chimie) absent → la fiche du compte connecté, sinon vide ; `ControleQualiteTerrain.saisiParCompteId` nouveau ;
+  4. `superieurHierarchiqueNom` n'est plus stocké (résolu à la lecture ; les demandes de congé gardent l'instantané du dépôt) ;
+  5. `addParticipant` : 404 → 400 ;
+  6. routes du front Développement RH et du bulletin réalignées ; calcul du bulletin et déclarations sociales restent en dette du lot Paie ;
+  7. `0034` modifiée (`$unset` des copies au lieu de `$set`), pour les bases où elle n'est pas encore passée ; `0037` reprend les autres ;
+  8. `0035` n'écrit son rapport que s'il existe une référence morte ;
+  9. retour arrière de `0037` et `0038` (`$unset`) par la sauvegarde d'avant le basculement seulement ;
   - `/api/gestion-personnel/employes` reste ouverte en lecture aux autres modules mais ne leur renvoie que la projection `IdentiteEmployeDto` ; une affectation se désigne par son seul `siteId` ;
   - clés de comptage des rapports de migration sans point (camelCase), refusées sinon ;
   - rapport à blanc : `ops/mongo/rapport-a-blanc-1d.js` (avant), `ops/mongo/controles-apres-1d.js` (après), alignés sur les migrations par `RapportABlanc1dScriptIT`.

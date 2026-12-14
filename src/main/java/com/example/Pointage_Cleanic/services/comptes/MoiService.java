@@ -41,6 +41,7 @@ public class MoiService {
     private final DossierEmployeRepository dossierEmployeRepository;
     private final ParametreService parametres;
     private final Clock clock;
+    private final IdentiteComptes identiteComptes;
 
     public MoiDroitsDto droits() {
         DroitsEffectifs d = droits.effectifs().filter(DroitsEffectifs::actif)
@@ -51,9 +52,10 @@ public class MoiService {
         ajouterDroitsCalcules(compte, niveaux);
 
         LocalDate aujourdhui = LocalDate.now(clock);
+        IdentiteComptes.Identite identite = identiteComptes.de(compte);
         return new MoiDroitsDto(
-                new MoiDroitsDto.CompteMoi(compte.getId(), compte.email(), compte.getPrenom(), compte.getNom(),
-                        compte.nomComplet(), compte.getType(), compte.getEmployeId(), d.profils(),
+                new MoiDroitsDto.CompteMoi(compte.getId(), compte.email(), identite.prenom(), identite.nom(),
+                        identite.nomComplet(), compte.getType(), compte.getEmployeId(), d.profils(),
                         compte.isMustChangePassword()),
                 niveaux,
                 d.sensibles(),

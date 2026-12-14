@@ -65,6 +65,10 @@ public class EvaluationPeriodiqueDto {
     private String evaluateurId;
     private String evaluateurNom;
 
+    /** Compte qui a validé l'évaluation, pris du JWT (1d-2) ; l'évaluateur n'est plus touché. */
+    private String validateurCompteId;
+    private String validateurNom;
+
     @Builder.Default
     private List<String> besoinsFormationIdentifies = new ArrayList<>();
 }
