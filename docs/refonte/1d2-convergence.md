@@ -2,7 +2,7 @@
 
 Branche `refonte/v3-1d2-convergence`, créée le 11/12/2026 dans les deux dépôts : backend depuis `f383bfb`, front depuis `b14904f`. Elle termine ce que 1d avait reporté (1d §3, §5, §11.4 ; conception §1d) : la fiche du Personnel (`dossiers_employes`) devient la seule source de l'identité **aussi** pour les pièces qui prenaient le nom dans la requête (catégorie B) et pour les copies qui vieillissaient (catégorie C). Plan validé le 11/12 (décisions 1 à 4, précisions « historique figé », « résolution en lot », « retour arrière par la sauvegarde »).
 
-> **Point d'arrêt : backend terminé (B1 à B8), avant les écrans** (14/12/2026). Rien n'est fusionné ni poussé.
+> **Backend (B1 à B8) et écrans (F1 à F6) terminés** le 14/12/2026 ; point d'arrêt du backend validé le 14/12. **Parcours e2e à lancer** (3 fois de suite, par l'utilisateur). Rien n'est fusionné ni poussé.
 
 ### Résumé en 10 lignes
 
@@ -118,7 +118,10 @@ La `0034` (1d) est modifiée : « relier » fait un `$unset` des copies au lieu 
 
 Les compteurs de requêtes utilisent le profileur de MongoDB (`CompteurRequetesMongo`, niveau 2) sur la collection `dossiers_employes`.
 
-## 4. Écarts avec la conception (reportés dans `lot-1-conception.md`, à valider)
+## 4. Écarts avec la conception (reportés dans `lot-1-conception.md`)
+
+**Décision du 14/12** : les 7 écarts du plan et l'absence d'`IdentiteRecopiee` (B1 à B3 appellent directement `ReferentielEmployeLecture.charger`, pas d'outil intermédiaire) sont **acceptés**. Les écarts nouveaux (8 et 9 ci-dessous, et ceux de la phase F, §10.5) ont été décrits en une ligne chacun, à confirmer.
+
 
 1. `EvaluationPeriodique.validateurCompteId` / `validateurNom` (jeton) : nouveaux champs.
 2. Technicien du matériel de n'importe quel département.
@@ -148,7 +151,8 @@ Pour information seulement, **sans correction sur `main`** (décision du 11/12).
 
 ## 7. Questions et ce qui reste
 
-- **Écrans (phase F, après accord)** : F1 à F6 du plan (client généré, RH, bulletin, chimie et matériel, fiche employé, Jest et parcours e2e).
+- **Parcours e2e** : `npm run e2e`, 3 fois de suite (§10.3), à lancer par l'utilisateur.
+- Routes du front des sanctions encore fausses, hors 1d-2 (§10.5) : à corriger dans le lot du module.
 - Dette du lot Paie : calcul du bulletin et déclarations sociales (identité dans la requête).
 
 ## 8. Mesures
@@ -170,3 +174,58 @@ Sorties des scripts prestataire sur le jeu de `RapportABlanc1d2ScriptIT` (`build
 | ce commit | B8 (scripts, annexe, e2e `9104`, `operationId`, documentation) |
 
 Le contrat `openapi/pointic-api.json` exporté dans le dépôt front (`../pointage-agents`) est modifié, non commité : il le sera avec les écrans (F1).
+
+## 10. Phase F : écrans (front)
+
+### 10.1 Étapes
+
+| Étape | Contenu |
+|---|---|
+| F1 | Contrat `openapi/pointic-api.json` exporté par le backend 1d-2 (`16d142f`) et **commité** ; `ng-openapi-gen.json` étendu aux tags `developpement-rh`, `paie`, `production-chimie`, `terrain`, `gestion-personnel` ; client régénéré (93 modèles, 12 services, `src/app/api/`, jamais modifié à la main). |
+| F2 | Développement RH. **Sanctions** : `app-selecteur-agent` (recherche serveur, tout département) au lieu de 200 fiches, JSON par le client généré (le multipart finissait en 415), employé figé en modification. **Besoins** : sélecteur, `employeId` seul, département affiché (recopié par le serveur), chargement par `getById` (plus de liste de 500). **Évaluations** : sélecteur ; `PUT /auto-evaluer`, `/evaluer-manager`, `/valider` ; évaluateur facultatif (vide = fiche du compte connecté) ; validateur jamais envoyé ; besoin généré avec `employeId` seul. **Formations** : INTERNE = fiche (`formateurEmployeId`), EXTERNE = nom libre. **Participants** : recherche serveur, un `POST /sessions/{id}/participants` par employé. Méthodes des services écrits à la main vers des routes absentes retirées. |
+| F3 | **Bulletin** : boutons d'action selon le statut (Valider avec commentaire facultatif, Marquer payé, Annuler) sur `PUT /{id}/valider {commentaire}`, `/payer`, `/annuler` ; « Validé par … » affiché ; `BulletinPaieService.changerStatut` (PATCH `/statut`, absente) retiré. |
+| F4 | **OF** : `operateurResponsableNom` n'est plus envoyé. **Contrôle qualité chimie** : sélecteur facultatif du contrôleur, nom affiché sur la fiche. **Maintenance programmée** : sélecteur facultatif du technicien (tout département). La maintenance déclarée et les contrôles Terrain étaient déjà conformes (inchangés). |
+| F5 | **Fiche employé** : supérieur choisi par le sélecteur (tout département, tout statut) au lieu de 500 fiches ; seul `superieurHierarchiqueId` part ; une fiche ne peut pas se choisir elle-même (refus à l'écran, 400 côté serveur). |
+| F6 | 6 suites Jest (18 tests) et le parcours e2e `convergence-identites.spec.ts` (§10.3) ; outils e2e (`COMPTES.formation`, routes RH, `choisirFiche`) ; `docs/tests/e2e.md` et `CLAUDE.md` du front. |
+
+### 10.2 Corrections faites pendant la phase F
+
+- **Lint strict des fichiers touchés** : étiquettes reliées à leurs champs (formulaires des sanctions, besoins, évaluations, formations, contrôle chimie, programmation de maintenance), comparaisons strictes, `any` typés (lignes de mesure du contrôle chimie), imports inutilisés.
+- **Sélecteur d'agent** : le message « aucun résultat » ne cite plus le département Exploitation quand le sélecteur n'en filtre aucun.
+- **Test Jest de l'OF** adapté (l'opérateur part avec son id seul). Ce test a d'abord été commité en échec avec F4, puis corrigé et intégré au même commit (`8925713`, non poussé).
+
+### 10.3 Parcours e2e
+
+| Fichier | Vérifie |
+|---|---|
+| `convergence-identites.spec.ts` | compte `formation@e2e.pointic.test` (Responsable RH relié à la fiche « Ndeye Sarr », jeu `9104`). Sanction : JSON avec `employeId` seul, réponse 201 avec nom, matricule et département de la fiche. Besoin : département affiché, non envoyé. Évaluation complète : création, auto-évaluation, évaluation manager sans évaluateur (« Ndeye Sarr » affichée), validation (`validateurNom` = Ndeye Sarr). Formation interne : `formateurEmployeId` envoyé, `formateurNom` recopié. Participant : corps `{employeId}` sur `/participants`. Bulletin : `PUT /valider {commentaire}`, « Validé par Ndeye Sarr », puis « Marquer payé » proposé. Fiche employé : supérieur choisi par recherche, `superieurHierarchiqueNom` absent de la requête et calculé dans la réponse. |
+
+Pas de parcours pour le contrôle qualité chimie et la maintenance programmée : aucun compte du jeu n'a ces modules en saisie (la Directrice est en lecture). Ils sont couverts par Jest (`programmer-maintenance-dialog`) et, côté serveur, par les tests de B3 et B6.
+
+### 10.4 Contrats d'API
+
+Aucun changement côté backend pendant la phase F : le front consomme les contrats du §0.2.
+
+### 10.5 Écarts avec le plan (une ligne chacun : ce qui change, droits, ce que voit l'utilisateur)
+
+- **Pièces jointes des sanctions retirées du formulaire** : le champ envoyait des fichiers vers une route qui n'existe pas. Pas d'effet sur les droits. Visible : le champ disparaît, mais il n'a jamais rien enregistré.
+- **Fiche du bulletin** : les quatre boutons de statut deviennent des actions (Valider, Marquer payé, Annuler) selon le statut, avec un commentaire de validation. Les droits restent ceux du serveur (VALIDATION pour valider, TOUT pour annuler). Visible : oui.
+- **Employé figé en modification** d'une sanction, d'un besoin et d'une évaluation : le serveur ne le change plus. Pas d'effet sur les droits. Visible : le champ est grisé.
+- **Participants** : un employé à la fois par la recherche, au lieu d'une liste à cocher. Pas d'effet sur les droits. Visible : oui.
+- **Hors 1d-2, non corrigé** : `SanctionService.changerStatut` (PATCH, le serveur attend PUT `/statut`) et l'historique disciplinaire (`/employe/{id}` au lieu de `/historique/{employeId}`) sont encore faux. Relevés, laissés au lot du module.
+
+### 10.6 Mesures
+
+| Mesure | Résultat (14/12/2026) |
+|---|---|
+| `npm run e2e` | **à lancer par l'utilisateur, 3 fois de suite** (7 nouveaux parcours dans `convergence-identites.spec.ts`, en plus des parcours de 1d) |
+| `npm run test:ci` (Jest) | **54 suites, 430 tests, 0 échec** (48 suites et 412 tests au départ de la phase F) |
+| `ng build` | vert |
+| `npm run lint:modifies` | vert |
+| `./gradlew test` (backend, `16d142f`) | **1 242 tests, 0 échec** (aucun changement de backend en phase F) |
+
+**Commits de la phase F (front)** : `0d12e57` (F1), `b17413a` (F2), `1b9b60b` (F3), `8925713` (F4), `084a60e` (F5), `83b6ca9` (F6). Backend : commit de ce compte rendu. **Rien n'est fusionné ni poussé.**
+
+### 10.7 Écrans à retester (recette)
+
+Sanction (création, modification) ; besoin de formation ; évaluation complète (auto-évaluation, manager, validation, besoin généré) ; formation interne et externe ; inscription de participants à une session ; fiche du bulletin (valider, payer, annuler) ; ordre de fabrication ; contrôle qualité chimie ; programmation d'une maintenance ; supérieur hiérarchique d'une fiche employé ; organigramme et demande de congé (nom du supérieur à jour après un renommage).

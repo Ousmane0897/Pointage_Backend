@@ -919,7 +919,7 @@ Chaque sous-branche est créée depuis `refonte/v3` et fusionnée dans `refonte/
   - téléphone en double retiré du champ indexé et gardé dans `telephoneOrigine` ;
   - cas des fiches tranchés avec VALIDATION sur `rh.dossierEmploye`, cas des comptes avec VALIDATION sur `parametres.utilisateurs` ; une décision qui touche un compte DIRECTION ou ADMIN, ou la fiche reliée à un tel compte, est réservée à DIRECTION ;
   - numérotation : `0029` site, `0030` affectations, `0031` fiches, `0032` legacy, `0033` archivage, `0034` comptes, index `0113`, e2e `9103` ; 1d-2 commence à `0035` ;
-- **1d-2 (convergence des copies d'identité, réalisé le 14/12, compte rendu `docs/refonte/1d2-convergence.md`)**, écarts à valider :
+- **1d-2 (convergence des copies d'identité, réalisé le 14/12, compte rendu `docs/refonte/1d2-convergence.md`)**, écarts (les 7 du plan et l'absence d'`IdentiteRecopiee` acceptés le 14/12 ; les nouveaux décrits en une ligne, §4 et §10.5 du compte rendu) :
   1. `EvaluationPeriodique.validateurCompteId` / `validateurNom` (pris du jeton) : nouveaux champs ; l'évaluateur n'est plus touché à la validation ;
   2. technicien du matériel de n'importe quel département ;
   3. contrôleur (Terrain et chimie) absent → la fiche du compte connecté, sinon vide ; `ControleQualiteTerrain.saisiParCompteId` nouveau ;
