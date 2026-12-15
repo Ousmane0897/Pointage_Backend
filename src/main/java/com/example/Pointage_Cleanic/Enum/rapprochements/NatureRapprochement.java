@@ -14,5 +14,10 @@ public enum NatureRapprochement {
      * Famille d'un article à poser ou à revoir (migration 0040, lot 1 / 1e) : type inconnu, ou
      * reclassement proposé vers les emballages ou le matériel. Écran « Cas à trancher » du catalogue.
      */
-    ARTICLE_FAMILLE
+    ARTICLE_FAMILLE,
+    /**
+     * Produit de l'ancien catalogue ({@code produits}) sans article unique (migration 0041, lot 1 /
+     * 1e) : orphelin ou ambigu. Écran « Cas à trancher » du catalogue.
+     */
+    ARTICLE_LEGACY
 }

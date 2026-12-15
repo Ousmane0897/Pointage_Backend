@@ -32,8 +32,8 @@ class IndexesAttendusIT {
 
     /** Collections techniques, hors périmètre de la liste. */
     private static final Set<String> HORS_LISTE = Set.of("mongockChangeLog", "mongockLock", "migration_rapports",
-            // Archives (1g, 1d) : elles gardent les index de la collection renommée, plus entretenus.
-            "archive_login", "archive_utilisateur", "archive_employes_complet", "archive_employes");
+            // Archives (1g, 1d, 1e) : elles gardent les index de la collection renommée, plus entretenus.
+            "archive_login", "archive_utilisateur", "archive_employes_complet", "archive_employes", "archive_produits");
 
     private static MongoClient client;
 
@@ -92,6 +92,6 @@ class IndexesAttendusIT {
         assertThat(ecarts).isEmpty();
         // 83 en 1a ; 1b : + 4 de l'outbox (0107), + 3 de l'audit (0108), + 3 du registre (0109) ;
         // 1c : + 1 des paramètres (0110), + 2 des listes de choix (0111).
-        assertThat(IndexesAttendus.tous()).hasSize(115); // 96 + 17 index des comptes (1g, ChangeUnit 0112) + 4 des référentiels (1d, 0113) - 2 de employes_complet (archivée en 1d, 0033)
+        assertThat(IndexesAttendus.tous()).hasSize(114); // 96 + 17 index des comptes (1g, ChangeUnit 0112) + 4 des référentiels (1d, 0113) - 2 de employes_complet (archivée en 1d, 0033) - 1 de produits (archivée en 1e, 0042)
     }
 }

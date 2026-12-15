@@ -36,7 +36,6 @@ import com.example.Pointage_Cleanic.entities.rh.ParticipationFormation;
 import com.example.Pointage_Cleanic.entities.rh.RhAbsence;
 import com.example.Pointage_Cleanic.entities.rh.Sanction;
 import com.example.Pointage_Cleanic.entities.rh.SessionFormation;
-import com.example.Pointage_Cleanic.entities.stock.Produit;
 import com.example.Pointage_Cleanic.entities.stockv2.BonEntree;
 import com.example.Pointage_Cleanic.entities.stockv2.BonSortie;
 import com.example.Pointage_Cleanic.entities.stockv2.CategorieStock;
@@ -113,13 +112,13 @@ public final class IndexesAttendus {
         // ---- Socle : entités partagées et legacy ------------------------------------------
         // employes_complet.agentId_unique / matricule_unique (0101) : collection archivée en 1d (0033),
         // ses index partent avec elle dans archive_employes_complet.
+        // produits.search_idx (0101) : ancien catalogue archivé en 1e (0042), l'index part avec lui
+        // dans archive_produits.
         l.add(simple(SOCLE, Pointage.class, "date_timestamp_idx", cles("date", 1, "timestamp", -1)));
         l.add(simple(SOCLE, Pointage.class, "search_idx", cles("nom", 1, "prenom", 1, "codeSecret", 1)));
         l.add(simple(SOCLE, Pointage.class, "pointage_flux_idx", cles("codeSecret", 1, "date", 1, "heureDepart", 1)));
         l.add(simple(SOCLE, Pointage.class, "site", cles("site", 1)));
         l.add(simple(SOCLE, Pointage.class, "deviceId", cles("deviceId", 1)));
-        l.add(simple(SOCLE, Produit.class, "search_idx",
-                cles("nomProduit", "text", "codeProduit", "text", "categorie", 1, "destination", 1)));
 
         // ---- RH ------------------------------------------------------------------------------
         l.add(simple(RH, BesoinFormation.class, "employeId", cles("employeId", 1)));
