@@ -12,6 +12,8 @@ import jakarta.validation.constraints.Size;
  *   <li>produit de l'ancien catalogue : {@code LIER} à un article, {@code CREER} (article inactif),
  *       {@code IGNORER} ;</li>
  *   <li>matière première, produit phyto : {@code LIER} à un article ou {@code CREER} ;</li>
+ *   <li>unité d'un article créé par la reprise phyto ({@code UNITE_A_CONFIRMER}) : {@code CONFIRMER}
+ *       ({@code cibleId} = unité, la même pour confirmer, une autre pour corriger) ;</li>
  *   <li>groupe du parc matériel : {@code LIER} à un article MATERIEL ou {@code CREER}
  *       ({@code cibleId} facultatif = code de l'article créé, {@code MAT-} + type sinon).</li>
  * </ul>
@@ -23,5 +25,5 @@ public record DecisionRapprochementArticleRequest(
         @NotBlank @Size(min = 10, message = "Le motif doit contenir au moins 10 caractères.") String motif,
         Long version) {
 
-    public enum Action { LIER, CREER, IGNORER }
+    public enum Action { LIER, CREER, IGNORER, CONFIRMER }
 }

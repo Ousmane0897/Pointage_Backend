@@ -37,9 +37,9 @@ public class LiensArticle {
             liens.add("un produit phytosanitaire actif du Terrain");
         }
         long unites = mongoTemplate.count(new Query(Criteria.where("articleId").is(articleId)
-                .and("statut").ne(StatutMateriel.HORS_SERVICE)), Materiel.class);
+                .and("statut").ne(StatutMateriel.REFORME)), Materiel.class);
         if (unites > 0) {
-            liens.add(unites + " unité(s) de matériel en service du Terrain");
+            liens.add(unites + " unité(s) de matériel dans le parc du Terrain (non réformées)");
         }
         return liens;
     }

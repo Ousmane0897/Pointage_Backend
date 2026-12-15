@@ -158,7 +158,7 @@ class ReferentielArticleIT extends MongoTestContainer {
     }
 
     @Test
-    void desactivation_refusee_tant_qu_une_unite_de_materiel_en_service_le_designe() throws Exception {
+    void desactivation_refusee_tant_qu_une_unite_du_parc_non_reformee_le_designe() throws Exception {
         ProduitDto dto = nouvel("MAT-1", "MATERIEL");
         dto.setDureeVieMois(48);
         ProduitDto cree = service.create(dto, null, null);
@@ -168,6 +168,10 @@ class ReferentielArticleIT extends MongoTestContainer {
                 .isInstanceOf(ReferentielArticleException.class)
                 .hasMessageContaining("unité(s) de matériel")
                 .extracting("code").isEqualTo("ARTICLE_UTILISE");
+
+        materiel.panne(unite.getId(), "Courroie cassée");
+        assertThatThrownBy(() -> service.desactiver(cree.getId(), "Article remplacé par un autre"))
+                .as("une unité en panne reste dans le parc").isInstanceOf(ReferentielArticleException.class);
 
         materiel.desactiver(unite.getId(), "Machine réformée");
         assertThat(service.desactiver(cree.getId(), "Article remplacé par un autre").isActif()).isFalse();

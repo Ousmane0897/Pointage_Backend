@@ -1,5 +1,11 @@
 package com.example.Pointage_Cleanic.migrations;
 
+import com.example.Pointage_Cleanic.services.stockv2.RapprochementArticlesService;
+import com.example.Pointage_Cleanic.exception.StockConflitException;
+import com.example.Pointage_Cleanic.config.AuthentificationTest;
+import com.example.Pointage_Cleanic.Enum.stockv2.UniteStock;
+import com.example.Pointage_Cleanic.Dto.rapprochements.RapprochementArticleDto;
+import com.example.Pointage_Cleanic.Dto.rapprochements.DecisionRapprochementArticleRequest;
 import com.example.Pointage_Cleanic.Dto.terrain.ProduitPhytoDto;
 import com.example.Pointage_Cleanic.Enum.rapprochements.NatureRapprochement;
 import com.example.Pointage_Cleanic.Enum.rapprochements.StatutRapprochement;
@@ -46,6 +52,17 @@ class MigrationPhytoArticlesIT extends MongoTestContainer {
     @Autowired private PhytoArticlesMigration migration;
     @Autowired private PhytosanitaireService service;
     @Autowired private MongoTemplate mongoTemplate;
+    @Autowired private RapprochementArticlesService rapprochements;
+
+    @BeforeEach
+    void connecter() {
+        AuthentificationTest.connecterSuperAdmin(mongoTemplate);
+    }
+
+    @AfterEach
+    void deconnecter() {
+        AuthentificationTest.deconnecter();
+    }
 
     @BeforeEach
     @AfterEach
@@ -110,7 +127,63 @@ class MigrationPhytoArticlesIT extends MongoTestContainer {
         assertThat(articleDe(ambigu)).isEqualTo(fongA);
         assertThat(mongoTemplate.findById(articleDe(autre), ProduitStock.class).getCode()).isEqualTo("PHY-H-4");
         assertThat(mongoTemplate.count(new Query(Criteria.where("nature").is(NatureRapprochement.ARTICLE_PHYTO)
-                .and("statut").is(StatutRapprochement.A_TRAITER)), Rapprochement.class)).isZero();
+                .and("statut").is(StatutRapprochement.A_TRAITER).and("motif").ne(PhytoArticlesMigration.UNITE_A_CONFIRMER)),
+                Rapprochement.class)).as("aucun cas bloquant").isZero();
+        assertThat(casUnite(articleDe(autre)).getStatut()).as("unité à confirmer, non bloquant").isEqualTo(StatutRapprochement.A_TRAITER);
+    }
+
+    @Test
+    void unite_par_defaut_a_confirmer_ou_corriger() {
+        String karate = phyto("Karaté Zeon", "H-10", true);
+        String glypho = phyto("Glyphosate 360", "H-11", true);
+        String bouillie = phyto("Bouillie bordelaise", "H-12", true);
+        migration.executer(Map.of());
+
+        String aKarate = articleDe(karate);
+        Rapprochement cas = casUnite(aKarate);
+        assertThat(cas.getMotif()).isEqualTo(PhytoArticlesMigration.UNITE_A_CONFIRMER);
+        assertThat(cas.getCandidatsIds()).containsExactly(karate);
+        assertThat(mongoTemplate.findById(aKarate, ProduitStock.class).getUnite()).isEqualTo(UniteStock.L);
+        assertThat(service.getProduit(karate).getArticleId()).as("lié et utilisable sans attendre").isEqualTo(aKarate);
+
+        RapprochementArticleDto lu = cas(PhytoArticlesMigration.UNITE_A_CONFIRMER, aKarate);
+        assertThat(lu.objet().unite()).isEqualTo("L");
+        assertThatThrownBy(() -> rapprochements.decider(cas.getId(), decision(DecisionRapprochementArticleRequest.Action.LIER, "KG")))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> rapprochements.decider(cas.getId(), decision(DecisionRapprochementArticleRequest.Action.CONFIRMER, "LITRE")))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        rapprochements.decider(cas.getId(), decision(DecisionRapprochementArticleRequest.Action.CONFIRMER, "KG"));
+        assertThat(mongoTemplate.findById(aKarate, ProduitStock.class).getUnite()).as("corrigée").isEqualTo(UniteStock.KG);
+        assertThat(casUnite(aKarate).getStatut()).isEqualTo(StatutRapprochement.TRAITE);
+
+        String aGlypho = articleDe(glypho);
+        rapprochements.decider(casUnite(aGlypho).getId(), decision(DecisionRapprochementArticleRequest.Action.CONFIRMER, "L"));
+        assertThat(mongoTemplate.findById(aGlypho, ProduitStock.class).getUnite()).as("confirmée").isEqualTo(UniteStock.L);
+
+        String aBouillie = articleDe(bouillie);
+        mongoTemplate.getCollection("stockv2_mouvements").insertOne(new Document("produitId", aBouillie).append("type", "ENTREE"));
+        assertThatThrownBy(() -> rapprochements.decider(casUnite(aBouillie).getId(), decision(DecisionRapprochementArticleRequest.Action.CONFIRMER, "KG")))
+                .isInstanceOf(StockConflitException.class).hasMessageContaining("mouvements");
+        mongoTemplate.getCollection("stockv2_mouvements").deleteMany(new Document("produitId", aBouillie));
+
+        migration.executer(Map.of());
+        assertThat(casUnite(aKarate).getStatut()).as("rejeu : un cas tranché ne se rouvre pas").isEqualTo(StatutRapprochement.TRAITE);
+        assertThat(mongoTemplate.findById(aKarate, ProduitStock.class).getUnite()).isEqualTo(UniteStock.KG);
+    }
+
+    private static DecisionRapprochementArticleRequest decision(DecisionRapprochementArticleRequest.Action action, String cible) {
+        return new DecisionRapprochementArticleRequest(action, cible, "Unité vérifiée sur l'étiquette", null);
+    }
+
+    private Rapprochement casUnite(String articleId) {
+        return mongoTemplate.findOne(new Query(Criteria.where("nature").is(NatureRapprochement.ARTICLE_PHYTO)
+                .and("collectionObjet").is(ProduitStock.COLLECTION).and("objetId").is(articleId)), Rapprochement.class);
+    }
+
+    private RapprochementArticleDto cas(String motif, String articleId) {
+        return rapprochements.lister(null, NatureRapprochement.ARTICLE_PHYTO).stream()
+                .filter(c -> motif.equals(c.motif()) && articleId.equals(c.objetId())).findFirst().orElseThrow();
     }
 
     @Test

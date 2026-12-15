@@ -4,6 +4,8 @@ import com.example.Pointage_Cleanic.Enum.rapprochements.NatureRapprochement;
 import com.example.Pointage_Cleanic.Enum.stockv2.NatureArticle;
 import com.example.Pointage_Cleanic.entities.rapprochements.Rapprochement;
 import com.example.Pointage_Cleanic.entities.stockv2.ProduitStock;
+import com.example.Pointage_Cleanic.exception.StockConflitException;
+import com.example.Pointage_Cleanic.Enum.stockv2.UniteStock;
 import com.example.Pointage_Cleanic.migrations.rapprochement.DecisionsMigration;
 import com.example.Pointage_Cleanic.migrations.rapprochement.DecisionsMigration.Action;
 import com.example.Pointage_Cleanic.migrations.rapprochement.Normalisation;
@@ -58,6 +60,11 @@ public class PhytoArticlesMigration {
     public static final String ARTICLE_AMBIGU = "ARTICLE_AMBIGU";
     static final String FAMILLE_CREATION = "CONSOMMABLES";
     static final String UNITE_CREATION = "L";
+    /**
+     * Article créé par la reprise avec l'unité L par défaut (ajustement du 15/12) : cas non bloquant,
+     * rangé sous l'article ({@code collectionObjet = articles}), à confirmer ou corriger à l'écran.
+     */
+    public static final String UNITE_A_CONFIRMER = "UNITE_A_CONFIRMER";
 
     private final MongoTemplate mongoTemplate;
     private final RapportMigration rapport;
@@ -203,7 +210,30 @@ public class PhytoArticlesMigration {
         mongoTemplate.getCollection(ProduitStock.COLLECTION).insertOne(article);
         index.ajouter(article);
         c.compter("uniteParDefaut");
+        attente.signaler(NatureRapprochement.ARTICLE_PHYTO, ID, ProduitStock.COLLECTION, idTexte(article),
+                UNITE_A_CONFIRMER, List.of(idTexte(p)));
         return article;
+    }
+
+    /**
+     * Unité d'un article créé par la reprise, confirmée ou corrigée à l'écran « Cas à trancher ».
+     * Refusée (409) si l'article a déjà un mouvement de stock, qui en a copié l'unité.
+     */
+    public void confirmerUnite(String articleId, UniteStock unite) {
+        Object cle = ObjectId.isValid(articleId) ? new ObjectId(articleId) : articleId;
+        Document article = mongoTemplate.getCollection(ProduitStock.COLLECTION).find(new Document("_id", cle)).first();
+        if (article == null) {
+            throw new IllegalArgumentException("Article introuvable : " + articleId);
+        }
+        if (unite.name().equals(article.getString("unite"))) {
+            return;
+        }
+        if (mongoTemplate.getCollection("stockv2_mouvements").countDocuments(new Document("produitId", articleId)) > 0) {
+            throw new StockConflitException("L'article " + article.getString("code")
+                    + " a déjà des mouvements de stock : son unité ne se corrige plus ici.");
+        }
+        mongoTemplate.getCollection(ProduitStock.COLLECTION).updateOne(new Document("_id", cle),
+                new Document("$set", new Document("unite", unite.name())).append("$inc", new Document("version", 1L)));
     }
 
     private void rejeter(String id, String motif, List<String> candidats, RapportMigration.Contenu c) {

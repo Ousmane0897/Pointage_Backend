@@ -3,6 +3,8 @@ package com.example.Pointage_Cleanic.migrations;
 import com.example.Pointage_Cleanic.Enum.rapprochements.NatureRapprochement;
 import com.example.Pointage_Cleanic.Enum.rapprochements.StatutRapprochement;
 import com.example.Pointage_Cleanic.Enum.terrain.StatutMateriel;
+import com.example.Pointage_Cleanic.Enum.terrain.TypeEvenementMateriel;
+import com.example.Pointage_Cleanic.exception.TerrainConflitException;
 import com.example.Pointage_Cleanic.Enum.terrain.TypeMateriel;
 import com.example.Pointage_Cleanic.config.AuthentificationTest;
 import com.example.Pointage_Cleanic.config.MongoTestContainer;
@@ -150,10 +152,41 @@ class MigrationMaterielArticlesIT extends MongoTestContainer {
                 .articleId(article("TON", "Tondeuse", "MATERIEL")).build());
         assertThat(cree.getStatut()).isEqualTo(StatutMateriel.EN_SERVICE);
         assertThatThrownBy(() -> service.desactiver(cree.getId(), "court")).isInstanceOf(IllegalArgumentException.class);
-        Materiel hs = service.desactiver(cree.getId(), "Moteur irréparable");
-        assertThat(hs.getStatut()).isEqualTo(StatutMateriel.HORS_SERVICE);
-        assertThat(hs.getMotifDesactivation()).isEqualTo("Moteur irréparable");
+        Materiel reforme = service.desactiver(cree.getId(), "Moteur irréparable");
+        assertThat(reforme.getStatut()).as("retrait du parc, distinct de HORS_SERVICE (en panne)")
+                .isEqualTo(StatutMateriel.REFORME);
+        assertThat(reforme.getMotifDesactivation()).isEqualTo("Moteur irréparable");
         assertThat(service.reactiver(cree.getId()).getStatut()).isEqualTo(StatutMateriel.EN_SERVICE);
+        assertThat(service.historique(cree.getId())).extracting(EvenementMateriel::getType)
+                .contains(TypeEvenementMateriel.REFORME, TypeEvenementMateriel.RETOUR_AU_PARC);
+    }
+
+    @Test
+    void unite_reformee_hors_de_la_liste_des_alertes_et_des_operations() {
+        String article = article("TON", "Tondeuse", "MATERIEL");
+        Materiel garde = service.create(Materiel.builder().code("R-1").nom("Gardée").articleId(article)
+                .prochaineMaintenance(LocalDate.now().plusDays(3)).build());
+        Materiel retiree = service.create(Materiel.builder().code("R-2").nom("Retirée").articleId(article)
+                .prochaineMaintenance(LocalDate.now().plusDays(3)).build());
+        service.desactiver(retiree.getId(), "Machine vendue au ferrailleur");
+        String site = site();
+
+        assertThat(service.list(0, 50, null, null, null, null).content()).extracting(Materiel::getCode).containsExactly("R-1");
+        assertThat(service.list(0, 50, null, null, StatutMateriel.REFORME, null).content())
+                .extracting(Materiel::getCode).containsExactly("R-2");
+        assertThat(service.alertes()).extracting(a -> a.getMaterielCode()).containsExactly("R-1");
+
+        assertThatThrownBy(() -> service.affecter(retiree.getId(), site, null)).isInstanceOf(TerrainConflitException.class);
+        assertThatThrownBy(() -> service.panne(retiree.getId(), "Panne")).isInstanceOf(TerrainConflitException.class);
+        assertThatThrownBy(() -> service.maintenance(retiree.getId(), EvenementMateriel.builder().build()))
+                .isInstanceOf(TerrainConflitException.class);
+        assertThatThrownBy(() -> service.creerMaintenance(MaintenanceProgrammee.builder().materielId(retiree.getId())
+                .dateProgrammee(LocalDate.now().plusDays(10)).build())).isInstanceOf(TerrainConflitException.class);
+        assertThat(service.update(retiree.getId(), Materiel.builder().code("R-2").nom("Retirée").articleId(article)
+                .statut(StatutMateriel.EN_SERVICE).build()).getStatut()).as("ne sort que par /reactiver").isEqualTo(StatutMateriel.REFORME);
+        assertThatThrownBy(() -> service.update(garde.getId(), Materiel.builder().code("R-1").nom("Gardée").articleId(article)
+                .statut(StatutMateriel.REFORME).build()))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("/desactiver");
     }
 
     // ------------------------------------------------------------------ outils

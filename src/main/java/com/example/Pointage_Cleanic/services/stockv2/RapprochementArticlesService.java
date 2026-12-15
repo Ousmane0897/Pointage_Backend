@@ -6,6 +6,7 @@ import com.example.Pointage_Cleanic.Dto.rapprochements.RapprochementArticleDto;
 import com.example.Pointage_Cleanic.Enum.audit.ActionAudit;
 import com.example.Pointage_Cleanic.Enum.rapprochements.NatureRapprochement;
 import com.example.Pointage_Cleanic.Enum.rapprochements.StatutRapprochement;
+import com.example.Pointage_Cleanic.Enum.stockv2.UniteStock;
 import com.example.Pointage_Cleanic.configurations.ExecuteurTransactionnel;
 import com.example.Pointage_Cleanic.entities.rapprochements.Rapprochement;
 import com.example.Pointage_Cleanic.entities.stockv2.ProduitStock;
@@ -76,7 +77,7 @@ public class RapprochementArticlesService {
         cas.stream().filter(r -> r.getNature() != NatureRapprochement.ARTICLE_MATERIEL
                 && !ArticlesFamillesMigration.RECLASSEMENT_PROPOSE.equals(r.getMotif()))
                 .forEach(r -> articleIds.addAll(r.getCandidatsIds()));
-        cas.stream().filter(r -> r.getNature() == NatureRapprochement.ARTICLE_FAMILLE).forEach(r -> articleIds.add(r.getObjetId()));
+        cas.stream().filter(r -> ProduitStock.COLLECTION.equals(r.getCollectionObjet())).forEach(r -> articleIds.add(r.getObjetId()));
         Map<String, ProduitStock> articles = referentiel.articles(articleIds);
         return cas.stream().map(r -> versDto(r, articles)).toList();
     }
@@ -153,6 +154,11 @@ public class RapprochementArticlesService {
                 }
             }
             case ARTICLE_PHYTO -> {
+                if (PhytoArticlesMigration.UNITE_A_CONFIRMER.equals(cas.getMotif())) {
+                    exiger(a == Action.CONFIRMER && unite(d.cibleId()) != null,
+                            "Une unité à confirmer se confirme ou se corrige (CONFIRMER, cibleId = unité : KG, L…).");
+                    return;
+                }
                 exiger(a == Action.LIER || a == Action.CREER,
                         "Un produit phyto se lie à un article (LIER) ou en crée un (CREER).");
                 if (a == Action.LIER) {
@@ -187,7 +193,13 @@ public class RapprochementArticlesService {
             }
             case ARTICLE_LEGACY -> legacy.executer(Map.of());
             case ARTICLE_MP -> matieres.executer(Map.of());
-            case ARTICLE_PHYTO -> phyto.executer(Map.of());
+            case ARTICLE_PHYTO -> {
+                if (PhytoArticlesMigration.UNITE_A_CONFIRMER.equals(cas.getMotif())) {
+                    phyto.confirmerUnite(cas.getObjetId(), unite(d.cibleId()));
+                } else {
+                    phyto.executer(Map.of());
+                }
+            }
             case ARTICLE_MATERIEL -> materiel.executer(Map.of());
             default -> { }
         }
@@ -234,6 +246,14 @@ public class RapprochementArticlesService {
     /** L'objet du cas décrit par ses anciennes valeurs (lu dans sa collection). */
     private RapprochementArticleDto.ObjetArticle objet(Rapprochement r, Map<String, ProduitStock> articles) {
         switch (r.getNature()) {
+            case ARTICLE_PHYTO -> {
+                if (!ProduitStock.COLLECTION.equals(r.getCollectionObjet())) {
+                    return objetPhyto(r);
+                }
+                ProduitStock a = articles.get(r.getObjetId());
+                return a == null ? null : new RapprochementArticleDto.ObjetArticle(a.getCode(), a.getLibelle(),
+                        a.getUnite() == null ? null : a.getUnite().name(), "Unité posée par défaut à la reprise");
+            }
             case ARTICLE_FAMILLE -> {
                 ProduitStock a = articles.get(r.getObjetId());
                 return a == null ? null : new RapprochementArticleDto.ObjetArticle(a.getCode(), a.getLibelle(),
@@ -261,6 +281,23 @@ public class RapprochementArticlesService {
                             d.getString("numeroHomologation"));
                 };
             }
+        }
+    }
+
+    private RapprochementArticleDto.ObjetArticle objetPhyto(Rapprochement r) {
+        Document d = document(r.getCollectionObjet(), r.getObjetId());
+        return d == null ? null : new RapprochementArticleDto.ObjetArticle(null, d.getString("nomCommercialOrigine"), null,
+                d.getString("numeroHomologation"));
+    }
+
+    private static UniteStock unite(String code) {
+        if (code == null) {
+            return null;
+        }
+        try {
+            return UniteStock.valueOf(code.strip());
+        } catch (IllegalArgumentException e) {
+            return null;
         }
     }
 
