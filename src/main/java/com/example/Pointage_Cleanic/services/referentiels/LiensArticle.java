@@ -1,6 +1,8 @@
 package com.example.Pointage_Cleanic.services.referentiels;
 
 import com.example.Pointage_Cleanic.entities.productionchimie.MatierePremiere;
+import com.example.Pointage_Cleanic.Enum.terrain.StatutMateriel;
+import com.example.Pointage_Cleanic.entities.terrain.Materiel;
 import com.example.Pointage_Cleanic.entities.terrain.ProduitPhytosanitaire;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -33,6 +35,11 @@ public class LiensArticle {
         }
         if (mongoTemplate.exists(Query.of(actifs), ProduitPhytosanitaire.class)) {
             liens.add("un produit phytosanitaire actif du Terrain");
+        }
+        long unites = mongoTemplate.count(new Query(Criteria.where("articleId").is(articleId)
+                .and("statut").ne(StatutMateriel.HORS_SERVICE)), Materiel.class);
+        if (unites > 0) {
+            liens.add(unites + " unité(s) de matériel en service du Terrain");
         }
         return liens;
     }

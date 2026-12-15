@@ -12,6 +12,8 @@ import com.example.Pointage_Cleanic.services.productionchimie.MatierePremiereSer
 import com.example.Pointage_Cleanic.Dto.terrain.ProduitPhytoDto;
 import com.example.Pointage_Cleanic.entities.terrain.ProduitPhytosanitaire;
 import com.example.Pointage_Cleanic.services.terrain.PhytosanitaireService;
+import com.example.Pointage_Cleanic.entities.terrain.Materiel;
+import com.example.Pointage_Cleanic.services.terrain.MaterielService;
 import com.example.Pointage_Cleanic.entities.stockv2.StockParSite;
 import com.example.Pointage_Cleanic.exception.ReferentielArticleException;
 import com.example.Pointage_Cleanic.repositories.stockv2.ProduitStockRepository;
@@ -46,6 +48,7 @@ class ReferentielArticleIT extends MongoTestContainer {
     @Autowired private MongoTemplate mongoTemplate;
     @Autowired private MatierePremiereService matieres;
     @Autowired private PhytosanitaireService phyto;
+    @Autowired private MaterielService materiel;
 
     @BeforeEach
     void preparer() {
@@ -53,6 +56,7 @@ class ReferentielArticleIT extends MongoTestContainer {
         mongoTemplate.remove(new Query(), StockParSite.class);
         mongoTemplate.remove(new Query(), MatierePremiere.class);
         mongoTemplate.remove(new Query(), ProduitPhytosanitaire.class);
+        mongoTemplate.remove(new Query(), Materiel.class);
         AuthentificationTest.connecterSuperAdmin(mongoTemplate);
     }
 
@@ -150,6 +154,22 @@ class ReferentielArticleIT extends MongoTestContainer {
                 .extracting("code").isEqualTo("ARTICLE_UTILISE");
 
         phyto.desactiverProduit(produit.getId(), "Produit retiré du marché");
+        assertThat(service.desactiver(cree.getId(), "Article remplacé par un autre").isActif()).isFalse();
+    }
+
+    @Test
+    void desactivation_refusee_tant_qu_une_unite_de_materiel_en_service_le_designe() throws Exception {
+        ProduitDto dto = nouvel("MAT-1", "MATERIEL");
+        dto.setDureeVieMois(48);
+        ProduitDto cree = service.create(dto, null, null);
+        Materiel unite = materiel.create(Materiel.builder().code("U-RA-1").nom("Autolaveuse").articleId(cree.getId()).build());
+
+        assertThatThrownBy(() -> service.desactiver(cree.getId(), "Article remplacé par un autre"))
+                .isInstanceOf(ReferentielArticleException.class)
+                .hasMessageContaining("unité(s) de matériel")
+                .extracting("code").isEqualTo("ARTICLE_UTILISE");
+
+        materiel.desactiver(unite.getId(), "Machine réformée");
         assertThat(service.desactiver(cree.getId(), "Article remplacé par un autre").isActif()).isFalse();
     }
 

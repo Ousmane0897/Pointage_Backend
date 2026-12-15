@@ -29,5 +29,11 @@ public enum NatureRapprochement {
      * Produit phytosanitaire sans article (migration 0044, lot 1 / 1e) : conflit de code ou plusieurs
      * articles candidats. Écran « Cas à trancher » du catalogue.
      */
-    ARTICLE_PHYTO
+    ARTICLE_PHYTO,
+    /**
+     * Groupe d'unités du parc matériel (même type, même nom normalisé) à rattacher à un article
+     * (migration 0045, lot 1 / 1e) : rien n'est automatique ; CREER un article pour le groupe ou LIER
+     * à un article MATERIEL. Écran « Cas à trancher » du catalogue.
+     */
+    ARTICLE_MATERIEL
 }

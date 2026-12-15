@@ -53,7 +53,6 @@ class SuppressionsInterditesArchTest {
             // 1d — référentiels employé et site
             entry(RACINE + ".services.rh.DossierEmployeService", "1d"),
             // 1e — référentiel article unique
-            entry(RACINE + ".services.terrain.MaterielService", "1e"),
             // 1f — grille des salaires
             entry(RACINE + ".services.rh.CategorieProfessionnelleService", "1f"),
             // Modules métier, dans le lot de leur module (lot-1-conception.md §4, sous 1b) :

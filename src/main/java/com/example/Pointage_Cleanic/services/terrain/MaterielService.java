@@ -8,6 +8,10 @@ import com.example.Pointage_Cleanic.Enum.terrain.TypeMateriel;
 import com.example.Pointage_Cleanic.entities.terrain.EvenementMateriel;
 import com.example.Pointage_Cleanic.entities.terrain.MaintenanceProgrammee;
 import com.example.Pointage_Cleanic.entities.terrain.Materiel;
+import com.example.Pointage_Cleanic.entities.stockv2.ProduitStock;
+import com.example.Pointage_Cleanic.exception.ReferentielArticleException;
+import com.example.Pointage_Cleanic.services.referentiels.ReferentielArticleLecture;
+import com.example.Pointage_Cleanic.security.masquage.ProtectionChampsSensibles;
 import com.example.Pointage_Cleanic.entities.terrain.SiteClient;
 import com.example.Pointage_Cleanic.exception.ResourceNotFoundException;
 import com.example.Pointage_Cleanic.exception.TerrainConflitException;
@@ -38,12 +42,17 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class MaterielService {
 
+    public static final String FAMILLE_MATERIEL = "MATERIEL";
+    static final int MOTIF_MINIMUM = 10;
+
     private final MaterielRepository repository;
     private final EvenementMaterielRepository evenementRepository;
     private final MaintenanceProgrammeeRepository maintenanceRepository;
     private final MongoTemplate mongoTemplate;
     private final SiteClientService siteService;
     private final ReferentielEmployeLecture referentielEmploye;
+    private final ReferentielArticleLecture articles;
+    private final ProtectionChampsSensibles protection;
 
     // ───────────────────────── CRUD ─────────────────────────
 
@@ -75,6 +84,8 @@ public class MaterielService {
 
     public Materiel create(Materiel materiel) {
         materiel.setId(null);
+        controlerArticle(materiel.getArticleId());
+        protection.proteger(materiel, null);
         if (materiel.getCode() != null && repository.existsByCode(materiel.getCode())) {
             throw new TerrainConflitException("Code matériel déjà utilisé : " + materiel.getCode());
         }
@@ -87,8 +98,26 @@ public class MaterielService {
         return repository.save(materiel);
     }
 
+    /**
+     * Modification de la fiche. Une unité ancienne sans article ne se modifie plus tant qu'aucun
+     * article n'est donné (422 {@code ARTICLE_REQUIS}, écart E1 corrigé le 14/12) ; les opérations
+     * courantes (affecter, panne, maintenance) restent possibles. Le statut et le motif de mise hors
+     * service ne changent que par les routes dédiées.
+     */
     public Materiel update(String id, Materiel patch) {
         Materiel entity = loadOrThrow(id);
+        if (patch.getArticleId() == null || patch.getArticleId().isBlank()) {
+            if (entity.getArticleId() == null) {
+                throw ReferentielArticleException.articleRequis("L'unité " + entity.getCode()
+                        + " n'a pas encore d'article : choisissez l'article du catalogue (famille matériel)"
+                        + " avant de modifier sa fiche.");
+            }
+            patch.setArticleId(entity.getArticleId());
+        } else if (!patch.getArticleId().equals(entity.getArticleId())) {
+            controlerArticle(patch.getArticleId());
+        }
+        protection.proteger(patch, entity);
+        patch.setMotifDesactivation(entity.getMotifDesactivation());
         if (patch.getCode() != null && !patch.getCode().equals(entity.getCode())
                 && repository.existsByCode(patch.getCode())) {
             throw new TerrainConflitException("Code matériel déjà utilisé : " + patch.getCode());
@@ -99,8 +128,47 @@ public class MaterielService {
         return repository.save(patch);
     }
 
-    public void delete(String id) {
-        repository.delete(loadOrThrow(id));
+    /** Article d'une unité : connu et actif (400 sinon), de famille MATERIEL (400). */
+    void controlerArticle(String articleId) {
+        ProduitStock article = articles.charger(articleId);
+        if (!article.isActif()) {
+            throw new IllegalArgumentException("Article inactif : " + article.getCode());
+        }
+        if (!FAMILLE_MATERIEL.equals(article.getFamille())) {
+            throw new IllegalArgumentException("L'article " + article.getCode()
+                    + " n'est pas du matériel (famille " + article.getFamille() + ")");
+        }
+    }
+
+    /**
+     * Une unité ne se supprime pas (lot 1 / 1e, D4) : elle est mise hors service, avec un motif d'au
+     * moins {@value #MOTIF_MINIMUM} caractères ; son historique reste. Sans effet si déjà hors service.
+     */
+    public Materiel desactiver(String id, String motif) {
+        String m = motif == null ? "" : motif.strip();
+        if (m.length() < MOTIF_MINIMUM) {
+            throw new IllegalArgumentException("Motif obligatoire (au moins " + MOTIF_MINIMUM + " caractères)");
+        }
+        Materiel materiel = loadOrThrow(id);
+        if (materiel.getStatut() == StatutMateriel.HORS_SERVICE) {
+            return materiel;
+        }
+        materiel.setStatut(StatutMateriel.HORS_SERVICE);
+        materiel.setMotifDesactivation(m);
+        materiel.setUpdatedAt(LocalDateTime.now());
+        return repository.save(materiel);
+    }
+
+    /** Remet une unité hors service en service. */
+    public Materiel reactiver(String id) {
+        Materiel materiel = loadOrThrow(id);
+        if (materiel.getStatut() != StatutMateriel.HORS_SERVICE) {
+            return materiel;
+        }
+        materiel.setStatut(StatutMateriel.EN_SERVICE);
+        materiel.setMotifDesactivation(null);
+        materiel.setUpdatedAt(LocalDateTime.now());
+        return repository.save(materiel);
     }
 
     // ───────────────────────── Événements ─────────────────────────

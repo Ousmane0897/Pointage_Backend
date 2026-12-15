@@ -3,6 +3,7 @@ package com.example.Pointage_Cleanic.controllers.terrain;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
+import com.example.Pointage_Cleanic.Dto.stockv2.MotifPayload;
 
 import com.example.Pointage_Cleanic.Dto.terrain.AlerteMaintenance;
 import com.example.Pointage_Cleanic.Enum.terrain.StatutMateriel;
@@ -83,12 +84,19 @@ public class MaterielController {
         return service.update(id, materiel);
     }
 
+    /** Plus de suppression (lot 1 / 1e, D4) : mise hors service motivée, même droit que l'ancien DELETE. */
     @PreAuthorize("@droits.peut('terrain.materiel')")
-    @Operation(operationId = "deleteMateriel")
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable String id) {
-        service.delete(id);
-        return ResponseEntity.noContent().build();
+    @Operation(operationId = "desactiverMateriel")
+    @PostMapping("/{id}/desactiver")
+    public Materiel desactiver(@PathVariable String id, @RequestBody(required = false) MotifPayload corps) {
+        return service.desactiver(id, corps == null ? null : corps.getMotif());
+    }
+
+    @PreAuthorize("@droits.peut('terrain.materiel')")
+    @Operation(operationId = "reactiverMateriel")
+    @PostMapping("/{id}/reactiver")
+    public Materiel reactiver(@PathVariable String id) {
+        return service.reactiver(id);
     }
 
     @PreAuthorize("@droits.peut('terrain.materiel')")
