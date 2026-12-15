@@ -6,7 +6,9 @@ import com.example.Pointage_Cleanic.Dto.terrain.AlerteDelaiPhyto;
 import com.example.Pointage_Cleanic.Enum.terrain.CategoriePhyto;
 import com.example.Pointage_Cleanic.Enum.terrain.StatutApplicationPhyto;
 import com.example.Pointage_Cleanic.entities.terrain.ApplicationPhyto;
-import com.example.Pointage_Cleanic.entities.terrain.ProduitPhytosanitaire;
+import com.example.Pointage_Cleanic.Dto.stockv2.MotifPayload;
+import com.example.Pointage_Cleanic.Dto.terrain.ProduitPhytoDto;
+import io.swagger.v3.oas.annotations.Operation;
 import com.example.Pointage_Cleanic.services.terrain.PhytosanitaireService;
 import com.example.Pointage_Cleanic.util.PageResponse;
 import lombok.RequiredArgsConstructor;
@@ -30,33 +32,40 @@ public class PhytosanitaireController {
     // ───────────────────────── Produits ─────────────────────────
 
     @GetMapping("/produits")
-    public List<ProduitPhytosanitaire> listProduits() {
+    public List<ProduitPhytoDto> listProduits() {
         return service.listProduits();
     }
 
     @GetMapping("/produits/{id}")
-    public ProduitPhytosanitaire getProduit(@PathVariable String id) {
+    public ProduitPhytoDto getProduit(@PathVariable String id) {
         return service.getProduit(id);
     }
 
     @PreAuthorize("@droits.peut('terrain.phytosanitaire')")
     @PostMapping("/produits")
-    public ResponseEntity<ProduitPhytosanitaire> createProduit(@RequestBody ProduitPhytosanitaire produit) {
+    public ResponseEntity<ProduitPhytoDto> createProduit(@RequestBody ProduitPhytoDto produit) {
         return ResponseEntity.status(201).body(service.createProduit(produit));
     }
 
     @PreAuthorize("@droits.peut('terrain.phytosanitaire')")
     @PutMapping("/produits/{id}")
-    public ProduitPhytosanitaire updateProduit(@PathVariable String id,
-                                               @RequestBody ProduitPhytosanitaire produit) {
+    public ProduitPhytoDto updateProduit(@PathVariable String id, @RequestBody ProduitPhytoDto produit) {
         return service.updateProduit(id, produit);
     }
 
+    /** Plus de suppression (lot 1 / 1e, D4) : désactivation motivée, même droit que l'ancien DELETE. */
     @PreAuthorize("@droits.peut('terrain.phytosanitaire')")
-    @DeleteMapping("/produits/{id}")
-    public ResponseEntity<Void> deleteProduit(@PathVariable String id) {
-        service.deleteProduit(id);
-        return ResponseEntity.noContent().build();
+    @PostMapping("/produits/{id}/desactiver")
+    @Operation(operationId = "desactiverProduitPhyto")
+    public ProduitPhytoDto desactiverProduit(@PathVariable String id, @RequestBody(required = false) MotifPayload corps) {
+        return service.desactiverProduit(id, corps == null ? null : corps.getMotif());
+    }
+
+    @PreAuthorize("@droits.peut('terrain.phytosanitaire')")
+    @PostMapping("/produits/{id}/reactiver")
+    @Operation(operationId = "reactiverProduitPhyto")
+    public ProduitPhytoDto reactiverProduit(@PathVariable String id) {
+        return service.reactiverProduit(id);
     }
 
     // ───────────────────────── Applications ─────────────────────────

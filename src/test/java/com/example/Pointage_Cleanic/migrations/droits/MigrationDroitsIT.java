@@ -73,6 +73,8 @@ class MigrationDroitsIT extends SecuriteITBase {
             Map.entry("DELETE /api/stock/categories/{id}", "POST /api/stock/categories/{id}/desactiver"),
             Map.entry("DELETE /api/production-chimie/stock-chimie/matieres-premieres/{id}",
                     "POST /api/production-chimie/stock-chimie/matieres-premieres/{id}/desactiver"),
+            Map.entry("DELETE /api/terrain/phytosanitaire/produits/{id}",
+                    "POST /api/terrain/phytosanitaire/produits/{id}/desactiver"),
             Map.entry("DELETE /api/production-chimie/formats-conditionnement/{id}",
                     "POST /api/production-chimie/formats-conditionnement/{id}/desactiver"));
 

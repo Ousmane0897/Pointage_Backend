@@ -9,6 +9,9 @@ import com.example.Pointage_Cleanic.Dto.productionchimie.MatierePremiereDto;
 import com.example.Pointage_Cleanic.entities.productionchimie.MatierePremiere;
 import com.example.Pointage_Cleanic.entities.stockv2.ProduitStock;
 import com.example.Pointage_Cleanic.services.productionchimie.MatierePremiereService;
+import com.example.Pointage_Cleanic.Dto.terrain.ProduitPhytoDto;
+import com.example.Pointage_Cleanic.entities.terrain.ProduitPhytosanitaire;
+import com.example.Pointage_Cleanic.services.terrain.PhytosanitaireService;
 import com.example.Pointage_Cleanic.entities.stockv2.StockParSite;
 import com.example.Pointage_Cleanic.exception.ReferentielArticleException;
 import com.example.Pointage_Cleanic.repositories.stockv2.ProduitStockRepository;
@@ -42,12 +45,14 @@ class ReferentielArticleIT extends MongoTestContainer {
     @Autowired private StockBalanceService balance;
     @Autowired private MongoTemplate mongoTemplate;
     @Autowired private MatierePremiereService matieres;
+    @Autowired private PhytosanitaireService phyto;
 
     @BeforeEach
     void preparer() {
         mongoTemplate.remove(new Query(), ProduitStock.class);
         mongoTemplate.remove(new Query(), StockParSite.class);
         mongoTemplate.remove(new Query(), MatierePremiere.class);
+        mongoTemplate.remove(new Query(), ProduitPhytosanitaire.class);
         AuthentificationTest.connecterSuperAdmin(mongoTemplate);
     }
 
@@ -127,6 +132,24 @@ class ReferentielArticleIT extends MongoTestContainer {
                 .extracting("code").isEqualTo("ARTICLE_UTILISE");
 
         matieres.desactiver(mp.getId(), "Matière première arrêtée");
+        assertThat(service.desactiver(cree.getId(), "Article remplacé par un autre").isActif()).isFalse();
+    }
+
+    @Test
+    void desactivation_refusee_tant_qu_un_produit_phyto_actif_le_designe() throws Exception {
+        ProduitDto dto = nouvel("PHY-1", "CONSOMMABLES");
+        dto.setUnite(UniteStock.L);
+        ProduitDto cree = service.create(dto, null, null);
+        ProduitPhytoDto produit = phyto.createProduit(ProduitPhytoDto.builder().articleId(cree.getId())
+                .nomCommercial("Ignoré").numeroHomologation("HOM-RA-1").build());
+        assertThat(produit.getNomCommercial()).as("nom lu dans l'article").isEqualTo("Article PHY-1");
+
+        assertThatThrownBy(() -> service.desactiver(cree.getId(), "Article remplacé par un autre"))
+                .isInstanceOf(ReferentielArticleException.class)
+                .hasMessageContaining("produit phytosanitaire")
+                .extracting("code").isEqualTo("ARTICLE_UTILISE");
+
+        phyto.desactiverProduit(produit.getId(), "Produit retiré du marché");
         assertThat(service.desactiver(cree.getId(), "Article remplacé par un autre").isActif()).isFalse();
     }
 

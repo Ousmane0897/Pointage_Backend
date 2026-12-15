@@ -1,6 +1,7 @@
 package com.example.Pointage_Cleanic.services.referentiels;
 
 import com.example.Pointage_Cleanic.entities.productionchimie.MatierePremiere;
+import com.example.Pointage_Cleanic.entities.terrain.ProduitPhytosanitaire;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
@@ -29,6 +30,9 @@ public class LiensArticle {
         Query actifs = new Query(Criteria.where("articleId").is(articleId).and("actif").is(true));
         if (mongoTemplate.exists(actifs, MatierePremiere.class)) {
             liens.add("une matière première active de la Chimie");
+        }
+        if (mongoTemplate.exists(Query.of(actifs), ProduitPhytosanitaire.class)) {
+            liens.add("un produit phytosanitaire actif du Terrain");
         }
         return liens;
     }

@@ -24,5 +24,10 @@ public enum NatureRapprochement {
      * Matière première sans article (migration 0043, lot 1 / 1e) : unité divergente, conflit de code
      * ou plusieurs articles candidats. Écran « Cas à trancher » du catalogue.
      */
-    ARTICLE_MP
+    ARTICLE_MP,
+    /**
+     * Produit phytosanitaire sans article (migration 0044, lot 1 / 1e) : conflit de code ou plusieurs
+     * articles candidats. Écran « Cas à trancher » du catalogue.
+     */
+    ARTICLE_PHYTO
 }
