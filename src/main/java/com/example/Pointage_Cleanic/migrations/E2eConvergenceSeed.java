@@ -57,6 +57,7 @@ public class E2eConvergenceSeed {
     public static final String GRILLE = "e2e-grille-evaluation";
     public static final String BULLETIN = "e2e-bulletin-agent-1";
     public static final String LOT = "e2e-lot-a-controler";
+    public static final String GRILLE_CHIMIE = "e2e-grille-controle-detergent";
     public static final String MATERIEL = "e2e-materiel-1";
     public static final String EMAIL_QUALITE = "qualite@e2e.pointic.test";
     public static final String DOSSIER_QUALITE = "e2e-dossier-qualite";
@@ -112,7 +113,7 @@ public class E2eConvergenceSeed {
                 .append("criteres", List.of(
                         new Document("code", "QUAL").append("libelle", "Qualité du travail").append("poids", 60).append("categorie", "TECHNIQUE"),
                         new Document("code", "PONC").append("libelle", "Ponctualité").append("poids", 40).append("categorie", "COMPORTEMENTAL")))
-                .append("actif", true).append("dateCreation", aujourdhui));
+                .append("actif", true).append("dateCreation", aujourdhui).append("version", 0L));
 
         // Bulletin calculé (brouillon) de l'agent 1, mois précédent
         LocalDate moisPrecedent = aujourdhui.minusMonths(1);
@@ -126,6 +127,14 @@ public class E2eConvergenceSeed {
                 .append("statut", "BROUILLON").append("dateCalcul", aujourdhui).append("lignes", List.of()));
 
         // Lot en attente de contrôle ; matériel en service sur le site 1
+        // Grille de contrôle du « Détergent essai » (correctifs e2e 1d-2) : sans elle, l'écran du contrôle
+        // n'affiche que « Aucune grille de contrôle ». Un test non obligatoire : le contrôle s'enregistre sans mesure.
+        mongoTemplate.getCollection("production_chimie_grilles_controle").insertOne(new Document("_id", GRILLE_CHIMIE)
+                .append("produitNom", "Détergent essai")
+                .append("tests", List.of(new Document("libelle", "pH").append("parametre", "PH").append("valeurCible", "7")
+                        .append("toleranceMin", 6.5).append("toleranceMax", 7.5).append("obligatoire", false)
+                        .append("type", "NUMERIQUE")))
+                .append("actif", true).append("createdAt", maintenant).append("updatedAt", maintenant));
         mongoTemplate.getCollection("production_chimie_lots").insertOne(new Document("_id", LOT)
                 .append("numero", "LOT-E2E-0001").append("produitNom", "Détergent essai")
                 .append("dateFabrication", maintenant.minusDays(1)).append("datePeremption", aujourdhui.plusYears(1))
