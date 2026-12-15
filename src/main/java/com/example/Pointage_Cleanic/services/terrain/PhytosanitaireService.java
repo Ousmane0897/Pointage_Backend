@@ -50,7 +50,7 @@ public class PhytosanitaireService {
     // ───────────────────────── Produits ─────────────────────────
 
     /** Familles d'article admises pour un produit phyto (lot 1 / 1e, Q-e3). */
-    public static final Set<String> FAMILLES_PHYTO = Set.of("CONSOMMABLES");
+    public static final Set<String> FAMILLES_PHYTO = ReferentielArticleLecture.FAMILLES_PHYTO;
     static final int MOTIF_MINIMUM = 10;
 
     public List<ProduitPhytoDto> listProduits() {

@@ -44,6 +44,7 @@ import com.example.Pointage_Cleanic.entities.stockv2.HistoriquePointCout;
 import com.example.Pointage_Cleanic.entities.stockv2.Inventaire;
 import com.example.Pointage_Cleanic.entities.stockv2.MouvementStock;
 import com.example.Pointage_Cleanic.entities.stockv2.Plafond;
+import com.example.Pointage_Cleanic.entities.stockv2.Magasin;
 import com.example.Pointage_Cleanic.entities.stockv2.ProduitStock;
 import com.example.Pointage_Cleanic.entities.stockv2.StockParSite;
 import com.example.Pointage_Cleanic.entities.stockv2.SuppressionStockLog;
@@ -92,6 +93,7 @@ public final class IndexesAttendus {
     public static final String LISTES_CHOIX = "listes-choix";
     public static final String COMPTES = "comptes";
     public static final String REFERENTIELS = "referentiels";
+    public static final String ARTICLES = "articles";
 
     private static final List<IndexAttendu> TOUS = construire();
 
@@ -261,6 +263,16 @@ public final class IndexesAttendus {
         l.add(simple(REFERENTIELS, DossierEmploye.class, "affectations_siteId", cles("affectations.siteId", 1)));
         l.add(simple(REFERENTIELS, DossierEmploye.class, "idsHistoriques", cles("idsHistoriques", 1)));
         l.add(simple(REFERENTIELS, SiteClient.class, "clientId", cles("clientId", 1)));
+
+        // Lot 1 / 1e : référentiel article unique et magasins (ChangeUnit 0114, après les rattachements
+        // 0041 à 0046). Au plus une matière première et un produit phyto par article.
+        l.add(simple(ARTICLES, ProduitStock.class, "famille_actif", cles("famille", 1, "actif", 1)));
+        l.add(simple(ARTICLES, ProduitStock.class, "idsHistoriques", cles("idsHistoriques", 1)));
+        l.add(uniqueTexte(ARTICLES, MatierePremiere.class, "articleId_unique", "articleId"));
+        l.add(uniqueTexte(ARTICLES, ProduitPhytosanitaire.class, "articleId_unique", "articleId"));
+        l.add(simple(ARTICLES, Materiel.class, "articleId", cles("articleId", 1)));
+        l.add(uniqueTexte(ARTICLES, Magasin.class, "code_unique", "code"));
+        l.add(simple(ARTICLES, Magasin.class, "siteId", cles("siteId", 1)));
 
         return List.copyOf(l);
     }

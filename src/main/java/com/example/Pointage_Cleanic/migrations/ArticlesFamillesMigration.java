@@ -94,8 +94,11 @@ public class ArticlesFamillesMigration {
                     String decidee = decision(fichier, id, c);
                     if (decidee != null) {
                         poserFamille(id, decidee, type);
-                        attente.clore(NatureRapprochement.ARTICLE_FAMILLE, ProduitStock.COLLECTION, id,
-                                decisionFichier(fichier.get(id)));
+                        if (fichier.get(id) != null) {
+                            // décision de l'écran : le cas est déjà tranché, rien à clore
+                            attente.clore(NatureRapprochement.ARTICLE_FAMILLE, ProduitStock.COLLECTION, id,
+                                    decisionFichier(fichier.get(id)));
+                        }
                         c.compter("familleDecidee");
                         famille = decidee;
                     } else {
@@ -183,6 +186,14 @@ public class ArticlesFamillesMigration {
             }
         }
         return null;
+    }
+
+    /**
+     * Reclassement proposé, tranché à l'écran « Cas à trancher » du catalogue ({@code LIER}) : même
+     * écriture que par le fichier de décisions (famille et nature de l'article).
+     */
+    public void appliquerReclassement(String id, String famille) {
+        poserFamille(id, familleValide(famille), null);
     }
 
     private void poserFamille(String id, String famille, String typeOrigine) {

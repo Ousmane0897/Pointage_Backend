@@ -92,6 +92,6 @@ class IndexesAttendusIT {
         assertThat(ecarts).isEmpty();
         // 83 en 1a ; 1b : + 4 de l'outbox (0107), + 3 de l'audit (0108), + 3 du registre (0109) ;
         // 1c : + 1 des paramètres (0110), + 2 des listes de choix (0111).
-        assertThat(IndexesAttendus.tous()).hasSize(113); // 96 + 17 index des comptes (1g, ChangeUnit 0112) + 4 des référentiels (1d, 0113) - 2 de employes_complet (archivée en 1d, 0033) - 1 de produits (archivée en 1e, 0042) - code_unique de la matière première (1e, 0043)
+        assertThat(IndexesAttendus.tous()).hasSize(120); // 96 + 17 index des comptes (1g, ChangeUnit 0112) + 4 des référentiels (1d, 0113) - 2 de employes_complet (archivée en 1d, 0033) - 1 de produits (archivée en 1e, 0042) - code_unique de la matière première (1e, 0043) + 7 des articles et magasins (1e, 0114)
     }
 }

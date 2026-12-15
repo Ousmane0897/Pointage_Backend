@@ -1,6 +1,7 @@
 package com.example.Pointage_Cleanic.services.referentiels;
 
 import com.example.Pointage_Cleanic.Dto.referentiels.ArticleReferenceDto;
+import com.example.Pointage_Cleanic.Enum.UniteChimie;
 import com.example.Pointage_Cleanic.entities.stockv2.ProduitStock;
 import com.example.Pointage_Cleanic.exception.ResourceNotFoundException;
 import com.example.Pointage_Cleanic.services.parametres.ListeChoixService;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
@@ -34,10 +36,31 @@ import java.util.stream.Collectors;
 public class ReferentielArticleLecture {
 
     public static final String LISTE_FAMILLES = "stock.famillesArticles";
+    /** Familles d'article admises pour une matière première de la Chimie (CDC §8.1). */
+    public static final Set<String> FAMILLES_CHIMIE = Set.of("MATIERES_PREMIERES", "EMBALLAGES");
+    /** Familles d'article admises pour un produit phytosanitaire du Terrain. */
+    public static final Set<String> FAMILLES_PHYTO = Set.of("CONSOMMABLES");
+    /** Famille d'article d'une unité du parc matériel (Q12). */
+    public static final String FAMILLE_MATERIEL = "MATERIEL";
     static final int TAILLE_MAX = 200;
 
     private final MongoTemplate mongoTemplate;
     private final ListeChoixService listes;
+
+    /**
+     * Unité de l'article en unité de la Chimie, {@code null} si elle n'en a pas d'équivalent. Règle
+     * partagée par la fiche matière première et le « Cas à trancher » du catalogue.
+     */
+    public static UniteChimie uniteChimie(ProduitStock article) {
+        if (article == null || article.getUnite() == null) {
+            return null;
+        }
+        try {
+            return UniteChimie.valueOf(article.getUnite().name());
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
 
     /**
      * Recherche côté serveur (le catalogue dépasse 200 articles).

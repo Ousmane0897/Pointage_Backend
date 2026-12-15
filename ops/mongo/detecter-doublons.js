@@ -45,6 +45,9 @@ const UNIQUES = [
   ['comptes', 'appareil_empreinte_unique', { 'appareil.empreinte': 1 }, { 'appareil.empreinte': { $type: 'string' } }],
   ['profils', 'code_unique', { code: 1 }, { code: { $type: 'string' } }],
   ['jetons_rafraichissement', 'hash_unique', { hash: 1 }, null],
+  ['production_chimie_matieres_premieres', 'articleId_unique', { articleId: 1 }, { articleId: { $type: 'string' } }],
+  ['produits_phyto', 'articleId_unique', { articleId: 1 }, { articleId: { $type: 'string' } }],
+  ['magasins', 'code_unique', { code: 1 }, { code: { $type: 'string' } }],
 ];
 
 // Index dont les doublons sont résolus au démarrage par une migration qui passe avant sa création

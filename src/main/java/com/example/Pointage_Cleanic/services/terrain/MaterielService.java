@@ -42,7 +42,7 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class MaterielService {
 
-    public static final String FAMILLE_MATERIEL = "MATERIEL";
+    public static final String FAMILLE_MATERIEL = ReferentielArticleLecture.FAMILLE_MATERIEL;
     static final int MOTIF_MINIMUM = 10;
 
     private final MaterielRepository repository;

@@ -7,7 +7,7 @@ Branche `refonte/v3-1e-articles`, créée le 14/12/2026 dans les deux dépôts d
 
 Lignes F001 (article) et F023. Le plan a été validé le 14/12, avec les réponses et corrections du §1.
 
-> **En cours** (14/12/2026). Phase 0 : §0 à §4. Point d'arrêt : backend terminé (B1 à B8), avant B9 et les écrans. Rien n'est fusionné ni poussé.
+> **Point d'arrêt atteint** (15/12/2026) : backend terminé, B1 à B8 commités, suite complète verte (§9). Restent B9 (jeu e2e `9105`, scripts du prestataire, annexe du basculement, `CLAUDE.md`) puis les écrans, après votre accord. Rien n'est fusionné ni poussé.
 
 ## 0. Rappel de la conception (section 1e)
 
@@ -123,9 +123,93 @@ Mêmes règles qu'en 1d :
 10. **Niveau de la désactivation** (constaté en B1, à valider). Pour les articles et les catégories, désactiver et réactiver demandent **TOUT** sur `stock.catalogue`, comme l'ancien `DELETE`, et non SAISIE comme pour les sites. Avec SAISIE, le magasinier aurait obtenu un droit qu'il n'avait pas, et `MigrationDroitsIT` (chaque compte garde ses décisions) l'a relevé. Les deux routes sont déclarées comme remplaçantes dans ce test.
 11. **Unité** (Q-e2). L'enum `UniteStock` sert d'unité ; il n'y a pas de liste `stock.unites`.
 
-## 5. Ce qui reste (complété au fil de la sous-branche)
+## 5. Backend : ce qui a été fait (B1 à B8)
 
-- `ProduitUtilise` des fiches d'intervention (texte libre, sans id) : reste au lot 2.
+| Étape | Commit | Contenu |
+|---|---|---|
+| B1 | `1167ae6` | `stockv2_produits` renommée `articles` (`0039`) ; `famille` remplace `typeProduit` ; nature, durée de vie, stock de sécurité, suivi par lot, `idsHistoriques`, auteurs (`AuditorAware`) ; `0040` (familles) ; désactivation motivée des articles et catégories ; 409 `ARTICLE_UTILISE` ; `/bulk` en transaction |
+| B2 | `7424a53` | `/api/referentiels/articles` ; `ReferentielArticleLecture` (`charger`, `articles(ids)` en une requête) ; droit `referentiels.articles` ; `0047` |
+| B3 | `e72b76b` | `0041` (ancien catalogue `produits` → `idsHistoriques`), `0042` (archivage) ; `Produit*` et `ProduitService` supprimés |
+| B4 | `a2a0ed4` | Matière première liée à l'article (`0043`) ; formulation lue dans l'article ; désactivation des matières premières et des formats de conditionnement |
+| B5 | `11476b2` | Produit phyto lié à l'article (`0044`), `ProduitPhytoDto` ; désactivation |
+| B6 | `1762e73` | Unité de matériel liée à un article MATERIEL (`0045`) ; `prixAcquisition` sous `@Sensible(PRIX_ACHAT)` ; mise hors service motivée |
+| B7 | `f4de83b` | Magasins (`0046`) : `/api/stock/magasins`, `/api/referentiels/magasins` |
+| B8 | (ce commit) | « Cas à trancher » du catalogue (`/api/stock/catalogue/rapprochements`) ; index `0114` |
+
+**B8 en détail.**
+- Natures servies : `ARTICLE_FAMILLE` (type inconnu et reclassement proposé), `ARTICLE_LEGACY`, `ARTICLE_MP`, `ARTICLE_PHYTO`, `ARTICLE_MATERIEL`. Le reclassement n'a pas de nature à lui : c'est le motif `RECLASSEMENT_PROPOSE` de `ARTICLE_FAMILLE`.
+- Comme en 1d, la décision est enregistrée sur le cas puis appliquée **en rejouant la migration**, qui relit la décision de l'écran : une seule règle d'application, la même que pour le fichier de décisions. Seul le reclassement passe par `ArticlesFamillesMigration.appliquerReclassement` (même écriture que le fichier).
+- Actions permises : famille `LIER` (famille de la liste), reclassement `LIER` ou `IGNORER` ; ancien catalogue `LIER`, `CREER`, `IGNORER` ; matière première et phyto `LIER` ou `CREER` (l'article choisi doit être de la bonne famille, d'unité chimie pour une matière première, et sans autre extension) ; parc `LIER` à un article MATERIEL ou `CREER` (`cibleId` facultatif = code de l'article créé). Sinon 400.
+- Cas déjà tranché : 409 ; version du cas changée : 409 `CONFLIT_VERSION`. Transaction (`ExecuteurTransactionnel`) et journal d'audit.
+- **Règle 3** (un module n'appelle pas le service d'écriture d'un autre) : les familles admises (chimie, phyto, matériel) et l'unité chimie d'un article sont rangées dans `ReferentielArticleLecture`, que tous les modules lisent ; `MatierePremiereService`, `PhytosanitaireService` et `MaterielService` y renvoient. Le panneau du Stock ne dépend donc d'aucun service Chimie ou Terrain (`SuppressionsInterditesArchTest` l'avait relevé).
+- **Défaut corrigé en passant** : la `0040` levait une `NullPointerException` quand la famille d'un article venait de l'écran (elle cherchait la décision dans le fichier). Le chemin de l'écran n'avait jamais été exercé ; il l'est par `RapprochementArticlesIT`.
+
+## 6. Migrations : rapports sur les jeux de test
+
+Tous les jeux sont construits dans les tests (Testcontainers) ; aucun ne dépend du serveur. Chaque migration est rejouée sans effet dans son test.
+
+| ChangeUnit | Test | Ce qui est vérifié |
+|---|---|---|
+| `0039`, `0040` | `MigrationArticlesIT` (B1) | renommage, ids conservés ; famille posée depuis le type ; `TYPE_INCONNU` et `RECLASSEMENT_PROPOSE` en attente ; décisions du fichier ; valeur du stock inchangée |
+| `0041`, `0042` | `MigrationArticlesLegacyIT` | lien par code puis libellé ; orphelin et ambigu en attente ; `CREER` donne un article inactif ; relit l'archive après la `0042` ; source = liés + créés + en attente |
+| `0043` | `MigrationMatieresPremieresArticlesIT` | lien, création, `UNITE_DIVERGENTE`, `CONFLIT_CODE`, `ARTICLE_AMBIGU` ; somme des `quantiteEnStock` inchangée ; `code_unique` supprimé |
+| `0044` | `MigrationPhytoArticlesIT` | lien par nom, création (`PHY-` + homologation), `CONFLIT_CODE`, `ARTICLE_AMBIGU` |
+| `0045` | `MigrationMaterielArticlesIT` | rien d'automatique ; un cas par groupe (type + nom normalisés) ; `CREER` (`MAT-` + type, suffixé s'il est pris) et `LIER` ; `IGNORER` refusé |
+| `0046` | `MagasinsIT` | `MAG-CENTRAL` et `MAG-ATELIER` créés une fois |
+| `0047` | `ReferentielArticleLectureIT` (B2) | droit porté sans baisser un niveau |
+| `0114` | `IndexesAttendusIT` (120 index), `DetecterDoublonsScriptTest` | 7 index : `articles` (`famille_actif`, `idsHistoriques`), `articleId_unique` de la matière première et du phyto (filtre partiel `$type: "string"`), `articleId` du matériel (simple : plusieurs unités par article), `magasins` (`code_unique`, `siteId`). Les 3 uniques sont ajoutés à `detecter-doublons.js` |
+
+Le rapport à blanc et les contrôles après, pour le prestataire, viennent en B9.
+
+## 7. Contrats d'API modifiés (à annoncer au front)
+
+- **Articles** (`/api/stock/produits`) : `famille` remplace `typeProduit` en entrée et en sortie ; nouveaux champs `nature`, `dureeVieMois`, `stockSecurite`, `suiviParLot`. `DELETE` supprimé : `POST /{id}/desactiver {motif}` et `/reactiver` (TOUT sur `stock.catalogue`) ; 409 `ARTICLE_UTILISE`. Idem pour les catégories.
+- **Référentiels** : `GET /api/referentiels/articles` (`q`, `famille` multiple, `actif`, page ≤ 200) et `/{id}` ; `GET /api/referentiels/magasins` et `/{id}`.
+- **Matière première** : `articleId` obligatoire à la création ; `code`, `nom`, `unite` en lecture seule (lus dans l'article) ; `DELETE` → `/desactiver`, `/reactiver`. Formats de conditionnement : même remplacement.
+- **Formulation** : `matierePremiereNom` envoyé est ignoré ; chaque ingrédient porte en lecture `articleId`, `articleCode`, `articleLibelle`, `articleUnite`.
+- **Produit phyto** : `ProduitPhytoDto` (avec `articleId`, `articleCode`, `nomCommercial` lu dans l'article) au lieu de l'entité ; `DELETE` → `/desactiver`, `/reactiver`.
+- **Matériel** : `articleId` obligatoire à la création (400) ; `PUT` d'une unité sans article → 422 `ARTICLE_REQUIS` ; `prixAcquisition` masqué sans `PRIX_ACHAT` (et 403 `CHAMP_SENSIBLE` s'il est envoyé) ; `DELETE` → `/desactiver` (mise hors service, `HORS_SERVICE`), `/reactiver`.
+- **Magasins** : `/api/stock/magasins` (liste `actif`, `type` ; lecture ; création 201 ; modification ; `/desactiver`, `/reactiver`), LECTURE / SAISIE sur `stock.catalogue` ; 400 si `DEPORTE` sans site ou site sur un autre type ; 409 code en double.
+- **Cas à trancher du catalogue** : `GET /api/stock/catalogue/rapprochements` (`statut`, `nature`), `GET /{id}`, `POST /{id}/decider {action, cibleId, motif, version}` (VALIDATION sur `stock.catalogue`).
+- Codes : 409 `ARTICLE_UTILISE`, 422 `ARTICLE_REQUIS`.
+
+## 8. Les deux corrections du 14/12 : confirmées
+
+1. **Désactiver un article** est refusé en 409 `ARTICLE_UTILISE` si l'article a une quantité en stock non nulle, ou s'il est lié à une matière première active, un produit phyto actif ou une unité de matériel en service. Le message dit lequel :
+   - « une quantité en stock de … » (B1) ;
+   - « une matière première active de la Chimie » (B4) ;
+   - « un produit phytosanitaire actif du Terrain » (B5) ;
+   - « N unité(s) de matériel en service du Terrain » (B6 ; une unité hors service ne bloque pas).
+
+   Contrôle centralisé dans `LiensArticle.liensActifs`, appelé par `ProduitStockService.desactiver`. Un cas par lien dans `ReferentielArticleIT`, chacun ajouté avec son étape (un nouveau commit à chaque fois, B1 n'a pas été réécrit).
+2. **422 `ARTICLE_REQUIS`** ne porte que sur la modification de la fiche d'une unité de matériel (`PUT`) sans article. Affecter, déclarer une panne, maintenance et maintenance programmée restent possibles sur une unité sans article. Test : `MigrationMaterielArticlesIT.unite_sans_article_utilisable_mais_fiche_non_modifiable`, qui fait les quatre opérations puis le `PUT` refusé, puis le `PUT` accepté une fois un article MATERIEL fourni.
+
+**Autres points tranchés pendant le backend** (à valider) :
+- produit phyto : famille CONSOMMABLES seulement ; un article créé par la reprise reçoit l'unité L par défaut ;
+- matériel : pas de champ `actif`, la désactivation est la mise hors service (`HORS_SERVICE`, motif gardé) ;
+- matière première et phyto : `IGNORER` n'est pas admis (toute extension a un article) ; pour le parc non plus ;
+- l'index `code_unique` de la matière première est supprimé dans la `0043` (avant les liens, sinon les codes vidés se heurtaient) et non dans la `0114` ;
+- les mouvements de solde chimie (`$inc`) incrémentent aussi `version` de la matière première ;
+- magasins : le code ne change pas après création ; la liste des types est lue à la date du jour.
+
+## 9. Ce qui reste, commits et suite complète
+
+**Ce qui reste.**
+- B9 (après votre accord) : jeu e2e `9105`, scripts du prestataire (rapport à blanc 1e, contrôles après), annexe de `docs/exploitation/basculement-v3.md`, `CLAUDE.md`. Puis les écrans (Phase F).
+- `ProduitUtilise` des fiches d'intervention (texte libre, sans id) : lot 2.
 - Solde chimie `MatierePremiere.quantiteEnStock` : dette nommée de D8 (lot 3 ou 8).
 - Bascule des soldes sur `magasinId` et bons de transfert : lot 3.
-- Q-e4 (Direction) : validation des regroupements du parc et des reclassements, à l'écran.
+- Q-e4 (Direction) : la validation des regroupements du parc et des reclassements se fait à l'écran (VALIDATION sur `stock.catalogue`, que porte le profil DIRECTION).
+
+**Suite complète** (`./gradlew test`, une à la fois) :
+
+| Étape | Tests | Échecs |
+|---|---|---|
+| B1 | 1 254 | 0 |
+| B2 | 1 260 | 0 |
+| B3 | 1 250 | 0 (tests de `ProduitService` supprimés) |
+| B4 | 1 259 | 2 corrigés avant le commit (`DroitsModulesSecuriteIT`, routes remplacées) |
+| B5 | 1 263 | 0 |
+| B6 | 1 267 | 0 |
+| B7 | 1 270 | 1 sans rapport (`DetecterDoublonsScriptTest`, lu pendant l'écriture des index de B8) |
+| B8 | 1 276 | 0 (un échec au premier passage, règle 3, corrigé avant le commit) |

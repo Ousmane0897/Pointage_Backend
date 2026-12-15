@@ -45,7 +45,7 @@ import java.util.regex.Pattern;
 public class MatierePremiereService {
 
     /** Familles d'article admises pour une matière première (CDC §8.1). */
-    public static final Set<String> FAMILLES = Set.of("MATIERES_PREMIERES", "EMBALLAGES");
+    public static final Set<String> FAMILLES = ReferentielArticleLecture.FAMILLES_CHIMIE;
     static final int MOTIF_MINIMUM = 10;
     static final String OBJET_AUDIT = "MATIERE_PREMIERE";
 
@@ -145,14 +145,7 @@ public class MatierePremiereService {
 
     /** Unité de l'article en unité chimie, {@code null} si elle n'en a pas d'équivalent. */
     public static UniteChimie uniteChimie(ProduitStock article) {
-        if (article == null || article.getUnite() == null) {
-            return null;
-        }
-        try {
-            return UniteChimie.valueOf(article.getUnite().name());
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
+        return ReferentielArticleLecture.uniteChimie(article);
     }
 
     public MatierePremiereDto create(MatierePremiereDto dto, MultipartFile ficheSecurite) throws IOException {
