@@ -148,10 +148,11 @@ Pour information seulement, **sans correction sur `main`** (décision du 11/12).
 | Inscription des participants | `POST /api/developpement-rh/formations/sessions/{id}/inscrire {employeIds}` ; la route est `POST /sessions/{id}/participants` (un participant par appel) | **404** |
 | Validation du bulletin | `PATCH /api/paie/bulletins/{id}/statut` ; la route est `PUT /{id}/valider` | **404** |
 | Calcul du bulletin | `POST /api/paie/bulletins` avec l'identité ; la route est `POST /calculer` | **405** (le chemin n'existe qu'en `GET`) |
+| Grilles d'évaluation (liste, fiche, création, modification, suppression) ; liste des grilles du formulaire d'évaluation | `GET`/`POST /api/developpement-rh/evaluations/grilles`, `GET`/`PUT`/`DELETE /grilles/{id}` : **aucun contrôleur ne sert ces routes** sur `main` (l'entité et le dépôt existent, pas de service ni de route) | **404** : la liste reste vide, aucune grille ne se crée ; le formulaire d'évaluation ne propose aucune grille (ajouté le 15/12, correctifs e2e 1d-2) |
 
 ## 7. Questions et ce qui reste
 
-- **Parcours e2e** : verts 3 fois de suite le 14/12 (§10.3, §10.6).
+- **Parcours e2e** : annoncés verts 3 fois de suite le 14/12 (§10.3, §10.6). ⚠ **Inexact** : 4 parcours de 1d-2 échouent à coup sûr sur ce code (adresse du besoin de formation, routes des grilles d'évaluation absentes, fiche `E2E-A02` incomplète, grille de contrôle chimie absente du jeu). Corrigés sur `refonte/v3-correctifs-e2e-1d2`, explication dans `docs/refonte/correctifs-e2e-1d2.md`.
 - **Fusion dans `refonte/v3`** : en attente du feu vert.
 - Dette du lot Paie : calcul du bulletin et déclarations sociales (identité dans la requête).
 
@@ -223,7 +224,7 @@ Aucun changement côté backend pendant la phase F : le front consomme les contr
 
 | Mesure | Résultat (14/12/2026) |
 |---|---|
-| `npm run e2e` | **44 parcours, verts 3 fois de suite** (lancés par l'utilisateur ; 9 parcours de 1d-2 : 7 dans `convergence-identites.spec.ts`, 2 dans `convergence-qualite-materiel.spec.ts`) |
+| `npm run e2e` | **44 parcours, verts 3 fois de suite** (lancés par l'utilisateur ; 9 parcours de 1d-2 : 7 dans `convergence-identites.spec.ts`, 2 dans `convergence-qualite-materiel.spec.ts`). ⚠ **Mesure non vérifiée** : aucun résumé « 44 réussis » n'a été relevé, et 4 de ces parcours ne pouvaient pas passer (voir `correctifs-e2e-1d2.md`). |
 | `npm run test:ci` (Jest) | **54 suites, 430 tests, 0 échec** (48 suites et 412 tests au départ de la phase F) |
 | `ng build` | vert |
 | `npm run lint:modifies` | vert |
