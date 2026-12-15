@@ -30,7 +30,6 @@ const UNIQUES = [
   ['terrain_materiel', 'code_unique', { code: 1 }, { code: { $type: 'string' } }],
   ['produits_phyto', 'numeroHomologation_unique', { numeroHomologation: 1 }, { numeroHomologation: { $type: 'string' } }],
   ['sites_clients', 'code_unique', { code: 1 }, { code: { $type: 'string' } }],
-  ['production_chimie_matieres_premieres', 'code_unique', { code: 1 }, null],
   ['production_chimie_formulations', 'code_unique', { code: 1 }, null],
   ['production_chimie_ordres_fabrication', 'numero_unique', { numero: 1 }, null],
   ['production_chimie_lots', 'numero_unique', { numero: 1 }, null],

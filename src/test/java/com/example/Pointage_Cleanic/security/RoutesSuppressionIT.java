@@ -35,8 +35,6 @@ class RoutesSuppressionIT extends SecuriteITBase {
             // 1d — référentiels employé et site
             entry("DELETE /api/gestion-personnel/employes/{id}", "1d"),
             // 1e — référentiel article unique
-            entry("DELETE /api/production-chimie/stock-chimie/matieres-premieres/{id}", "1e"),
-            entry("DELETE /api/production-chimie/formats-conditionnement/{id}", "1e"),
             entry("DELETE /api/terrain/phytosanitaire/produits/{id}", "1e"),
             entry("DELETE /api/terrain/materiel/{id}", "1e"),
             // 1f — grille des salaires

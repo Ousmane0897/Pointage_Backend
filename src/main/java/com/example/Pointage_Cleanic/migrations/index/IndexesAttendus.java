@@ -183,7 +183,8 @@ public final class IndexesAttendus {
         l.add(uniqueTexte(TERRAIN, SiteClient.class, "code_unique", "code"));
 
         // ---- Production Chimie : à l'identique de l'ancienne ProductionChimieIndexesConfig ----
-        l.add(unique(PRODUCTION_CHIMIE, MatierePremiere.class, "code_unique", cles("code", 1), null));
+        // production_chimie_matieres_premieres.code_unique : supprimé par la 0043 (lot 1 / 1e) avant
+        // le rattachement aux articles ; le code est lu dans l'article.
         l.add(simple(PRODUCTION_CHIMIE, MatierePremiere.class, "actif", cles("actif", 1)));
         l.add(simple(PRODUCTION_CHIMIE, MouvementStockChimie.class, "matiere_date", cles("matierePremiereId", 1, "date", -1)));
         l.add(simple(PRODUCTION_CHIMIE, MouvementStockChimie.class, "of_id", cles("ordreFabricationId", 1)));

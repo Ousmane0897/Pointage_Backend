@@ -53,8 +53,6 @@ class SuppressionsInterditesArchTest {
             // 1d — référentiels employé et site
             entry(RACINE + ".services.rh.DossierEmployeService", "1d"),
             // 1e — référentiel article unique
-            entry(RACINE + ".services.productionchimie.MatierePremiereService", "1e"),
-            entry(RACINE + ".services.productionchimie.FormatConditionnementService", "1e"),
             entry(RACINE + ".services.terrain.MaterielService", "1e"),
             // 1f — grille des salaires
             entry(RACINE + ".services.rh.CategorieProfessionnelleService", "1f"),

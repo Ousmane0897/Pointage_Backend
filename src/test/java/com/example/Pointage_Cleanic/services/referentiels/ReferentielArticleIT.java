@@ -5,7 +5,10 @@ import com.example.Pointage_Cleanic.Enum.stockv2.NatureArticle;
 import com.example.Pointage_Cleanic.Enum.stockv2.UniteStock;
 import com.example.Pointage_Cleanic.config.AuthentificationTest;
 import com.example.Pointage_Cleanic.config.MongoTestContainer;
+import com.example.Pointage_Cleanic.Dto.productionchimie.MatierePremiereDto;
+import com.example.Pointage_Cleanic.entities.productionchimie.MatierePremiere;
 import com.example.Pointage_Cleanic.entities.stockv2.ProduitStock;
+import com.example.Pointage_Cleanic.services.productionchimie.MatierePremiereService;
 import com.example.Pointage_Cleanic.entities.stockv2.StockParSite;
 import com.example.Pointage_Cleanic.exception.ReferentielArticleException;
 import com.example.Pointage_Cleanic.repositories.stockv2.ProduitStockRepository;
@@ -38,11 +41,13 @@ class ReferentielArticleIT extends MongoTestContainer {
     @Autowired private ProduitStockRepository repository;
     @Autowired private StockBalanceService balance;
     @Autowired private MongoTemplate mongoTemplate;
+    @Autowired private MatierePremiereService matieres;
 
     @BeforeEach
     void preparer() {
         mongoTemplate.remove(new Query(), ProduitStock.class);
         mongoTemplate.remove(new Query(), StockParSite.class);
+        mongoTemplate.remove(new Query(), MatierePremiere.class);
         AuthentificationTest.connecterSuperAdmin(mongoTemplate);
     }
 
@@ -106,6 +111,23 @@ class ReferentielArticleIT extends MongoTestContainer {
         assertThat(repository.findById(cree.getId())).isPresent();
 
         assertThat(service.reactiver(cree.getId()).isActif()).isTrue();
+    }
+
+    @Test
+    void desactivation_refusee_tant_qu_une_matiere_premiere_active_le_designe() throws Exception {
+        ProduitDto dto = nouvel("ART-9", "MATIERES_PREMIERES");
+        dto.setUnite(UniteStock.KG);
+        ProduitDto cree = service.create(dto, null, null);
+        MatierePremiereDto mp = matieres.create(MatierePremiereDto.builder().articleId(cree.getId())
+                .seuilCritique(1.0).build(), null);
+
+        assertThatThrownBy(() -> service.desactiver(cree.getId(), "Article remplacé par un autre"))
+                .isInstanceOf(ReferentielArticleException.class)
+                .hasMessageContaining("matière première")
+                .extracting("code").isEqualTo("ARTICLE_UTILISE");
+
+        matieres.desactiver(mp.getId(), "Matière première arrêtée");
+        assertThat(service.desactiver(cree.getId(), "Article remplacé par un autre").isActif()).isFalse();
     }
 
     @Test

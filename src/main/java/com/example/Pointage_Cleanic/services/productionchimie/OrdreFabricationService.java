@@ -211,6 +211,7 @@ public class OrdreFabricationService {
 
         for (ConsommationMp c : consommationsCalc) {
             MatierePremiere mp = matierePremiereService.loadOrThrow(c.getMatierePremiereId());
+            c.setMatierePremiereNom(mp.getNom()); // copie du libellé de l'article (lot 1 / 1e)
             double stock = mp.getQuantiteEnStock() == null ? 0.0 : mp.getQuantiteEnStock();
             if (stock < c.getQuantiteTheorique()) {
                 throw new StockChimieInsuffisantException(
@@ -240,7 +241,7 @@ public class OrdreFabricationService {
 
                 mongoTemplate.updateFirst(
                         new Query(Criteria.where("_id").is(mp.getId())),
-                        new Update().inc("quantiteEnStock", -c.getQuantiteTheorique()).set("updatedAt", LocalDateTime.now()),
+                        new Update().inc("quantiteEnStock", -c.getQuantiteTheorique()).set("updatedAt", LocalDateTime.now()).inc("version", 1),
                         MatierePremiere.class
                 );
 
@@ -271,7 +272,7 @@ public class OrdreFabricationService {
                 mouvementRepository.save(inverse);
                 mongoTemplate.updateFirst(
                         new Query(Criteria.where("_id").is(mvtFait.getMatierePremiereId())),
-                        new Update().inc("quantiteEnStock", mvtFait.getQuantite()).set("updatedAt", LocalDateTime.now()),
+                        new Update().inc("quantiteEnStock", mvtFait.getQuantite()).set("updatedAt", LocalDateTime.now()).inc("version", 1),
                         MatierePremiere.class
                 );
             }
@@ -337,7 +338,7 @@ public class OrdreFabricationService {
 
                 mongoTemplate.updateFirst(
                         new Query(Criteria.where("_id").is(mp.getId())),
-                        new Update().inc("quantiteEnStock", -c.getQuantiteTheorique()).set("updatedAt", LocalDateTime.now()),
+                        new Update().inc("quantiteEnStock", -c.getQuantiteTheorique()).set("updatedAt", LocalDateTime.now()).inc("version", 1),
                         MatierePremiere.class
                 );
 
@@ -368,7 +369,7 @@ public class OrdreFabricationService {
                 mouvementRepository.save(inverse);
                 mongoTemplate.updateFirst(
                         new Query(Criteria.where("_id").is(mvtFait.getMatierePremiereId())),
-                        new Update().inc("quantiteEnStock", mvtFait.getQuantite()).set("updatedAt", LocalDateTime.now()),
+                        new Update().inc("quantiteEnStock", mvtFait.getQuantite()).set("updatedAt", LocalDateTime.now()).inc("version", 1),
                         MatierePremiere.class
                 );
             }
@@ -456,7 +457,7 @@ public class OrdreFabricationService {
                 mouvementRepository.save(inverse);
                 mongoTemplate.updateFirst(
                         new Query(Criteria.where("_id").is(c.getMatierePremiereId())),
-                        new Update().inc("quantiteEnStock", c.getQuantiteTheorique()).set("updatedAt", LocalDateTime.now()),
+                        new Update().inc("quantiteEnStock", c.getQuantiteTheorique()).set("updatedAt", LocalDateTime.now()).inc("version", 1),
                         MatierePremiere.class
                 );
             }

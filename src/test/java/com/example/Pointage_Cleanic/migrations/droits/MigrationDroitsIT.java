@@ -70,7 +70,11 @@ class MigrationDroitsIT extends SecuriteITBase {
     static final Map<String, String> ROUTES_REMPLACEES = Map.ofEntries(
             Map.entry("DELETE /api/terrain/sites-clients/{id}", "POST /api/terrain/sites-clients/{id}/desactiver"),
             Map.entry("DELETE /api/stock/produits/{id}", "POST /api/stock/produits/{id}/desactiver"),
-            Map.entry("DELETE /api/stock/categories/{id}", "POST /api/stock/categories/{id}/desactiver"));
+            Map.entry("DELETE /api/stock/categories/{id}", "POST /api/stock/categories/{id}/desactiver"),
+            Map.entry("DELETE /api/production-chimie/stock-chimie/matieres-premieres/{id}",
+                    "POST /api/production-chimie/stock-chimie/matieres-premieres/{id}/desactiver"),
+            Map.entry("DELETE /api/production-chimie/formats-conditionnement/{id}",
+                    "POST /api/production-chimie/formats-conditionnement/{id}/desactiver"));
 
     /**
      * Module retiré sans remplacement route pour route (lot 1 / 1d, conception : suppression du

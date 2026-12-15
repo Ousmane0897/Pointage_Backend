@@ -9,7 +9,8 @@ import com.example.Pointage_Cleanic.util.PageResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.DeleteMapping;
+import com.example.Pointage_Cleanic.Dto.stockv2.MotifPayload;
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -65,10 +66,18 @@ public class FormatsConditionnementController {
         return ResponseEntity.ok(service.update(id, dto));
     }
 
+    /** Plus de suppression (lot 1 / 1e, D4) : désactivation motivée, même droit que l'ancien DELETE. */
     @PreAuthorize("@droits.peut('productionChimie.conditionnement')")
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable String id) {
-        service.delete(id);
-        return ResponseEntity.noContent().build();
+    @PostMapping("/{id}/desactiver")
+    @Operation(operationId = "desactiverFormatConditionnement")
+    public FormatConditionnementDto desactiver(@PathVariable String id, @RequestBody(required = false) MotifPayload corps) {
+        return service.desactiver(id, corps == null ? null : corps.getMotif());
+    }
+
+    @PreAuthorize("@droits.peut('productionChimie.conditionnement')")
+    @PostMapping("/{id}/reactiver")
+    @Operation(operationId = "reactiverFormatConditionnement")
+    public FormatConditionnementDto reactiver(@PathVariable String id) {
+        return service.reactiver(id);
     }
 }

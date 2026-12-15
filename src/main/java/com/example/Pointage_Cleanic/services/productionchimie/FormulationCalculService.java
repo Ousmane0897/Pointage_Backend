@@ -157,11 +157,12 @@ public class FormulationCalculService {
     }
 
     private String nomLigne(IngredientFormulation ligne, MatierePremiere matiere) {
-        if (ligne.getMatierePremiereNom() != null && !ligne.getMatierePremiereNom().isBlank()) {
-            return ligne.getMatierePremiereNom();
-        }
+        // Libellé de l'article d'abord (lot 1 / 1e), puis la copie de la ligne (formules anciennes).
         if (matiere != null && matiere.getNom() != null) {
             return matiere.getNom();
+        }
+        if (ligne.getMatierePremiereNom() != null && !ligne.getMatierePremiereNom().isBlank()) {
+            return ligne.getMatierePremiereNom();
         }
         return ligne.getMatierePremiereId();
     }

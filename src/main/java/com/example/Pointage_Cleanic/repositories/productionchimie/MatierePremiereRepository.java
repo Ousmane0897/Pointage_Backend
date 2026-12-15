@@ -5,12 +5,10 @@ import org.springframework.data.mongodb.repository.MongoRepository;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
-import java.util.Optional;
 
 @Repository
 public interface MatierePremiereRepository extends MongoRepository<MatierePremiere, String> {
 
-    Optional<MatierePremiere> findByCode(String code);
-    boolean existsByCode(String code);
+    // Code et nom sont lus dans l'article (lot 1 / 1e) : plus de recherche par code ici.
     List<MatierePremiere> findByActifTrue();
 }

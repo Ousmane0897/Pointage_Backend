@@ -19,5 +19,10 @@ public enum NatureRapprochement {
      * Produit de l'ancien catalogue ({@code produits}) sans article unique (migration 0041, lot 1 /
      * 1e) : orphelin ou ambigu. Écran « Cas à trancher » du catalogue.
      */
-    ARTICLE_LEGACY
+    ARTICLE_LEGACY,
+    /**
+     * Matière première sans article (migration 0043, lot 1 / 1e) : unité divergente, conflit de code
+     * ou plusieurs articles candidats. Écran « Cas à trancher » du catalogue.
+     */
+    ARTICLE_MP
 }

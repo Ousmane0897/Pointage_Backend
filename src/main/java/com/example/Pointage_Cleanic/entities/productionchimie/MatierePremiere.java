@@ -7,10 +7,20 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.Transient;
+import org.springframework.data.annotation.Version;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.LocalDateTime;
 
+/**
+ * Matière première de la Chimie, extension d'un article du catalogue unique (lot 1 / 1e, D8) :
+ * {@code articleId} obligatoire (famille matières premières ou emballages, unité chimie), au plus
+ * une matière première par article. Code, nom et unité ne sont plus stockés : ils sont lus dans
+ * l'article ({@code MatierePremiereService} les pose à chaque lecture, en lot) ; les anciennes
+ * valeurs sont gardées en {@code *Origine} par la migration 0043. Le solde chimie
+ * {@code quantiteEnStock} reste ici (dette nommée de D8).
+ */
 @Data
 @Builder
 @NoArgsConstructor
@@ -21,10 +31,26 @@ public class MatierePremiere {
     @Id
     private String id;
 
-    private String code;
+    @Version
+    private Long version;
 
+    /** Article du catalogue unique (lot 1 / 1e). */
+    private String articleId;
+
+    /** Lu dans l'article, jamais stocké. */
+    @Transient
+    private String code;
+    /** Libellé de l'article, jamais stocké. */
+    @Transient
     private String nom;
+    /** Unité de l'article, jamais stockée. */
+    @Transient
     private UniteChimie unite;
+
+    /** Valeurs d'avant le rattachement (migration 0043), historique seulement. */
+    private String codeOrigine;
+    private String nomOrigine;
+    private UniteChimie uniteOrigine;
     private Double seuilCritique;
     private String fournisseur;
 
@@ -41,6 +67,8 @@ public class MatierePremiere {
 
     private Double quantiteEnStock;
     private boolean actif;
+    /** Motif de la dernière désactivation (plus de suppression, D4). */
+    private String motifDesactivation;
     private String remarque;
 
     private LocalDateTime createdAt;

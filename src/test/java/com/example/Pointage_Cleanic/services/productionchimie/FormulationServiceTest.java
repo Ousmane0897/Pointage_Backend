@@ -10,7 +10,6 @@ import com.example.Pointage_Cleanic.entities.productionchimie.EtapeFormulation;
 import com.example.Pointage_Cleanic.entities.productionchimie.FicheFormulation;
 import com.example.Pointage_Cleanic.entities.productionchimie.IngredientFormulation;
 import com.example.Pointage_Cleanic.repositories.productionchimie.FormulationRepository;
-import com.example.Pointage_Cleanic.repositories.productionchimie.MatierePremiereRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,7 +36,7 @@ class FormulationServiceTest {
     @Spy private FormulationMapper mapper = new FormulationMapperImpl();
     @Mock private MongoTemplate mongoTemplate;
     @Spy private FormulationCalculService calculService = new FormulationCalculService();
-    @Mock private MatierePremiereRepository matiereRepository;
+    @Mock private MatierePremiereService matieres;
     @Mock private ParametresProductionChimieService parametresService;
 
     @InjectMocks
@@ -47,7 +46,7 @@ class FormulationServiceTest {
 
     @BeforeEach
     void setUp() {
-        lenient().when(matiereRepository.findAllById(any())).thenReturn(new ArrayList<>());
+        lenient().when(matieres.parIds(any())).thenReturn(new java.util.HashMap<>());
         lenient().when(parametresService.toleranceA(org.mockito.ArgumentMatchers.any())).thenReturn(0.1);
         existante = FicheFormulation.builder()
                 .id("F-1").code("FORM-1").nom("Eau de Javel")

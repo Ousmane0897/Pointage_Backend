@@ -42,6 +42,7 @@ public class FormatConditionnementDto {
     private DimensionsContenant dimensions;
     private Double poidsVide;
     private boolean actif;
+    private String motifDesactivation;
 
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

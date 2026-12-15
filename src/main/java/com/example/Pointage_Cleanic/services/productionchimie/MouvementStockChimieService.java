@@ -88,7 +88,7 @@ public class MouvementStockChimieService {
 
         mongoTemplate.updateFirst(
                 new Query(Criteria.where("_id").is(mp.getId())),
-                new Update().inc("quantiteEnStock", payload.getQuantite()).set("updatedAt", LocalDateTime.now()),
+                new Update().inc("quantiteEnStock", payload.getQuantite()).set("updatedAt", LocalDateTime.now()).inc("version", 1),
                 MatierePremiere.class
         );
 
@@ -116,7 +116,7 @@ public class MouvementStockChimieService {
 
         mongoTemplate.updateFirst(
                 new Query(Criteria.where("_id").is(mp.getId())),
-                new Update().set("quantiteEnStock", nouvelle).set("updatedAt", LocalDateTime.now()),
+                new Update().set("quantiteEnStock", nouvelle).set("updatedAt", LocalDateTime.now()).inc("version", 1),
                 MatierePremiere.class
         );
 

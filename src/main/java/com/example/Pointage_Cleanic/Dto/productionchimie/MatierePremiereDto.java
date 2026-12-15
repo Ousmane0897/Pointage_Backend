@@ -3,7 +3,6 @@ package com.example.Pointage_Cleanic.Dto.productionchimie;
 import com.example.Pointage_Cleanic.Enum.UniteChimie;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.constraints.DecimalMax;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import lombok.AllArgsConstructor;
@@ -22,13 +21,12 @@ public class MatierePremiereDto {
 
     private String id;
 
-    @NotBlank
+    /** Article du catalogue unique (lot 1 / 1e), obligatoire à la création. */
+    private String articleId;
+
+    /** Code, libellé et unité de l'article : en lecture seule, ignorés en écriture. */
     private String code;
-
-    @NotBlank
     private String nom;
-
-    @NotNull
     private UniteChimie unite;
 
     @NotNull
@@ -52,6 +50,7 @@ public class MatierePremiereDto {
     private Double quantiteEnStock;
 
     private boolean actif;
+    private String motifDesactivation;
     private String remarque;
 
     private LocalDateTime createdAt;
