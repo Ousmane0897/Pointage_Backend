@@ -7,7 +7,7 @@ Branche `refonte/v3-1e-articles`, créée le 14/12/2026 dans les deux dépôts d
 
 Lignes F001 (article) et F023. Le plan a été validé le 14/12, avec les réponses et corrections du §1.
 
-> **Point d'arrêt validé le 15/12**, avec deux ajustements (§8). Backend terminé : B1 à B9 commités, suite complète verte (§9). Écrans F1 à F7 : §10. Rien n'est fusionné ni poussé.
+> **Point d'arrêt validé le 15/12**, avec deux ajustements (§8). Backend terminé : B1 à B9 commités, suite complète verte (§9). Écrans F1 à F7 commités (§10) ; **parcours e2e à lancer** (`npm run e2e`, 3 passes). Rien n'est fusionné ni poussé.
 
 ## 0. Rappel de la conception (section 1e)
 
@@ -170,7 +170,7 @@ Tous les jeux sont construits dans les tests (Testcontainers) ; aucun ne dépend
 - **Matière première** : `articleId` obligatoire à la création ; `code`, `nom`, `unite` en lecture seule (lus dans l'article) ; `DELETE` → `/desactiver`, `/reactiver`. Formats de conditionnement : même remplacement.
 - **Formulation** : `matierePremiereNom` envoyé est ignoré ; chaque ingrédient porte en lecture `articleId`, `articleCode`, `articleLibelle`, `articleUnite`.
 - **Produit phyto** : `ProduitPhytoDto` (avec `articleId`, `articleCode`, `nomCommercial` lu dans l'article) au lieu de l'entité ; `DELETE` → `/desactiver`, `/reactiver`.
-- **Matériel** : `articleId` obligatoire à la création (400) ; `PUT` d'une unité sans article → 422 `ARTICLE_REQUIS` ; `prixAcquisition` masqué sans `PRIX_ACHAT` (et 403 `CHAMP_SENSIBLE` s'il est envoyé) ; `DELETE` → `/desactiver` (mise hors service, `HORS_SERVICE`), `/reactiver`.
+- **Matériel** : `articleId` obligatoire à la création (400) ; `PUT` d'une unité sans article → 422 `ARTICLE_REQUIS` ; `prixAcquisition` masqué sans `PRIX_ACHAT` (et 403 `CHAMP_SENSIBLE` s'il est envoyé) ; `DELETE` → `/desactiver {motif}` (réforme : statut `REFORME`, retrait du parc, ajustement du 15/12), `/reactiver` (retour au parc, `EN_SERVICE`) ; une unité réformée n'est listée que sur `statut=REFORME`.
 - **Magasins** : `/api/stock/magasins` (liste `actif`, `type` ; lecture ; création 201 ; modification ; `/desactiver`, `/reactiver`), LECTURE / SAISIE sur `stock.catalogue` ; 400 si `DEPORTE` sans site ou site sur un autre type ; 409 code en double.
 - **Cas à trancher du catalogue** : `GET /api/stock/catalogue/rapprochements` (`statut`, `nature`), `GET /{id}`, `POST /{id}/decider {action, cibleId, motif, version}` (VALIDATION sur `stock.catalogue`).
 - Codes : 409 `ARTICLE_UTILISE`, 422 `ARTICLE_REQUIS`.
@@ -216,3 +216,60 @@ Tous les jeux sont construits dans les tests (Testcontainers) ; aucun ne dépend
 | B8 | 1 276 | 0 (un échec au premier passage, règle 3, corrigé avant le commit) |
 | Ajustements | 1 278 | 0 |
 | B9 | 1 279 | 0 |
+| F7 (compte `articles@` du jeu 9105) | 1 279 | 0 (lancée par l'utilisateur ; assertions ajoutées dans `E2eSeedIT`, aucun test nouveau) |
+
+## 10. Phase F : écrans (front)
+
+### 10.1 Étapes
+
+| Étape | Commit (front) | Contenu |
+|---|---|---|
+| F1 | `26857ba` | Client généré : tag `stock` ajouté à `ng-openapi-gen.json` (avec `production-chimie`, `terrain`, `referentiels`, `rapprochements`) ; `openapi/pointic-api.json` régénéré depuis le contrat de B9 (operationId et tags posés en B9 sur les contrôleurs touchés). |
+| F2 | `0b6e378` | Catalogue du Stock : `typeProduit` remplacé par `famille` partout (modèles, filtres `famille`, export, import Excel avec colonne « Famille » qui accepte aussi les anciens types) ; familles lues dans la liste `stock.famillesArticles` (`FamillesArticlesService`, repli sur les 6 familles du CDC) ; formulaire produit : famille, nature (DURABLE d'office pour le matériel), durée de vie exigée si DURABLE, stock de sécurité, suivi par lot ; liste : filtre et badge de famille ; fiche : famille, nature, motif de désactivation. **Désactiver / Réactiver** (articles, catégories) à la place de Supprimer. Composants communs : `app-selecteur-article` (référentiel `/api/referentiels/articles`, familles admises en entrée) et la boîte `desactivation-dialog` (motif ≥ 10, message du serveur en cas de refus). |
+| F3 | `71c10da` | Chimie : la fiche matière première se crée depuis un article (familles MP et emballages) ; code, nom et unité affichés, jamais envoyés ; formulation : code, libellé et unité de l'article pour chaque ingrédient (le nom n'est plus envoyé) ; matières premières et formats : Désactiver / Réactiver. |
+| F4 | `3182b34` | Terrain : produit phyto créé depuis un article consommable (nom commercial = libellé, ni lui ni l'état envoyés) ; unité de matériel : article MATERIEL obligatoire, unité reprise sans article signalée ; statut **`REFORME`** (« Réformé, retiré du parc ») distinct de « Hors service » ; « Réformer » (motif) et « Remettre au parc » ; filtre « Réformé » ; ni affectation ni panne proposées sur une unité réformée ; événements « Réforme » et « Retour au parc » dans l'historique. |
+| F5, F6 | `0ae6444` | Stock › **Magasins** (liste, création, modification sans changer le code, déporté ⇔ site client, désactivation motivée, réactivation) et Stock › **Cas à trancher du catalogue** (5 natures ; actions alignées sur le serveur ; cible famille, unité ou article ; motif ≥ 10 ; version envoyée). Routes, garde (`stock.catalogue`), entrées du menu. |
+| F7 | `6afb653` | Parcours e2e (§10.3), compte `articles@` ajouté au jeu `9105` (backend), `docs/tests/e2e.md`. |
+
+### 10.2 Corrections faites pendant la phase F
+
+- **Lint strict des fichiers touchés** : les fichiers modifiés par 1e (202 depuis `refonte/v3`) passent `npm run lint:modifies` ; problèmes anciens corrigés au passage (labels reliés à leurs champs, `!=` → `!==`, `any` typés, signature d'index, fonction vide, espace insécable).
+- **Labels englobants** : le script de liaison des labels avait donné un `for` à des labels qui contenaient déjà leur champ (formulation, matière première) ; corrigé avant le commit de F3.
+- **jsdom** : `Blob.text()` absent sous Jest, lecture par `FileReader` dans le test de l'export.
+
+### 10.3 Parcours e2e
+
+| Fichier | Vérifie |
+|---|---|
+| `referentiel-article.spec.ts` | Stock : article MATERIEL créé durable (durée de vie exigée), retrouvé par le filtre de famille, désactivé (motif) puis réactivé, aucun « Supprimer » ; `E2E-SORTIE` en stock refusé (409 `ARTICLE_UTILISE`, message affiché). Compte `articles@` : fiche matière première et produit phyto créés depuis un article (code et nom non envoyés, recopiés par le serveur) |
+| `magasins.spec.ts` | départ `MAG-CENTRAL` / `MAG-ATELIER` ; stock déporté impossible à enregistrer sans site, puis créé ; code en double refusé (409, message) ; désactivation motivée, visible avec « magasins désactivés », réactivation |
+| `materiel-article.spec.ts` | unité refusée sans article, puis créée depuis `E2E-ART-MAT` ; réformée (motif) : hors de la liste par défaut, retrouvée par le filtre « Réformé », remise au parc ; unité reprise sans article (`E2E-MAT-1`) signalée à la modification |
+| `cas-a-trancher-articles.spec.ts` | reclassement du bidon appliqué (famille Emballages au catalogue) ; unité du phyto repris corrigée en KG (IGNORER absent), listée dans « Traités » ; groupe « Monobrosse essai » : article créé (IGNORER absent) |
+
+**Ajout au jeu e2e (backend)** : compte EXTERNE `articles@e2e.pointic.test` (date de fin dans un an, profil `E2E-ARTICLES-CHIMIE-PHYTO` : SAISIE sur `productionChimie.matieresPremieres` et `terrain.phytosanitaire`), créé par `E2eArticlesSeed` : aucun compte d'essai ne pouvait créer une matière première ni un produit phyto. `E2eSeedIT` le vérifie.
+
+### 10.4 Contrats d'API
+
+Aucun changement de contrat pendant la phase F : le front consomme ceux du §7 par le client généré (`StockService`, `ProductionChimieService`, `TerrainService`, `ReferentielsService`, `RapprochementsService`). Les anciens services écrits à la main gardent leurs lectures ; leurs méthodes de suppression sont retirées (`supprimer` des articles, catégories, matières premières, formats, produits phyto, matériel).
+
+### 10.5 Écarts avec le plan
+
+- **Un seul commit pour F5 et F6** : les lignes de route, de garde et de menu des deux écrans se suivent ; séparées, F5 n'aurait pas compilé seule.
+- **Compte d'essai ajouté** (§10.3) : non prévu au plan, nécessaire aux parcours matière première et phyto.
+- **Écran « Cas à trancher »** : la cible d'une décision appliquée est affichée par son identifiant (famille, unité ou id d'article) dans « Traités », sans relecture du libellé.
+
+### 10.6 Mesures
+
+| Mesure | Résultat (15/12/2026) |
+|---|---|
+| `npm run e2e` (front, backend profil e2e) | **à lancer** (56 parcours dans 26 fichiers, dont 12 nouveaux dans 4 fichiers) |
+| `npm run test:ci` (Jest) | **63 suites, 456 tests, 0 échec** (430 avant 1e) |
+| `ng build` | vert |
+| `npm run lint:modifies` | vert (202 fichiers touchés depuis `refonte/v3`, client généré exclu) |
+| `./gradlew test` (backend, avec le compte `articles@`) | **1 279 tests, 0 échec, 0 ignoré** (202 classes, lancée par l'utilisateur le 15/12) |
+
+**Rien n'est fusionné ni poussé.**
+
+### 10.7 Écrans à retester (recette)
+
+Catalogue produits (création par famille et nature, filtres, export et import Excel avec la colonne Famille, désactivation refusée pour un article en stock) ; catégories ; matières premières et formulations (identité de l'article) ; formats de conditionnement ; produits phyto ; parc matériel (création, réforme, remise au parc, historique) ; Magasins ; Cas à trancher du catalogue.

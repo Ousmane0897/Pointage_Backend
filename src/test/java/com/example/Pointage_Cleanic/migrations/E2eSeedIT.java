@@ -145,6 +145,11 @@ class E2eSeedIT {
             assertThat(aTraiter(db, "ARTICLE_PHYTO")).containsExactly("UNITE_A_CONFIRMER");
             assertThat(db.getCollection("articles").countDocuments(new Document("code", "PHY-" + E2eArticlesSeed.HOMOLOGATION_REPRISE)
                     .append("unite", "L"))).isEqualTo(1);
+            Document articles = db.getCollection("comptes")
+                    .find(new Document("identifiants.email", E2eArticlesSeed.EMAIL_ARTICLES)).first();
+            assertThat(articles).isNotNull();
+            assertThat(articles.getString("type")).isEqualTo("EXTERNE");
+            assertThat(articles.get("dateExpiration")).as("un compte EXTERNE a une date de fin").isNotNull();
         }
 
         assertThat(db.getCollection("sites_clients").countDocuments(new Document("code", E2eStockSeed.CODE_SITE)))
