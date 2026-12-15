@@ -7,7 +7,7 @@ Branche `refonte/v3-1e-articles`, créée le 14/12/2026 dans les deux dépôts d
 
 Lignes F001 (article) et F023. Le plan a été validé le 14/12, avec les réponses et corrections du §1.
 
-> **Point d'arrêt atteint** (15/12/2026) : backend terminé, B1 à B8 commités, suite complète verte (§9). Restent B9 (jeu e2e `9105`, scripts du prestataire, annexe du basculement, `CLAUDE.md`) puis les écrans, après votre accord. Rien n'est fusionné ni poussé.
+> **Point d'arrêt validé le 15/12**, avec deux ajustements (§8). Backend terminé : B1 à B9 commités, suite complète verte (§9). Écrans F1 à F7 : §10. Rien n'est fusionné ni poussé.
 
 ## 0. Rappel de la conception (section 1e)
 
@@ -134,7 +134,9 @@ Mêmes règles qu'en 1d :
 | B5 | `11476b2` | Produit phyto lié à l'article (`0044`), `ProduitPhytoDto` ; désactivation |
 | B6 | `1762e73` | Unité de matériel liée à un article MATERIEL (`0045`) ; `prixAcquisition` sous `@Sensible(PRIX_ACHAT)` ; mise hors service motivée |
 | B7 | `f4de83b` | Magasins (`0046`) : `/api/stock/magasins`, `/api/referentiels/magasins` |
-| B8 | (ce commit) | « Cas à trancher » du catalogue (`/api/stock/catalogue/rapprochements`) ; index `0114` |
+| B8 | `7cca3c1` | « Cas à trancher » du catalogue (`/api/stock/catalogue/rapprochements`) ; index `0114` |
+| Ajustements | `836b7d1` | Cas `UNITE_A_CONFIRMER` pour les articles créés par la reprise phyto ; matériel désactivé = `REFORME` (§8) |
+| B9 | (ce commit) | Jeu e2e `9105` ; scripts `rapport-a-blanc-1e.js` et `controles-apres-1e.js` (`RapportABlanc1eScriptIT`) ; annexe 1e de `basculement-v3.md` ; `operationId` et tags sur les contrôleurs touchés ; `CLAUDE.md` ; écarts reportés dans la conception |
 
 **B8 en détail.**
 - Natures servies : `ARTICLE_FAMILLE` (type inconnu et reclassement proposé), `ARTICLE_LEGACY`, `ARTICLE_MP`, `ARTICLE_PHYTO`, `ARTICLE_MATERIEL`. Le reclassement n'a pas de nature à lui : c'est le motif `RECLASSEMENT_PROPOSE` de `ARTICLE_FAMILLE`.
@@ -159,7 +161,7 @@ Tous les jeux sont construits dans les tests (Testcontainers) ; aucun ne dépend
 | `0047` | `ReferentielArticleLectureIT` (B2) | droit porté sans baisser un niveau |
 | `0114` | `IndexesAttendusIT` (120 index), `DetecterDoublonsScriptTest` | 7 index : `articles` (`famille_actif`, `idsHistoriques`), `articleId_unique` de la matière première et du phyto (filtre partiel `$type: "string"`), `articleId` du matériel (simple : plusieurs unités par article), `magasins` (`code_unique`, `siteId`). Les 3 uniques sont ajoutés à `detecter-doublons.js` |
 
-Le rapport à blanc et les contrôles après, pour le prestataire, viennent en B9.
+**Scripts du prestataire (B9).** `ops/mongo/rapport-a-blanc-1e.js` rejoue en mémoire, dans l'ordre du basculement et sans rien écrire, les règles de `0039` à `0046` : un article créé par la `0043` est vu par la `0044`, comme au basculement. Il sort des comptages et des motifs, et deux références (`valeurStock` en FCFA, `soldeChimieMilliemes`). `ops/mongo/controles-apres-1e.js` vérifie l'état d'après : 5 lignes à 0, 11 lignes égales au rapport à blanc. `RapportABlanc1eScriptIT` joue les deux scripts par `mongosh` sur un jeu construit, joue les migrations entre les deux, et compare ligne par ligne au rapport de chaque migration ; le jeu exerce chaque règle (y compris le conflit créé par un article que la `0043` vient de créer). Sorties : `build/rapports-1e/`.
 
 ## 7. Contrats d'API modifiés (à annoncer au front)
 
@@ -184,18 +186,17 @@ Le rapport à blanc et les contrôles après, pour le prestataire, viennent en B
    Contrôle centralisé dans `LiensArticle.liensActifs`, appelé par `ProduitStockService.desactiver`. Un cas par lien dans `ReferentielArticleIT`, chacun ajouté avec son étape (un nouveau commit à chaque fois, B1 n'a pas été réécrit).
 2. **422 `ARTICLE_REQUIS`** ne porte que sur la modification de la fiche d'une unité de matériel (`PUT`) sans article. Affecter, déclarer une panne, maintenance et maintenance programmée restent possibles sur une unité sans article. Test : `MigrationMaterielArticlesIT.unite_sans_article_utilisable_mais_fiche_non_modifiable`, qui fait les quatre opérations puis le `PUT` refusé, puis le `PUT` accepté une fois un article MATERIEL fourni.
 
-**Autres points tranchés pendant le backend** (à valider) :
-- produit phyto : famille CONSOMMABLES seulement ; un article créé par la reprise reçoit l'unité L par défaut ;
-- matériel : pas de champ `actif`, la désactivation est la mise hors service (`HORS_SERVICE`, motif gardé) ;
-- matière première et phyto : `IGNORER` n'est pas admis (toute extension a un article) ; pour le parc non plus ;
-- l'index `code_unique` de la matière première est supprimé dans la `0043` (avant les liens, sinon les codes vidés se heurtaient) et non dans la `0114` ;
+**Points tranchés au point d'arrêt (15/12)** :
+- produit phyto : famille CONSOMMABLES seulement (accepté). L'unité L par défaut est acceptée, **avec un ajustement** : chaque article créé par la reprise phyto ouvre un cas **non bloquant** `UNITE_A_CONFIRMER` dans « Cas à trancher », rangé sous l'article (nature `ARTICLE_PHYTO`, collection `articles`, le produit phyto en candidat). La décision `CONFIRMER` (`cibleId` = unité) confirme ou corrige l'unité ; la correction est refusée (409) dès que l'article a un mouvement de stock, qui a copié l'unité. Test : `MigrationPhytoArticlesIT.unite_par_defaut_a_confirmer_ou_corriger` ;
+- matériel, **ajustement** : désactiver une unité ne la met plus `HORS_SERVICE` (qui signifie en panne) mais **`REFORME`** (nouvelle valeur, retrait du parc), avec les événements `REFORME` et `RETOUR_AU_PARC`. Une unité réformée est exclue de la liste par défaut (visible avec `statut=REFORME`), des alertes de maintenance, de l'affectation, de la panne et de la maintenance (409) ; un `PUT` ne la fait pas sortir de la réforme (seul `/reactiver`), et ne peut pas l'y mettre (400). Une unité en panne bloque toujours la désactivation de son article, une unité réformée non. Il n'existait côté serveur aucun calcul de disponibilité du parc : l'exclusion porte sur ces lectures. Tests : `MigrationMaterielArticlesIT.unite_reformee_hors_de_la_liste_des_alertes_et_des_operations`, `ReferentielArticleIT` ;
+- matière première, phyto et parc : `IGNORER` refusé (accepté) ;
+- l'index `code_unique` de la matière première est supprimé dans la `0043` (accepté) ;
 - les mouvements de solde chimie (`$inc`) incrémentent aussi `version` de la matière première ;
 - magasins : le code ne change pas après création ; la liste des types est lue à la date du jour.
 
 ## 9. Ce qui reste, commits et suite complète
 
 **Ce qui reste.**
-- B9 (après votre accord) : jeu e2e `9105`, scripts du prestataire (rapport à blanc 1e, contrôles après), annexe de `docs/exploitation/basculement-v3.md`, `CLAUDE.md`. Puis les écrans (Phase F).
 - `ProduitUtilise` des fiches d'intervention (texte libre, sans id) : lot 2.
 - Solde chimie `MatierePremiere.quantiteEnStock` : dette nommée de D8 (lot 3 ou 8).
 - Bascule des soldes sur `magasinId` et bons de transfert : lot 3.
@@ -213,3 +214,5 @@ Le rapport à blanc et les contrôles après, pour le prestataire, viennent en B
 | B6 | 1 267 | 0 |
 | B7 | 1 270 | 1 sans rapport (`DetecterDoublonsScriptTest`, lu pendant l'écriture des index de B8) |
 | B8 | 1 276 | 0 (un échec au premier passage, règle 3, corrigé avant le commit) |
+| Ajustements | 1 278 | 0 |
+| B9 | 1 279 | 0 |

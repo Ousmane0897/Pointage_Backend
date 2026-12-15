@@ -1,5 +1,6 @@
 package com.example.Pointage_Cleanic.controllers.terrain;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 import com.example.Pointage_Cleanic.Dto.terrain.AlerteDelaiPhyto;
@@ -22,6 +23,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 @PreAuthorize("@droits.peutUnParmi('terrain.*')")
+@Tag(name = "terrain")
 @RestController
 @RequestMapping("/api/terrain/phytosanitaire")
 @RequiredArgsConstructor
@@ -32,23 +34,27 @@ public class PhytosanitaireController {
     // ───────────────────────── Produits ─────────────────────────
 
     @GetMapping("/produits")
+    @Operation(operationId = "listerProduitsPhyto")
     public List<ProduitPhytoDto> listProduits() {
         return service.listProduits();
     }
 
     @GetMapping("/produits/{id}")
+    @Operation(operationId = "lireProduitPhyto")
     public ProduitPhytoDto getProduit(@PathVariable String id) {
         return service.getProduit(id);
     }
 
     @PreAuthorize("@droits.peut('terrain.phytosanitaire')")
     @PostMapping("/produits")
+    @Operation(operationId = "creerProduitPhyto")
     public ResponseEntity<ProduitPhytoDto> createProduit(@RequestBody ProduitPhytoDto produit) {
         return ResponseEntity.status(201).body(service.createProduit(produit));
     }
 
     @PreAuthorize("@droits.peut('terrain.phytosanitaire')")
     @PutMapping("/produits/{id}")
+    @Operation(operationId = "modifierProduitPhyto")
     public ProduitPhytoDto updateProduit(@PathVariable String id, @RequestBody ProduitPhytoDto produit) {
         return service.updateProduit(id, produit);
     }
@@ -71,6 +77,7 @@ public class PhytosanitaireController {
     // ───────────────────────── Applications ─────────────────────────
 
     @GetMapping("/applications")
+    @Operation(operationId = "listerApplicationsPhyto")
     public PageResponse<ApplicationPhyto> listApplications(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
@@ -85,6 +92,7 @@ public class PhytosanitaireController {
     }
 
     @GetMapping("/applications/periode")
+    @Operation(operationId = "listerApplicationsPhytoPeriode")
     public List<ApplicationPhyto> applicationsPeriode(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateDebut,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFin) {
@@ -92,35 +100,41 @@ public class PhytosanitaireController {
     }
 
     @GetMapping("/applications/{id}")
+    @Operation(operationId = "lireApplicationPhyto")
     public ApplicationPhyto getApplication(@PathVariable String id) {
         return service.getApplication(id);
     }
 
     @PreAuthorize("@droits.peut('terrain.phytosanitaire')")
     @PostMapping("/applications")
+    @Operation(operationId = "creerApplicationPhyto")
     public ResponseEntity<ApplicationPhyto> createApplication(@RequestBody ApplicationPhyto application) {
         return ResponseEntity.status(201).body(service.createApplication(application));
     }
 
     @PreAuthorize("@droits.peut('terrain.phytosanitaire')")
     @PutMapping("/applications/{id}")
+    @Operation(operationId = "modifierApplicationPhyto")
     public ApplicationPhyto updateApplication(@PathVariable String id, @RequestBody ApplicationPhyto application) {
         return service.updateApplication(id, application);
     }
 
     @PreAuthorize("@droits.peut('terrain.phytosanitaire')")
     @DeleteMapping("/applications/{id}")
+    @Operation(operationId = "supprimerApplicationPhyto")
     public ResponseEntity<Void> deleteApplication(@PathVariable String id) {
         service.deleteApplication(id);
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/alertes-delais")
+    @Operation(operationId = "alertesDelaisPhyto")
     public List<AlerteDelaiPhyto> alertesDelais() {
         return service.alertesDelais();
     }
 
     @GetMapping("/registre/pdf")
+    @Operation(operationId = "registrePhytoPdf")
     public ResponseEntity<byte[]> registrePdf(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateDebut,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFin) {

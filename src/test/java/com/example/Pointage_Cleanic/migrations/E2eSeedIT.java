@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Jeu de départ des essais de bout en bout (profil {@code e2e}, ChangeUnits 9101/9102/9103/9104) : créé sur
+ * Jeu de départ des essais de bout en bout (profil {@code e2e}, ChangeUnits 9101 à 9105) : créé sur
  * une base d'essai, refusé sur toute autre base, absent hors profil.
  */
 class E2eSeedIT {
@@ -134,12 +134,24 @@ class E2eSeedIT {
             assertThat(profilQualite).isNotNull();
             assertThat(qualite.getList("profilIds", Object.class)).extracting(String::valueOf)
                     .containsExactly(String.valueOf(profilQualite.get("_id")));
+            // 1e (9105) : articles libres, magasins de départ, cas du catalogue ouverts par les migrations
+            assertThat(executions(db, "9105-e2e-articles")).isEqualTo(1);
+            assertThat(db.getCollection("articles").countDocuments(new Document("_id", E2eArticlesSeed.ARTICLE_MATERIEL)
+                    .append("famille", "MATERIEL"))).isEqualTo(1);
+            assertThat(db.getCollection("magasins").countDocuments(new Document("code",
+                    new Document("$in", List.of("MAG-CENTRAL", "MAG-ATELIER"))))).isEqualTo(2);
+            assertThat(aTraiter(db, "ARTICLE_FAMILLE")).containsExactly("RECLASSEMENT_PROPOSE");
+            assertThat(aTraiter(db, "ARTICLE_MATERIEL")).containsExactly("MATERIEL_A_REGROUPER", "MATERIEL_A_REGROUPER");
+            assertThat(aTraiter(db, "ARTICLE_PHYTO")).containsExactly("UNITE_A_CONFIRMER");
+            assertThat(db.getCollection("articles").countDocuments(new Document("code", "PHY-" + E2eArticlesSeed.HOMOLOGATION_REPRISE)
+                    .append("unite", "L"))).isEqualTo(1);
         }
 
         assertThat(db.getCollection("sites_clients").countDocuments(new Document("code", E2eStockSeed.CODE_SITE)))
                 .isEqualTo(1);
         assertThat(db.getCollection("articles").countDocuments())
-                .isEqualTo(E2eStockSeed.ARTICLES.size());
+                .as("9102, plus les 4 articles de 9105 et celui que la reprise phyto crée")
+                .isEqualTo(E2eStockSeed.ARTICLES.size() + 5);
         Document sortie = db.getCollection("articles").find(new Document("code", "E2E-SORTIE")).first();
         Document solde = db.getCollection("stockv2_etats_stock")
                 .find(new Document("produitId", sortie.getObjectId("_id").toHexString())).first();

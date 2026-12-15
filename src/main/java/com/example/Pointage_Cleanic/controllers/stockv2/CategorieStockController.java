@@ -1,5 +1,6 @@
 package com.example.Pointage_Cleanic.controllers.stockv2;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.example.Pointage_Cleanic.Dto.stockv2.MotifPayload;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @PreAuthorize("@droits.peutUnParmi('stock.*')")
+@Tag(name = "stock")
 @RestController
 @RequestMapping("/api/stock/categories")
 @RequiredArgsConstructor
@@ -29,33 +31,39 @@ public class CategorieStockController {
     private final CategorieStockService service;
 
     @GetMapping("/racines")
+    @Operation(operationId = "listerCategoriesRacines")
     public ResponseEntity<List<CategorieStockDto>> racines() {
         return ResponseEntity.ok(service.racines());
     }
 
     @GetMapping("/enfants")
+    @Operation(operationId = "listerCategoriesEnfants")
     public ResponseEntity<List<CategorieStockDto>> enfants(@RequestParam String parentId) {
         return ResponseEntity.ok(service.enfants(parentId));
     }
 
     @GetMapping
+    @Operation(operationId = "listerCategoriesArticles")
     public ResponseEntity<List<CategorieStockDto>> liste() {
         return ResponseEntity.ok(service.liste());
     }
 
     @GetMapping("/{id}")
+    @Operation(operationId = "lireCategorieArticle")
     public ResponseEntity<CategorieStockDto> getById(@PathVariable String id) {
         return ResponseEntity.ok(service.getById(id));
     }
 
     @PreAuthorize("@droits.peut('stock.catalogue')")
     @PostMapping
+    @Operation(operationId = "creerCategorieArticle")
     public ResponseEntity<CategorieStockDto> create(@RequestBody CategoriePayload payload) {
         return ResponseEntity.ok(service.create(payload));
     }
 
     @PreAuthorize("@droits.peut('stock.catalogue')")
     @PutMapping("/{id}")
+    @Operation(operationId = "modifierCategorieArticle")
     public ResponseEntity<CategorieStockDto> update(@PathVariable String id, @RequestBody CategoriePayload payload) {
         return ResponseEntity.ok(service.update(id, payload));
     }

@@ -1,5 +1,6 @@
 package com.example.Pointage_Cleanic.controllers.productionchimie;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 import com.example.Pointage_Cleanic.Dto.productionchimie.FormatConditionnementDto;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @PreAuthorize("@droits.peutUnParmi('productionChimie.*')")
+@Tag(name = "production-chimie")
 @RestController
 @RequestMapping("/api/production-chimie/formats-conditionnement")
 @RequiredArgsConstructor
@@ -31,6 +33,7 @@ public class FormatsConditionnementController {
     private final FormatConditionnementService service;
 
     @GetMapping
+    @Operation(operationId = "listerFormatsConditionnement")
     public ResponseEntity<PageResponse<FormatConditionnementDto>> list(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
@@ -42,23 +45,27 @@ public class FormatsConditionnementController {
     }
 
     @GetMapping("/actifs")
+    @Operation(operationId = "listerFormatsConditionnementActifs")
     public ResponseEntity<List<FormatConditionnementDto>> listActifs() {
         return ResponseEntity.ok(service.listActifs());
     }
 
     @GetMapping("/{id}")
+    @Operation(operationId = "lireFormatConditionnement")
     public ResponseEntity<FormatConditionnementDto> getById(@PathVariable String id) {
         return ResponseEntity.ok(service.getById(id));
     }
 
     @PreAuthorize("@droits.peut('productionChimie.conditionnement')")
     @PostMapping
+    @Operation(operationId = "creerFormatConditionnement")
     public ResponseEntity<FormatConditionnementDto> create(@Valid @RequestBody FormatConditionnementDto dto) {
         return ResponseEntity.status(201).body(service.create(dto));
     }
 
     @PreAuthorize("@droits.peut('productionChimie.conditionnement')")
     @PutMapping("/{id}")
+    @Operation(operationId = "modifierFormatConditionnement")
     public ResponseEntity<FormatConditionnementDto> update(
             @PathVariable String id,
             @Valid @RequestBody FormatConditionnementDto dto

@@ -1,5 +1,6 @@
 package com.example.Pointage_Cleanic.controllers.stockv2;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 import com.example.Pointage_Cleanic.Dto.stockv2.MethodeValorisationPayload;
@@ -34,6 +35,7 @@ import java.io.IOException;
 import java.util.List;
 
 @PreAuthorize("@droits.peutUnParmi('stock.*')")
+@Tag(name = "stock")
 @RestController
 @RequestMapping("/api/stock/produits")
 @RequiredArgsConstructor
@@ -43,6 +45,7 @@ public class ProduitStockController {
     private final ObjectMapper objectMapper;
 
     @GetMapping
+    @Operation(operationId = "listerArticles")
     public ResponseEntity<PageResponse<ProduitDto>> list(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
@@ -57,17 +60,20 @@ public class ProduitStockController {
     }
 
     @GetMapping("/actifs")
+    @Operation(operationId = "listerArticlesActifs")
     public ResponseEntity<List<ProduitDto>> actifs() {
         return ResponseEntity.ok(service.listActifs());
     }
 
     @GetMapping("/{id}")
+    @Operation(operationId = "lireArticle")
     public ResponseEntity<ProduitDto> getById(@PathVariable String id) {
         return ResponseEntity.ok(service.getById(id));
     }
 
     @PreAuthorize("@droits.peut('stock.catalogue')")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(operationId = "creerArticle")
     public ResponseEntity<ProduitDto> create(
             @RequestPart("produit") String produitJson,
             @RequestPart(value = "photo", required = false) MultipartFile photo,
@@ -79,6 +85,7 @@ public class ProduitStockController {
 
     @PreAuthorize("@droits.peut('stock.catalogue')")
     @PutMapping(value = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(operationId = "modifierArticle")
     public ResponseEntity<ProduitDto> update(
             @PathVariable String id,
             @RequestPart("produit") String produitJson,
@@ -113,6 +120,7 @@ public class ProduitStockController {
 
     @PreAuthorize("@droits.peut('stock.coutUnitaire')")
     @PatchMapping("/{id}/valorisation")
+    @Operation(operationId = "definirMethodeValorisationArticle")
     public ResponseEntity<ProduitDto> definirMethodeValorisation(
             @PathVariable String id, @RequestBody MethodeValorisationPayload payload) {
         return ResponseEntity.ok(service.definirMethodeValorisation(id, payload.getMethodeValorisation()));
@@ -120,12 +128,14 @@ public class ProduitStockController {
 
     @PreAuthorize("@droits.peut('stock.coutUnitaire')")
     @PatchMapping("/{id}/prix-vente")
+    @Operation(operationId = "definirPrixVenteArticle")
     public ResponseEntity<ProduitDto> definirPrixVente(
             @PathVariable String id, @RequestBody PrixVentePayload payload) {
         return ResponseEntity.ok(service.definirPrixVente(id, payload.getPrixVente()));
     }
 
     @GetMapping("/{id}/photo")
+    @Operation(operationId = "photoArticle")
     public ResponseEntity<byte[]> photo(@PathVariable String id) {
         ProduitStock p = service.getPhoto(id);
         String mime = p.getPhotoMimeType() == null ? MediaType.IMAGE_JPEG_VALUE : p.getPhotoMimeType();
@@ -137,6 +147,7 @@ public class ProduitStockController {
     }
 
     @GetMapping("/{id}/fiche-technique")
+    @Operation(operationId = "ficheTechniqueArticle")
     public ResponseEntity<byte[]> ficheTechnique(@PathVariable String id) {
         ProduitStock p = service.getFicheTechnique(id);
         String mime = p.getFicheTechniqueMimeType() == null ? MediaType.APPLICATION_PDF_VALUE : p.getFicheTechniqueMimeType();
@@ -149,6 +160,7 @@ public class ProduitStockController {
 
     @PreAuthorize("@droits.peut('stock.catalogue')")
     @PostMapping("/bulk")
+    @Operation(operationId = "importerArticles")
     public ResponseEntity<ProduitBulkResponse> bulk(@RequestBody ProduitBulkRequest request) {
         ProduitBulkResponse response = service.importBulk(request);
         HttpStatus status = response.getFailed() == 0 ? HttpStatus.OK : HttpStatus.UNPROCESSABLE_ENTITY;
