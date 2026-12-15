@@ -120,6 +120,14 @@ class E2eSeedIT {
                     .append("formateurEmployeId", E2eConvergenceSeed.DOSSIER_FORMATRICE))).isEqualTo(1);
             assertThat(db.getCollection("sessions_formation").countDocuments(new Document("formationId", E2eConvergenceSeed.FORMATION))).isEqualTo(1);
             assertThat(db.getCollection("grilles_evaluation").countDocuments(new Document("actif", true))).isEqualTo(1);
+            // Correctifs e2e 1d-2 : grille versionnée, grille de contrôle chimie du lot à contrôler
+            assertThat(db.getCollection("grilles_evaluation").countDocuments(new Document("version", 0L))).isEqualTo(1);
+            assertThat(db.getCollection("production_chimie_grilles_controle")
+                    .countDocuments(new Document("produitNom", "Détergent essai").append("actif", true))).isEqualTo(1);
+            Document agent2 = db.getCollection("dossiers_employes").find(new Document("matricule", "E2E-A02")).first();
+            assertThat(agent2).isNotNull();
+            assertThat(agent2.keySet()).contains("numeroIdentification", "dateNaissance", "genre", "nationalite",
+                    "situationMatrimoniale", "dateEntree", "adresse");
             assertThat(db.getCollection("bulletins_paie").countDocuments(new Document("statut", "BROUILLON"))).isEqualTo(1);
             assertThat(db.getCollection("production_chimie_lots").countDocuments(new Document("statutControle", "EN_ATTENTE_CONTROLE"))).isEqualTo(1);
             assertThat(db.getCollection("terrain_materiel").countDocuments(new Document("_id", E2eConvergenceSeed.MATERIEL))).isEqualTo(1);
