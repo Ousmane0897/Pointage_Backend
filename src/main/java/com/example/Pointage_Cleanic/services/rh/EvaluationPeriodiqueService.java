@@ -54,6 +54,10 @@ public class EvaluationPeriodiqueService {
                 });
 
         GrilleEvaluation grille = resolveGrille(dto.getGrilleId());
+        if (!grille.isActif()) {
+            // Une grille désactivée reste lisible par les évaluations en cours, pas pour une nouvelle.
+            throw new IllegalArgumentException("La grille « " + grille.getTitre() + " » est désactivée : choisissez une grille active");
+        }
 
         EvaluationPeriodique entity = mapper.toEntity(dto);
         entity.setEmployeId(fiche.getId());

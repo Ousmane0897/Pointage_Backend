@@ -94,6 +94,10 @@ public class E2eReferentielsSeed {
                 .append("affectations", List.of(affectation(SITE_1, "Siège essai"))));
         inserer(fiche(DOSSIER_AGENT_2, "E2E-A02", "Fall", "Aminata", "Agent de propreté", "Exploitation")
                 .append("agentId", "9102").append("telephone", "+221770000002")
+                // Identité complète (correctifs e2e 1d-2) : le parcours du supérieur traverse l'assistant de la fiche.
+                .append("numeroIdentification", "2751199000202").append("dateNaissance", LocalDate.of(1993, 6, 2))
+                .append("genre", "FEMME").append("nationalite", "Sénégalaise").append("situationMatrimoniale", "MARIE")
+                .append("dateEntree", LocalDate.of(2021, 9, 1)).append("adresse", "Guédiawaye, Dakar")
                 .append("affectations", List.of(affectation(SITE_2, "Entrepôt essai"))));
         mongoTemplate.getCollection("terrain_affectations").insertMany(List.of(
                 affectationTerrain("e2e-aff-1", DOSSIER_AGENT_1, "E2E-A01", "Moussa Diop", SITE_1, "E2E-S1", "Siège essai", aujourdhui),
