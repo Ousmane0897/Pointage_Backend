@@ -94,6 +94,8 @@ public class E2eReferentielsSeed {
                 .append("affectations", List.of(affectation(SITE_1, "Siège essai"))));
         inserer(fiche(DOSSIER_AGENT_2, "E2E-A02", "Fall", "Aminata", "Agent de propreté", "Exploitation")
                 .append("agentId", "9102").append("telephone", "+221770000002")
+                // E-mail exigé par l'étape « Contacts » de l'assistant (pas par le serveur).
+                .append("email", "aminata.fall@e2e.pointic.test")
                 // Identité complète (correctifs e2e 1d-2) : le parcours du supérieur traverse l'assistant de la fiche.
                 .append("numeroIdentification", "2751199000202").append("dateNaissance", LocalDate.of(1993, 6, 2))
                 .append("genre", "FEMME").append("nationalite", "Sénégalaise").append("situationMatrimoniale", "MARIE")

@@ -85,3 +85,17 @@ Avant chaque « e2e à lancer », annoncer **le nombre total de parcours attendu
 | `npm run test:ci` (Jest) | 58 suites, 440 tests, 0 échec (dont 7 nouveaux : liste et formulaire des grilles) |
 | `ng build`, `npm run lint:modifies` | verts |
 | `npm run e2e` | **à lancer** : 45 parcours dans 23 fichiers sur `refonte/v3` après fusion (44 + `grilles-evaluation.spec.ts`) |
+
+## 6. Suite du 16/12 : « supérieur choisi par recherche » encore rouge
+
+Passage complet du 16/12 sur `refonte/v3-1e-articles` (suite backend verte) : échec de `convergence-identites.spec.ts:150` (délai de 60 s dans `waitForResponse`, aucun PUT), la boucle s'arrêtant à ce passage. Trois causes, toutes dans le jeu ou le parcours, corrigées sur `refonte/v3-1e-articles` :
+
+| Cause | Preuve | Correctif |
+|---|---|---|
+| Fiche `E2E-A02` sans e-mail : l'assistant exige l'e-mail à l'étape 3 « Contacts » (le serveur, non) ; le parcours restait bloqué sur « Veuillez remplir tous les champs obligatoires des contacts. » et le PUT ne partait jamais. Le correctif du 15/12 avait complété l'identité (étape 1), pas les contacts. | capture et instantané de page : « Étape 3 sur 5 — Contacts », « L'e-mail est obligatoire. » | e-mail ajouté dans `9103` ; `E2eSeedIT` vérifie aussi téléphone, e-mail, agentId ; le parcours contrôle « Étape n sur 5 » après chaque « Suivant » (échec immédiat, avec l'étape, au lieu de 60 s). |
+| Corps du PUT lu par `postDataBuffer()` : l'envoi est multipart et la partie JSON `dossier` est un Blob, que Chromium ne transmet pas à Playwright ; le parcours lisait `{}`. | trace : `postData` absent sur le PUT (200) | outil `capturerPartiesMultipart` / `partieMultipart` (`e2e/outils/outils.ts`) : la page note le texte des parties Blob au `FormData.append`. Même défaut, **silencieux**, dans le contrôle chimie de `convergence-qualite-materiel.spec.ts` (ses `not.toContain` portaient sur un corps vide et passaient toujours) : corrigé de la même façon, avec un contrôle positif (`lotId`). |
+| Course dans `choisirFiche` quand la fiche a déjà un supérieur (dès la 2ᵉ répétition) : le sélecteur réécrit le nom déjà choisi quand sa lecture par id revient ; arrivée après l'effacement, la saisie s'ajoutait derrière (« Ndeye SarrNdeye »). L'attente de réponse reconnaissait aussi cette lecture par id. | instantané de la répétition 2 | l'outil attend la recherche (`?q=`), vérifie la valeur du champ et recommence sinon (`toPass`). |
+
+Écran : pas d'utilisateur bloqué par ces défauts de parcours. Écart relevé, **non corrigé** (règle métier à trancher) : l'assistant et l'import Excel exigent un e-mail que le serveur n'exige pas ; une fiche sans e-mail (fiches anciennes, agents de terrain sans adresse) ne peut être modifiée à l'écran qu'en lui inventant une adresse.
+
+Vérifications (base remise à zéro à chaque lancement) : `E2eSeedIT` 4/0 ; `convergence-identites.spec.ts` + `convergence-qualite-materiel.spec.ts` : **9 passed** ; parcours du supérieur `--repeat-each=5` : **5 passed**. Le fichier entier en `--repeat-each=5` n'a pas de sens sur une seule base : plusieurs parcours consomment leur donnée (bulletin validé, évaluation créée pour la période) dès la 1ʳᵉ répétition.

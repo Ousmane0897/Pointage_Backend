@@ -127,7 +127,7 @@ class E2eSeedIT {
             Document agent2 = db.getCollection("dossiers_employes").find(new Document("matricule", "E2E-A02")).first();
             assertThat(agent2).isNotNull();
             assertThat(agent2.keySet()).contains("numeroIdentification", "dateNaissance", "genre", "nationalite",
-                    "situationMatrimoniale", "dateEntree", "adresse");
+                    "situationMatrimoniale", "dateEntree", "adresse", "telephone", "email", "agentId");
             assertThat(db.getCollection("bulletins_paie").countDocuments(new Document("statut", "BROUILLON"))).isEqualTo(1);
             assertThat(db.getCollection("production_chimie_lots").countDocuments(new Document("statutControle", "EN_ATTENTE_CONTROLE"))).isEqualTo(1);
             assertThat(db.getCollection("terrain_materiel").countDocuments(new Document("_id", E2eConvergenceSeed.MATERIEL))).isEqualTo(1);
