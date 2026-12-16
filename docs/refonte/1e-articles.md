@@ -7,7 +7,7 @@ Branche `refonte/v3-1e-articles`, créée le 14/12/2026 dans les deux dépôts d
 
 Lignes F001 (article) et F023. Le plan a été validé le 14/12, avec les réponses et corrections du §1.
 
-> **Point d'arrêt validé le 15/12**, avec deux ajustements (§8). Backend terminé : B1 à B9 commités, suite complète verte (§9). Écrans F1 à F7 commités (§10), avec les correctifs du 16/12. **Parcours e2e verts 3 fois d'affilée le 16/12 (57 passed chacun)**. Rien n'est fusionné ni poussé.
+> **Point d'arrêt validé le 15/12**, avec deux ajustements (§8). Backend terminé : B1 à B9 commités, suite complète verte (§9). Écrans F1 à F7 commités (§10), avec les correctifs du 16/12. **Parcours e2e verts 3 fois d'affilée le 16/12 (57 passed chacun)**. Fusion dans `refonte/v3` et push décidés le 16/12.
 
 ## 0. Rappel de la conception (section 1e)
 
@@ -218,6 +218,7 @@ Tous les jeux sont construits dans les tests (Testcontainers) ; aucun ne dépend
 | Ajustements | 1 278 | 0 |
 | B9 | 1 279 | 0 |
 | F7 (compte `articles@` du jeu 9105) | 1 279 | 0 (lancée par l'utilisateur ; assertions ajoutées dans `E2eSeedIT`, aucun test nouveau) |
+| Correctifs du 16/12 (e-mail de `E2E-A02`, compte INTERNE sans e-mail) | 1 287 | 0 (203 classes, 0 ignoré ; lancée par l'utilisateur, après la fusion des correctifs e2e de 1d-2) |
 
 ## 10. Phase F : écrans (front)
 
@@ -271,7 +272,9 @@ Aucun changement de contrat pendant la phase F : le front consomme ceux du §7 p
 | `npm run lint:modifies` | vert (202 fichiers touchés depuis `refonte/v3`, client généré exclu) |
 | `./gradlew test` (backend, avec le compte `articles@` et les correctifs du 16/12) | **1 287 tests, 0 échec, 0 ignoré** (203 classes, lancée par l'utilisateur le 16/12 ; 1 279 le 15/12) |
 
-**Rien n'est fusionné ni poussé.**
+Résumés réels des 3 passages e2e du 16/12 (lancés par l'utilisateur, l'un après l'autre, même code) : « 57 passed », « 57 passed », « 57 passed », sans échec, parcours ignoré ni instable. Total attendu annoncé avant le lancement : 57 parcours dans 27 fichiers (`npx playwright test --list`).
+
+Fusion `--no-ff` dans `refonte/v3` et push décidés par l'utilisateur le 16/12.
 
 ### 10.7 Écrans à retester (recette)
 

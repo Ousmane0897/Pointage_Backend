@@ -1,6 +1,6 @@
 # Correctifs e2e de 1d-2 (`refonte/v3-correctifs-e2e-1d2`)
 
-Sous-branche ouverte le 15/12/2026 depuis `refonte/v3` (backend `b3e13ab`, front `edfd5bf`), dans les deux dépôts. Plan accepté le 15/12, avec l'option (b) pour les grilles d'évaluation : gestion complète au lieu d'une lecture seule. Nouveaux commits uniquement : aucun `amend`, aucun `rebase`. **Rien n'est poussé.**
+Sous-branche ouverte le 15/12/2026 depuis `refonte/v3` (backend `b3e13ab`, front `edfd5bf`), dans les deux dépôts. Plan accepté le 15/12, avec l'option (b) pour les grilles d'évaluation : gestion complète au lieu d'une lecture seule. Nouveaux commits uniquement : aucun `amend`, aucun `rebase`. Poussée le 16/12, avec la fusion de 1e dans `refonte/v3` (§6.1).
 
 ### Résumé en 10 lignes
 
@@ -81,10 +81,10 @@ Avant chaque « e2e à lancer », annoncer **le nombre total de parcours attendu
 |---|---|
 | `GrillesEvaluationIT` (nouveau, chaîne de sécurité réelle) | 7/0 : droits LECTURE/SAISIE/VALIDATION, liste et recherche, règles, verrou optimiste, désactivation et réactivation, refus d'une grille désactivée pour une nouvelle évaluation, migration `0048` rejouable |
 | Tests ciblés | `E2eSeedIT` 4/0 (fiche `E2E-A02` complète, grille chimie, grille versionnée), `RoutesSuppressionIT` 1/0, `NiveauxExplicitesArchTest` 1/0, `SuppressionsInterditesArchTest` 2/0, `ContratOpenApiExportIT` 1/0, `EvaluationPeriodique*` 9/0 |
-| `./gradlew test` (suite complète) | **à lancer par l'utilisateur** |
+| `./gradlew test` (suite complète) | non lancée sur cette sous-branche seule : vérifiée à travers 1e (décision du 16/12, §6), **1 287 tests, 0 échec, 0 ignoré** sur `refonte/v3-1e-articles` |
 | `npm run test:ci` (Jest) | 58 suites, 440 tests, 0 échec (dont 7 nouveaux : liste et formulaire des grilles) |
 | `ng build`, `npm run lint:modifies` | verts |
-| `npm run e2e` | **à lancer** : 45 parcours dans 23 fichiers sur `refonte/v3` après fusion (44 + `grilles-evaluation.spec.ts`) |
+| `npm run e2e` | non lancé sur `refonte/v3` seule (45 parcours) : vérifié à travers 1e (décision du 16/12, §6), **3 passages d'affilée, 57 passed chacun** (57 parcours dans 27 fichiers, dont les 45 de cette sous-branche) |
 
 ## 6. Suite du 16/12 : « supérieur choisi par recherche » encore rouge
 
@@ -99,3 +99,14 @@ Passage complet du 16/12 sur `refonte/v3-1e-articles` (suite backend verte) : é
 Écran : pas d'utilisateur bloqué par ces défauts de parcours. Écart relevé : l'assistant et l'import Excel exigeaient un e-mail que le serveur n'exige pas ; une fiche sans e-mail (fiches anciennes, agents de terrain sans adresse) ne se modifiait à l'écran qu'en lui inventant une adresse. **Règle tranchée le 16/12** : e-mail facultatif partout (format contrôlé s'il est rempli), obligatoire seulement pour un compte INTERNE ; corrigé en 1e (`1e-articles.md` §4, écart 12, et §11).
 
 Vérifications (base remise à zéro à chaque lancement) : `E2eSeedIT` 4/0 ; `convergence-identites.spec.ts` + `convergence-qualite-materiel.spec.ts` : **9 passed** ; parcours du supérieur `--repeat-each=5` : **5 passed**. Le fichier entier en `--repeat-each=5` n'a pas de sens sur une seule base : plusieurs parcours consomment leur donnée (bulletin validé, évaluation créée pour la période) dès la 1ʳᵉ répétition.
+
+### 6.1 Résultat final (16/12)
+
+Décision du 16/12 : pas de report des correctifs du §6 sur `refonte/v3` par cette sous-branche ; la fusion de 1e dans `refonte/v3` les y apporte, et seule `refonte/v3-1e-articles` est vérifiée.
+
+| Mesure, sur `refonte/v3-1e-articles` | Résumé réel |
+|---|---|
+| `./gradlew test` (lancée par l'utilisateur) | 1 287 tests, 0 échec, 0 erreur, 0 ignoré (203 classes) |
+| `npm run e2e`, 3 passages d'affilée (lancés par l'utilisateur) | « 57 passed » ×3, sans échec, parcours ignoré ni instable (total annoncé : 57 parcours dans 27 fichiers) |
+
+Les 4 parcours de 1d-2 du §1 (besoin de formation, supérieur choisi par recherche, contrôle chimie, évaluation) passent dans ces trois passages. Fusion `--no-ff` de 1e dans `refonte/v3` et push de `refonte/v3`, `refonte/v3-1e-articles` et `refonte/v3-correctifs-e2e-1d2` décidés le 16/12.
