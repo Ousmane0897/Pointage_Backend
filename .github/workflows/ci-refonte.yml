@@ -35,15 +35,28 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      # Par défaut, setup-gradle n'écrit le cache que sur la branche par défaut (main), où ce
+      # workflow ne tourne pas : chaque exécution retéléchargeait Gradle et toutes les dépendances
+      # (429 de Maven Central le 16/12, trois CI en parallèle). Le cache est donc écrit sur
+      # refonte/v3 et ses sous-branches (GitHub ne laisse une branche lire que son propre cache et
+      # celui de main ; une PR lit aussi celui de sa branche cible), jamais par une PR.
       - name: Gradle (cache)
         uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
 
       # MongoDB : conteneur mongo:7.0 en replica set démarré par Testcontainers (MongoTestContainer),
       # comme sur le poste. Aucun service Mongo n'est nécessaire.
+      # Réessais réseau de Gradle (Gradle 8.13 réessaie déjà sur 408, 429, 5xx et coupures, mais
+      # 3 essais avec 1 s puis 2 s de pause) : 6 essais, pause de 5 s doublée à chaque fois
+      # (5, 10, 20, 40, 80 s, soit 155 s au plus par fichier). Passés en -D, ils valent aussi
+      # pour le démon que Gradle lance pour ce build.
       - name: Tests
         run: |
           chmod +x gradlew
-          ./gradlew test --no-daemon
+          ./gradlew test --no-daemon \
+            -Dorg.gradle.internal.network.retry.max.attempts=6 \
+            -Dorg.gradle.internal.network.retry.initial.backOff=5000
 
       - name: Rapport de tests
         if: failure()

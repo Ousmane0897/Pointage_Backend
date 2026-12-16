@@ -127,6 +127,11 @@ D'où trois écarts avec la demande (« bootRun », « ng serve ») :
      - ⚠ Monter seulement `junit-jupiter` et `mongodb` ne suffit pas : le BOM Spring Boot 3.3.6 laisse le noyau `org.testcontainers:testcontainers` (transitif) en 1.19.8. Contrôle : `./gradlew dependencyInsight --configuration testRuntimeClasspath --dependency org.testcontainers:testcontainers`.
      - Suite locale avec 1.21.4 : 1 111 tests, 0 échec.
 - Les e2e restent locaux.
+- **Durcissement du 16/12 (backend)**. Le push de `refonte/v3`, `refonte/v3-1e-articles` et `refonte/v3-correctifs-e2e-1d2` a lancé trois CI en même temps. L'une a échoué en 21 s, avant toute compilation : Maven Central répondait 429 « Too Many Requests ». Elle est passée à la relance. Deux causes dans `ci-refonte.yml` :
+  - **pas de cache des dépendances**. `setup-gradle` n'écrit le cache que sur la branche par défaut (`main`), où ce workflow ne tourne pas, donc chaque exécution retéléchargeait tout. Correctif : `cache-read-only` vaut `true` seulement pour une PR, et le cache est écrit sur `refonte/v3` et ses sous-branches. GitHub ne laisse une branche lire que son propre cache et celui de `main`, et une PR lit aussi celui de sa branche cible : la première exécution d'une nouvelle sous-branche télécharge donc encore tout ;
+  - **réessais trop courts**. Gradle 8.13 réessaie déjà sur 408, 429, 5xx et les coupures réseau, mais seulement 3 fois, avec 1 s puis 2 s de pause (vérifié dans `NetworkOperationBackOffAndRetry` et `NetworkingIssueVerifier`). Correctif : `-Dorg.gradle.internal.network.retry.max.attempts=6` et `-Dorg.gradle.internal.network.retry.initial.backOff=5000`, soit des pauses de 5, 10, 20, 40 et 80 s (155 s au plus par fichier).
+
+  Le front n'est pas touché : `setup-node` avec `cache: npm` écrit déjà son cache sur toutes les branches.
 
 ## 4. gitleaks
 
