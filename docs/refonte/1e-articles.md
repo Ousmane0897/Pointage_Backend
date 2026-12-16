@@ -238,6 +238,8 @@ Tous les jeux sont construits dans les tests (Testcontainers) ; aucun ne dépend
 - **Labels englobants** : le script de liaison des labels avait donné un `for` à des labels qui contenaient déjà leur champ (formulation, matière première) ; corrigé avant le commit de F3.
 - **jsdom** : `Blob.text()` absent sous Jest, lecture par `FileReader` dans le test de l'export.
 
+- **16/12, parcours instable** `referentiel-article.spec.ts` (« un article encore en stock ne se désactive pas ») : clic « Désactiver » perdu pendant le rechargement de la liste après la recherche (squelette `@if (loading)`), fenêtre jamais ouverte, délai de 60 s. `desactiverAvecMotif` reclique jusqu'à l'ouverture, relit le motif et attend la confirmation active (aussi pour magasins et matériel) ; la recherche est attendue avant le clic. Vérifié : parcours seul `--repeat-each=10` 10 passed ; les 3 fichiers concernés 9 passed. Front `refonte/v3-1e-articles`.
+
 ### 10.3 Parcours e2e
 
 | Fichier | Vérifie |
