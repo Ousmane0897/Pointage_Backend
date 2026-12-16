@@ -13,7 +13,6 @@ import com.example.Pointage_Cleanic.Enum.stockv2.StatutInventaire;
 import com.example.Pointage_Cleanic.Enum.stockv2.StatutBon;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeDestinataire;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeEntree;
-import com.example.Pointage_Cleanic.Enum.stockv2.TypeProduit;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeSortie;
 import com.example.Pointage_Cleanic.Enum.stockv2.UniteStock;
 import com.example.Pointage_Cleanic.config.AuthentificationTest;
@@ -109,7 +108,7 @@ class ValidationEchecMiParcoursIT extends MongoTestContainer {
 
     private String produit(String code) {
         return produitRepository.save(ProduitStock.builder()
-                .code(code).libelle("Produit " + code).typeProduit(TypeProduit.CONSOMMABLE)
+                .code(code).libelle("Produit " + code).famille("CONSOMMABLES")
                 .unite(UniteStock.PIECE).seuilAlerte(1).prixUnitaire(1000L)
                 .methodeValorisation(MethodeValorisation.CUMP).actif(true).build()).getId();
     }

@@ -13,6 +13,7 @@ import org.mapstruct.NullValuePropertyMappingStrategy;
 public interface ProduitStockMapper {
 
     @Mapping(target = "categorieLibelle", ignore = true)
+    @Mapping(target = "familleLibelle", ignore = true)
     @Mapping(target = "quantiteTotale", ignore = true)
     @Mapping(target = "photoUrl", source = "entity", qualifiedByName = "photoUrl")
     @Mapping(target = "ficheTechniqueUrl", source = "entity", qualifiedByName = "ficheUrl")
@@ -31,6 +32,13 @@ public interface ProduitStockMapper {
     @Mapping(target = "methodeValorisation", ignore = true)
     @Mapping(target = "prixVente", ignore = true)
     // Verrou optimiste (1a) : géré par Spring Data, jamais fourni par le client.
+    // 1e : écrits par le serveur seulement (désactivation motivée, reprise, audit).
+    @Mapping(target = "actif", ignore = true)
+    @Mapping(target = "motifDesactivation", ignore = true)
+    @Mapping(target = "typeProduitOrigine", ignore = true)
+    @Mapping(target = "idsHistoriques", ignore = true)
+    @Mapping(target = "creePar", ignore = true)
+    @Mapping(target = "modifiePar", ignore = true)
     @Mapping(target = "version", ignore = true)
     ProduitStock toEntity(ProduitDto dto);
 
@@ -49,6 +57,13 @@ public interface ProduitStockMapper {
     @Mapping(target = "methodeValorisation", ignore = true)
     @Mapping(target = "prixVente", ignore = true)
     // Verrou optimiste (1a) : géré par Spring Data, jamais fourni par le client.
+    // 1e : écrits par le serveur seulement (désactivation motivée, reprise, audit).
+    @Mapping(target = "actif", ignore = true)
+    @Mapping(target = "motifDesactivation", ignore = true)
+    @Mapping(target = "typeProduitOrigine", ignore = true)
+    @Mapping(target = "idsHistoriques", ignore = true)
+    @Mapping(target = "creePar", ignore = true)
+    @Mapping(target = "modifiePar", ignore = true)
     @Mapping(target = "version", ignore = true)
     void updateEntityFromDto(ProduitDto dto, @MappingTarget ProduitStock entity);
 

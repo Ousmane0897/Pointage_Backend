@@ -67,7 +67,7 @@ public class MargesService {
                     .produitId(p.getId())
                     .produitCode(p.getCode())
                     .produitLibelle(p.getLibelle())
-                    .typeProduit(p.getTypeProduit())
+                    .famille(p.getFamille())
                     .categorieLibelle(p.getCategorieId() == null ? null : categories.get(p.getCategorieId()))
                     .prixVente(prixVente)
                     .coutRevient(coutRevient)

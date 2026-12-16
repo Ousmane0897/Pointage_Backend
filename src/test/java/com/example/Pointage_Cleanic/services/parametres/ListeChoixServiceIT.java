@@ -33,6 +33,16 @@ class ListeChoixServiceIT extends SecuriteITBase {
     @Autowired private ListeChoixService service;
     @Autowired private ListesChoixInitialesMigration initiales;
 
+    /**
+     * Les listes de départ (0023) servent aux autres tests (familles d'articles, 1e) : on les
+     * remet après chaque test, la base Testcontainers étant partagée.
+     */
+    @org.junit.jupiter.api.AfterEach
+    void remettreListesDeDepart() {
+        mongoTemplate.remove(new Query(), ElementListe.class);
+        initiales.executer();
+    }
+
     @BeforeEach
     void vider() {
         mongoTemplate.remove(new Query(), ElementListe.class);

@@ -12,4 +12,6 @@ public interface ProduitStockRepository extends MongoRepository<ProduitStock, St
     List<ProduitStock> findByActifTrue();
     List<ProduitStock> findByCategorieId(String categorieId);
     long countByCategorieId(String categorieId);
+
+    long countByCategorieIdAndActifTrue(String categorieId);
 }

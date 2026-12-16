@@ -9,5 +9,31 @@ public enum NatureRapprochement {
     /** Deux fiches du Personnel qui semblent désigner la même personne (migration 0031). */
     DOUBLON_FICHE,
     /** Libellé de site d'une affectation RH sans site unique (migration 0030). */
-    SITE_LIBELLE
+    SITE_LIBELLE,
+    /**
+     * Famille d'un article à poser ou à revoir (migration 0040, lot 1 / 1e) : type inconnu, ou
+     * reclassement proposé vers les emballages ou le matériel. Écran « Cas à trancher » du catalogue.
+     */
+    ARTICLE_FAMILLE,
+    /**
+     * Produit de l'ancien catalogue ({@code produits}) sans article unique (migration 0041, lot 1 /
+     * 1e) : orphelin ou ambigu. Écran « Cas à trancher » du catalogue.
+     */
+    ARTICLE_LEGACY,
+    /**
+     * Matière première sans article (migration 0043, lot 1 / 1e) : unité divergente, conflit de code
+     * ou plusieurs articles candidats. Écran « Cas à trancher » du catalogue.
+     */
+    ARTICLE_MP,
+    /**
+     * Produit phytosanitaire sans article (migration 0044, lot 1 / 1e) : conflit de code ou plusieurs
+     * articles candidats. Écran « Cas à trancher » du catalogue.
+     */
+    ARTICLE_PHYTO,
+    /**
+     * Groupe d'unités du parc matériel (même type, même nom normalisé) à rattacher à un article
+     * (migration 0045, lot 1 / 1e) : rien n'est automatique ; CREER un article pour le groupe ou LIER
+     * à un article MATERIEL. Écran « Cas à trancher » du catalogue.
+     */
+    ARTICLE_MATERIEL
 }

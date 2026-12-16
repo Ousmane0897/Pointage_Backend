@@ -7,7 +7,6 @@ import com.example.Pointage_Cleanic.Dto.stockv2.DestinatairePayload;
 import com.example.Pointage_Cleanic.Dto.stockv2.LignePayload;
 import com.example.Pointage_Cleanic.Dto.stockv2.LigneRapportDto;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeDestinataire;
-import com.example.Pointage_Cleanic.Enum.stockv2.TypeProduit;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeRapportConsommation;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeSortie;
 import com.example.Pointage_Cleanic.Enum.stockv2.UniteStock;
@@ -63,7 +62,7 @@ class BonSortieSiteHorsReferentielIT extends MongoTestContainer {
 
         mongoTemplate.save(SiteClient.builder().id(SITE_A).code("A").nom("Dakar Plateau").ville("Dakar").actif(true).build());
         produitId = produitRepository.save(ProduitStock.builder()
-                .code("P1").libelle("Savon").typeProduit(TypeProduit.CONSOMMABLE)
+                .code("P1").libelle("Savon").famille("CONSOMMABLES")
                 .unite(UniteStock.PIECE).seuilAlerte(5).prixUnitaire(1000L).actif(true).build()).getId();
         mongoTemplate.save(StockParSite.builder().produitId(produitId).siteId(ENTREPOT).quantite(100).build());
         AuthentificationTest.connecterSuperAdmin(mongoTemplate);

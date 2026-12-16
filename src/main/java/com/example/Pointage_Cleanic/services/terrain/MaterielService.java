@@ -8,6 +8,10 @@ import com.example.Pointage_Cleanic.Enum.terrain.TypeMateriel;
 import com.example.Pointage_Cleanic.entities.terrain.EvenementMateriel;
 import com.example.Pointage_Cleanic.entities.terrain.MaintenanceProgrammee;
 import com.example.Pointage_Cleanic.entities.terrain.Materiel;
+import com.example.Pointage_Cleanic.entities.stockv2.ProduitStock;
+import com.example.Pointage_Cleanic.exception.ReferentielArticleException;
+import com.example.Pointage_Cleanic.services.referentiels.ReferentielArticleLecture;
+import com.example.Pointage_Cleanic.security.masquage.ProtectionChampsSensibles;
 import com.example.Pointage_Cleanic.entities.terrain.SiteClient;
 import com.example.Pointage_Cleanic.exception.ResourceNotFoundException;
 import com.example.Pointage_Cleanic.exception.TerrainConflitException;
@@ -38,12 +42,17 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class MaterielService {
 
+    public static final String FAMILLE_MATERIEL = ReferentielArticleLecture.FAMILLE_MATERIEL;
+    static final int MOTIF_MINIMUM = 10;
+
     private final MaterielRepository repository;
     private final EvenementMaterielRepository evenementRepository;
     private final MaintenanceProgrammeeRepository maintenanceRepository;
     private final MongoTemplate mongoTemplate;
     private final SiteClientService siteService;
     private final ReferentielEmployeLecture referentielEmploye;
+    private final ReferentielArticleLecture articles;
+    private final ProtectionChampsSensibles protection;
 
     // ───────────────────────── CRUD ─────────────────────────
 
@@ -60,7 +69,12 @@ public class MaterielService {
             ));
         }
         if (type != null) query.addCriteria(Criteria.where("type").is(type));
-        if (statut != null) query.addCriteria(Criteria.where("statut").is(statut));
+        if (statut != null) {
+            query.addCriteria(Criteria.where("statut").is(statut));
+        } else {
+            // les unités réformées n'apparaissent que sur demande (statut=REFORME)
+            query.addCriteria(Criteria.where("statut").ne(StatutMateriel.REFORME));
+        }
         if (siteAffecteId != null && !siteAffecteId.isBlank())
             query.addCriteria(Criteria.where("siteAffecteId").is(siteAffecteId));
 
@@ -75,11 +89,16 @@ public class MaterielService {
 
     public Materiel create(Materiel materiel) {
         materiel.setId(null);
+        controlerArticle(materiel.getArticleId());
+        protection.proteger(materiel, null);
         if (materiel.getCode() != null && repository.existsByCode(materiel.getCode())) {
             throw new TerrainConflitException("Code matériel déjà utilisé : " + materiel.getCode());
         }
         if (materiel.getStatut() == null) {
             materiel.setStatut(StatutMateriel.EN_SERVICE);
+        }
+        if (materiel.getStatut() == StatutMateriel.REFORME) {
+            throw new IllegalArgumentException("Une unité ne se crée pas réformée");
         }
         LocalDateTime now = LocalDateTime.now();
         materiel.setCreatedAt(now);
@@ -87,8 +106,33 @@ public class MaterielService {
         return repository.save(materiel);
     }
 
+    /**
+     * Modification de la fiche. Une unité ancienne sans article ne se modifie plus tant qu'aucun
+     * article n'est donné (422 {@code ARTICLE_REQUIS}, écart E1 corrigé le 14/12) ; les opérations
+     * courantes (affecter, panne, maintenance) restent possibles. Le statut et le motif de mise hors
+     * service ne changent que par les routes dédiées.
+     */
     public Materiel update(String id, Materiel patch) {
         Materiel entity = loadOrThrow(id);
+        if (patch.getArticleId() == null || patch.getArticleId().isBlank()) {
+            if (entity.getArticleId() == null) {
+                throw ReferentielArticleException.articleRequis("L'unité " + entity.getCode()
+                        + " n'a pas encore d'article : choisissez l'article du catalogue (famille matériel)"
+                        + " avant de modifier sa fiche.");
+            }
+            patch.setArticleId(entity.getArticleId());
+        } else if (!patch.getArticleId().equals(entity.getArticleId())) {
+            controlerArticle(patch.getArticleId());
+        }
+        protection.proteger(patch, entity);
+        patch.setMotifDesactivation(entity.getMotifDesactivation());
+        if (entity.getStatut() == StatutMateriel.REFORME) {
+            patch.setStatut(StatutMateriel.REFORME); // ne sort de la réforme que par /reactiver
+        } else if (patch.getStatut() == StatutMateriel.REFORME) {
+            throw new IllegalArgumentException("Le retrait du parc se fait par /desactiver, avec un motif");
+        } else if (patch.getStatut() == null) {
+            patch.setStatut(entity.getStatut());
+        }
         if (patch.getCode() != null && !patch.getCode().equals(entity.getCode())
                 && repository.existsByCode(patch.getCode())) {
             throw new TerrainConflitException("Code matériel déjà utilisé : " + patch.getCode());
@@ -99,14 +143,71 @@ public class MaterielService {
         return repository.save(patch);
     }
 
-    public void delete(String id) {
-        repository.delete(loadOrThrow(id));
+    /** Article d'une unité : connu et actif (400 sinon), de famille MATERIEL (400). */
+    void controlerArticle(String articleId) {
+        ProduitStock article = articles.charger(articleId);
+        if (!article.isActif()) {
+            throw new IllegalArgumentException("Article inactif : " + article.getCode());
+        }
+        if (!FAMILLE_MATERIEL.equals(article.getFamille())) {
+            throw new IllegalArgumentException("L'article " + article.getCode()
+                    + " n'est pas du matériel (famille " + article.getFamille() + ")");
+        }
+    }
+
+    /**
+     * Une unité ne se supprime pas (lot 1 / 1e, D4) : elle est retirée du parc ({@code REFORME},
+     * distinct de {@code HORS_SERVICE} qui signifie en panne, ajustement du 15/12), avec un motif
+     * d'au moins {@value #MOTIF_MINIMUM} caractères ; son historique reste et reçoit un événement
+     * {@code REFORME}. Sans effet si déjà réformée.
+     */
+    public Materiel desactiver(String id, String motif) {
+        String m = motif == null ? "" : motif.strip();
+        if (m.length() < MOTIF_MINIMUM) {
+            throw new IllegalArgumentException("Motif obligatoire (au moins " + MOTIF_MINIMUM + " caractères)");
+        }
+        Materiel materiel = loadOrThrow(id);
+        if (materiel.getStatut() == StatutMateriel.REFORME) {
+            return materiel;
+        }
+        materiel.setStatut(StatutMateriel.REFORME);
+        materiel.setMotifDesactivation(m);
+        materiel.setUpdatedAt(LocalDateTime.now());
+        evenement(id, TypeEvenementMateriel.REFORME, m);
+        return repository.save(materiel);
+    }
+
+    /** Remet une unité réformée dans le parc, en service. */
+    public Materiel reactiver(String id) {
+        Materiel materiel = loadOrThrow(id);
+        if (materiel.getStatut() != StatutMateriel.REFORME) {
+            return materiel;
+        }
+        materiel.setStatut(StatutMateriel.EN_SERVICE);
+        materiel.setMotifDesactivation(null);
+        materiel.setUpdatedAt(LocalDateTime.now());
+        evenement(id, TypeEvenementMateriel.RETOUR_AU_PARC, "Retour au parc");
+        return repository.save(materiel);
+    }
+
+    private void evenement(String materielId, TypeEvenementMateriel type, String description) {
+        evenementRepository.save(EvenementMateriel.builder().materielId(materielId).type(type)
+                .date(LocalDateTime.now()).description(description).createdAt(LocalDateTime.now()).build());
+    }
+
+    /** Une unité réformée n'est plus affectée, déclarée en panne ni maintenue (409). */
+    private static void exigerDansLeParc(Materiel materiel) {
+        if (materiel.getStatut() == StatutMateriel.REFORME) {
+            throw new TerrainConflitException("L'unité " + materiel.getCode()
+                    + " est réformée (retirée du parc) : remettez-la dans le parc d'abord.");
+        }
     }
 
     // ───────────────────────── Événements ─────────────────────────
 
     public Materiel affecter(String materielId, String siteId, String commentaire) {
         Materiel materiel = loadOrThrow(materielId);
+        exigerDansLeParc(materiel);
         SiteClient site = siteService.loadOrThrow(siteId);
         String siteAvant = materiel.getSiteAffecteId();
 
@@ -133,6 +234,7 @@ public class MaterielService {
 
     public EvenementMateriel panne(String materielId, String description) {
         Materiel materiel = loadOrThrow(materielId);
+        exigerDansLeParc(materiel);
         materiel.setStatut(StatutMateriel.EN_PANNE);
         materiel.setUpdatedAt(LocalDateTime.now());
         repository.save(materiel);
@@ -149,6 +251,7 @@ public class MaterielService {
 
     public EvenementMateriel maintenance(String materielId, EvenementMateriel evenement) {
         Materiel materiel = loadOrThrow(materielId);
+        exigerDansLeParc(materiel);
 
         evenement.setId(null);
         evenement.setMaterielId(materielId);
@@ -183,8 +286,10 @@ public class MaterielService {
     public MaintenanceProgrammee creerMaintenance(MaintenanceProgrammee maintenance) {
         maintenance.setId(null);
         if (maintenance.getMaterielId() != null) {
-            repository.findById(maintenance.getMaterielId())
-                    .ifPresent(m -> maintenance.setMaterielNom(m.getNom()));
+            repository.findById(maintenance.getMaterielId()).ifPresent(m -> {
+                exigerDansLeParc(m);
+                maintenance.setMaterielNom(m.getNom());
+            });
         }
         Optional<DossierEmploye> technicien = technicien(maintenance.getTechnicienEmployeId());
         maintenance.setTechnicienEmployeId(technicien.map(DossierEmploye::getId).orElse(null));
@@ -207,7 +312,7 @@ public class MaterielService {
         LocalDate today = LocalDate.now();
         List<AlerteMaintenance> alertes = new ArrayList<>();
         for (Materiel m : repository.findAll()) {
-            if (m.getProchaineMaintenance() == null) continue;
+            if (m.getProchaineMaintenance() == null || m.getStatut() == StatutMateriel.REFORME) continue;
             long joursRestants = ChronoUnit.DAYS.between(today, m.getProchaineMaintenance());
             if (joursRestants > 30) continue;
 

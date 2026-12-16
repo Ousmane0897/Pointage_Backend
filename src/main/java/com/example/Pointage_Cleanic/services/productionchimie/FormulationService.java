@@ -15,7 +15,6 @@ import com.example.Pointage_Cleanic.exception.EntiteReferenceeException;
 import com.example.Pointage_Cleanic.exception.FormulationInvalideException;
 import com.example.Pointage_Cleanic.exception.ResourceNotFoundException;
 import com.example.Pointage_Cleanic.repositories.productionchimie.FormulationRepository;
-import com.example.Pointage_Cleanic.repositories.productionchimie.MatierePremiereRepository;
 import com.example.Pointage_Cleanic.util.PageResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,12 +32,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 
 @Slf4j
 @Service
@@ -51,7 +48,7 @@ public class FormulationService {
     private final FormulationMapper mapper;
     private final MongoTemplate mongoTemplate;
     private final FormulationCalculService calculService;
-    private final MatierePremiereRepository matiereRepository;
+    private final MatierePremiereService matieres;
     private final ParametresProductionChimieService parametresService;
 
     public PageResponse<FicheFormulationDto> list(int page, int size, String q, StatutFormulation statut) {
@@ -74,11 +71,11 @@ public class FormulationService {
         List<FicheFormulation> results = mongoTemplate.find(query, FicheFormulation.class);
         Query countQuery = Query.of(query).limit(-1).skip(-1);
         long total = mongoTemplate.count(countQuery, FicheFormulation.class);
-        return new PageResponse<>(results.stream().map(this::toDtoAvecSynthese).toList(), total);
+        return new PageResponse<>(toDtos(results), total);
     }
 
     public List<FicheFormulationDto> listValidees() {
-        return repository.findByStatut(StatutFormulation.VALIDEE).stream().map(this::toDtoAvecSynthese).toList();
+        return toDtos(repository.findByStatut(StatutFormulation.VALIDEE));
     }
 
     public FicheFormulationDto getById(String id) {
@@ -97,6 +94,7 @@ public class FormulationService {
         validerLignesComplement(dto.getIngredients());
         FicheFormulation entity = mapper.toEntity(dto);
         normaliserLignesComplement(entity);
+        poserNoms(entity.getIngredients());
         entity.setId(null);
         entity.setVersionCourante(1);
         entity.setVersions(new ArrayList<>());
@@ -128,6 +126,7 @@ public class FormulationService {
 
         mapper.updateEntityFromDto(dto, entity);
         normaliserLignesComplement(entity);
+        poserNoms(entity.getIngredients());
 
         entity.setVersionCourante(entity.getVersionCourante() + 1);
         entity.setUpdatedAt(LocalDateTime.now());
@@ -169,6 +168,7 @@ public class FormulationService {
         entity.getVersions().add(snapshot);
 
         entity.setIngredients(copyIngredients(cible.getIngredients()));
+        poserNoms(entity.getIngredients());
         entity.setEtapes(copyEtapes(cible.getEtapes()));
         entity.setDureePeremptionJours(cible.getDureePeremptionJours());
 
@@ -312,31 +312,52 @@ public class FormulationService {
 
     /** Mappe l'entité en DTO et y attache la synthèse dérivée (MA, eau qsp, contrôle du total). Jamais persistée. */
     private FicheFormulationDto toDtoAvecSynthese(FicheFormulation entity) {
-        FicheFormulationDto dto = mapper.toDto(entity);
-        Map<String, MatierePremiere> mpById = chargerMatieres(entity.getIngredients());
-        dto.setSynthese(calculService.calculer(
-                entity.getIngredients(), entity.getQuantiteRef(), mpById, toleranceA(entity)));
-        return dto;
+        return toDtos(List.of(entity)).get(0);
     }
 
-    private Map<String, MatierePremiere> chargerMatieres(List<IngredientFormulation> ingredients) {
-        if (ingredients == null || ingredients.isEmpty()) {
-            return Map.of();
-        }
-        Set<String> ids = new LinkedHashSet<>();
-        for (IngredientFormulation ing : ingredients) {
-            if (ing.getMatierePremiereId() != null) {
-                ids.add(ing.getMatierePremiereId());
+    /**
+     * Fiches en DTO, avec la synthèse et l'article de chaque ingrédient (code, libellé, unité) :
+     * matières premières et articles lus en lot, deux requêtes pour toute la liste (E7).
+     */
+    private List<FicheFormulationDto> toDtos(List<FicheFormulation> fiches) {
+        Map<String, MatierePremiere> mpById = matieres.parIds(fiches.stream()
+                .flatMap(f -> f.getIngredients() == null ? java.util.stream.Stream.empty() : f.getIngredients().stream())
+                .map(IngredientFormulation::getMatierePremiereId).toList());
+        List<FicheFormulationDto> dtos = new ArrayList<>(fiches.size());
+        for (FicheFormulation entity : fiches) {
+            if (entity.getIngredients() != null) {
+                entity.getIngredients().forEach(i -> poserArticle(i,
+                        i.getMatierePremiereId() == null ? null : mpById.get(i.getMatierePremiereId())));
             }
+            FicheFormulationDto dto = mapper.toDto(entity);
+            dto.setSynthese(calculService.calculer(
+                    entity.getIngredients(), entity.getQuantiteRef(), mpById, toleranceA(entity)));
+            dtos.add(dto);
         }
-        if (ids.isEmpty()) {
-            return Map.of();
+        return dtos;
+    }
+
+    private static void poserArticle(IngredientFormulation i, MatierePremiere mp) {
+        if (mp == null) {
+            return;
         }
-        Map<String, MatierePremiere> map = new HashMap<>();
-        for (MatierePremiere mp : matiereRepository.findAllById(ids)) {
-            map.put(mp.getId(), mp);
+        i.setArticleId(mp.getArticleId());
+        i.setArticleCode(mp.getCode());
+        i.setArticleLibelle(mp.getNom());
+        i.setArticleUnite(mp.getUnite());
+    }
+
+    /** Copie du libellé de l'article sur chaque ingrédient, écrite par le serveur (E7). */
+    private void poserNoms(List<IngredientFormulation> ingredients) {
+        if (ingredients == null || ingredients.isEmpty()) {
+            return;
         }
-        return map;
+        Map<String, MatierePremiere> mpById = matieres.parIds(
+                ingredients.stream().map(IngredientFormulation::getMatierePremiereId).toList());
+        for (IngredientFormulation i : ingredients) {
+            MatierePremiere mp = i.getMatierePremiereId() == null ? null : mpById.get(i.getMatierePremiereId());
+            i.setMatierePremiereNom(mp == null ? null : mp.getNom());
+        }
     }
 
     /**

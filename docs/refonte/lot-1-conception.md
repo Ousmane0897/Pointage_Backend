@@ -949,6 +949,15 @@ Chaque sous-branche est créée depuis `refonte/v3` et fusionnée dans `refonte/
   - référentiel `magasins` avec `MAG-CENTRAL` et `MAG-ATELIER` ; magasin `DEPORTE` refusé sans `siteId`.
 - **Taille** : L.
 - **Bloquée par** : aucune (Q5, Q12 tranchées par le CDC).
+- **Réalisation (14/12 au 15/12, écarts acceptés)** — compte rendu `docs/refonte/1e-articles.md` :
+  - **unité** : l'enum `UniteStock` est la seule unité de l'article, sans liste `stock.unites` (Q-e2) ; « liste unité » des dépendances ci-dessus ne s'applique donc pas ;
+  - **parc matériel** (§3.3.5) : une unité sans décision ne fait pas échouer la migration ; elle va dans « Cas à trancher » (un cas par groupe) et reste utilisable, seule la modification de sa fiche est refusée (422 `ARTICLE_REQUIS`) ; le critère « toute unité porte un `articleId` » est atteint quand les cas sont tranchés ;
+  - **noms** : la classe `ProduitStock` et les routes `/api/stock/produits` gardent leur nom jusqu'au lot 3 ; seule la collection devient `articles` ;
+  - **nature** : enum CONSOMMABLE / DURABLE, pas une liste de choix ;
+  - **matière première** : index `code_unique` supprimé par la `0043` (et non la `0114`) ;
+  - **produits phyto** : famille consommables seule ; un article créé par la reprise reçoit l'unité L et ouvre un cas `UNITE_A_CONFIRMER` non bloquant (ajustement du 15/12) ;
+  - **désactivation du matériel** : statut `REFORME` (retrait du parc), distinct de `HORS_SERVICE` (ajustement du 15/12) ;
+  - **droits** : décisions de reprise en VALIDATION sur `stock.catalogue`, magasins sous `stock.catalogue`, nouveau droit `referentiels.articles` ; désactivation des articles et catégories en TOUT, comme l'ancien DELETE.
 
 ### 1f — Référentiels client, fournisseur, contrat minimal, grille des salaires
 

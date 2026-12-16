@@ -17,7 +17,6 @@ import com.example.Pointage_Cleanic.Enum.stockv2.MethodeValorisation;
 import com.example.Pointage_Cleanic.Enum.stockv2.PeriodeComparaison;
 import com.example.Pointage_Cleanic.Enum.stockv2.StatutChantier;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeMouvement;
-import com.example.Pointage_Cleanic.Enum.stockv2.TypeProduit;
 import com.example.Pointage_Cleanic.services.stockv2.CoutMouvementService;
 import com.example.Pointage_Cleanic.services.stockv2.CoutProduitService;
 import com.example.Pointage_Cleanic.services.stockv2.CoutSiteService;
@@ -85,12 +84,12 @@ public class ValorisationController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(required = false) String q,
-            @RequestParam(required = false) TypeProduit typeProduit,
+            @RequestParam(required = false) String famille,
             @RequestParam(required = false) String categorieId,
             @RequestParam(required = false) MethodeValorisation methode,
             @RequestParam(required = false) Boolean avecAlerte) {
         return ResponseEntity.ok(
-                coutProduitService.list(page, size, q, typeProduit, categorieId, methode, avecAlerte));
+                coutProduitService.list(page, size, q, famille, categorieId, methode, avecAlerte));
     }
 
     @PreAuthorize("@droits.peut('stock.coutUnitaire')")

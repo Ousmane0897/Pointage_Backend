@@ -7,7 +7,6 @@ import com.example.Pointage_Cleanic.Dto.stockv2.ResultatCroiseDto;
 import com.example.Pointage_Cleanic.Enum.stockv2.AxeAnalyse;
 import com.example.Pointage_Cleanic.Enum.stockv2.MesureCroise;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeDestinataire;
-import com.example.Pointage_Cleanic.Enum.stockv2.TypeProduit;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeSortie;
 import com.example.Pointage_Cleanic.Enum.stockv2.UniteStock;
 import com.example.Pointage_Cleanic.config.AuthentificationTest;
@@ -58,10 +57,10 @@ class FiltreCroiseServiceIT extends MongoTestContainer {
 
         mongoTemplate.save(SiteClient.builder().id(SITE_A).code("A").nom("Dakar Plateau").ville("Dakar").actif(true).build());
         produit1 = produitRepository.save(ProduitStock.builder()
-                .code("P1").libelle("Savon").typeProduit(TypeProduit.CONSOMMABLE)
+                .code("P1").libelle("Savon").famille("CONSOMMABLES")
                 .unite(UniteStock.PIECE).seuilAlerte(5).prixUnitaire(1000L).actif(true).build()).getId();
         produit2 = produitRepository.save(ProduitStock.builder()
-                .code("P2").libelle("Eau").typeProduit(TypeProduit.CONSOMMABLE)
+                .code("P2").libelle("Eau").famille("CONSOMMABLES")
                 .unite(UniteStock.L).seuilAlerte(5).prixUnitaire(2000L).actif(true).build()).getId();
         mongoTemplate.save(StockParSite.builder().produitId(produit1).siteId(SITE_A).quantite(1000).build());
         mongoTemplate.save(StockParSite.builder().produitId(produit2).siteId(SITE_A).quantite(1000).build());

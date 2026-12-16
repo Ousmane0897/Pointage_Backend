@@ -6,7 +6,11 @@ import com.example.Pointage_Cleanic.entities.terrain.ContactClient;
 import com.example.Pointage_Cleanic.entities.terrain.CoordonneesGps;
 import com.example.Pointage_Cleanic.entities.terrain.CritereEvaluationTerrain;
 import com.example.Pointage_Cleanic.entities.terrain.GrilleEvaluationTerrain;
+import com.example.Pointage_Cleanic.entities.stockv2.ProduitStock;
 import com.example.Pointage_Cleanic.entities.terrain.ProduitPhytosanitaire;
+import org.bson.Document;
+import org.bson.types.ObjectId;
+import org.springframework.data.mongodb.core.MongoTemplate;
 import com.example.Pointage_Cleanic.entities.terrain.SiteClient;
 import com.example.Pointage_Cleanic.repositories.terrain.GrilleEvaluationTerrainRepository;
 import com.example.Pointage_Cleanic.repositories.terrain.ProduitPhytoRepository;
@@ -37,6 +41,7 @@ public class TerrainDemoSeed {
     private final SiteClientRepository siteRepository;
     private final GrilleEvaluationTerrainRepository grilleRepository;
     private final ProduitPhytoRepository produitPhytoRepository;
+    private final MongoTemplate mongoTemplate;
 
     public void executer() {
         seedSites();
@@ -122,8 +127,14 @@ public class TerrainDemoSeed {
         if (produitPhytoRepository.count() > 0) {
             return;
         }
+        // Le nom commercial est le libellé d'un article du catalogue (lot 1 / 1e).
+        ObjectId articleId = new ObjectId();
+        mongoTemplate.getCollection(ProduitStock.COLLECTION).insertOne(new Document("_id", articleId)
+                .append("code", "PHY-DEMO-ROUNDUP").append("libelle", "Roundup Pro").append("famille", "CONSOMMABLES")
+                .append("nature", "CONSOMMABLE").append("unite", "L").append("seuilAlerte", 0.0)
+                .append("prixUnitaire", 0L).append("suiviParLot", false).append("actif", true).append("version", 0L));
         produitPhytoRepository.save(ProduitPhytosanitaire.builder()
-                .nomCommercial("Roundup Pro")
+                .articleId(articleId.toHexString())
                 .matiereActive("Glyphosate 360 g/L")
                 .categorie(CategoriePhyto.HERBICIDE)
                 .numeroHomologation("MIRAH-2021-0457")

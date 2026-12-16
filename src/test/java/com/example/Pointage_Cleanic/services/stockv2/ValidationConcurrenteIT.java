@@ -7,7 +7,6 @@ import com.example.Pointage_Cleanic.Dto.stockv2.LignePayload;
 import com.example.Pointage_Cleanic.Enum.stockv2.StatutBon;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeDestinataire;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeEntree;
-import com.example.Pointage_Cleanic.Enum.stockv2.TypeProduit;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeSortie;
 import com.example.Pointage_Cleanic.Enum.stockv2.UniteStock;
 import com.example.Pointage_Cleanic.config.AuthentificationTest;
@@ -83,7 +82,7 @@ class ValidationConcurrenteIT extends MongoTestContainer {
         mongoTemplate.remove(new Query(), SiteClient.class);
         mongoTemplate.save(SiteClient.builder().id(SITE_A).code("A").nom("Dakar Plateau").ville("Dakar").actif(true).build());
         produitId = produitRepository.save(ProduitStock.builder()
-                .code("PC1").libelle("Savon").typeProduit(TypeProduit.CONSOMMABLE)
+                .code("PC1").libelle("Savon").famille("CONSOMMABLES")
                 .unite(UniteStock.PIECE).seuilAlerte(5).prixUnitaire(1000L).actif(true).build()).getId();
         AuthentificationTest.connecterSuperAdmin(mongoTemplate);
     }

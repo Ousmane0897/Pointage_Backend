@@ -21,6 +21,14 @@ public interface MatierePremiereMapper {
     @Mapping(target = "ficheSecuriteTaille", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
+    @Mapping(target = "code", ignore = true)
+    @Mapping(target = "nom", ignore = true)
+    @Mapping(target = "unite", ignore = true)
+    @Mapping(target = "codeOrigine", ignore = true)
+    @Mapping(target = "nomOrigine", ignore = true)
+    @Mapping(target = "uniteOrigine", ignore = true)
+    @Mapping(target = "version", ignore = true)
+    @Mapping(target = "motifDesactivation", ignore = true)
     MatierePremiere toEntity(MatierePremiereDto dto);
 
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
@@ -31,6 +39,16 @@ public interface MatierePremiereMapper {
     @Mapping(target = "ficheSecuriteTaille", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
+    @Mapping(target = "code", ignore = true)
+    @Mapping(target = "nom", ignore = true)
+    @Mapping(target = "unite", ignore = true)
+    @Mapping(target = "codeOrigine", ignore = true)
+    @Mapping(target = "nomOrigine", ignore = true)
+    @Mapping(target = "uniteOrigine", ignore = true)
+    @Mapping(target = "version", ignore = true)
+    @Mapping(target = "motifDesactivation", ignore = true)
+    @Mapping(target = "articleId", ignore = true)
+    @Mapping(target = "actif", ignore = true)
     void updateEntityFromDto(MatierePremiereDto dto, @MappingTarget MatierePremiere entity);
 
     @Named("buildUrl")

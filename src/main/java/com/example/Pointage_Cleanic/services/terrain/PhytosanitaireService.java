@@ -6,7 +6,10 @@ import com.example.Pointage_Cleanic.Enum.terrain.StatutApplicationPhyto;
 import com.example.Pointage_Cleanic.Enum.terrain.TypeAlerteDelai;
 import com.example.Pointage_Cleanic.entities.rh.DossierEmploye;
 import com.example.Pointage_Cleanic.entities.terrain.ApplicationPhyto;
+import com.example.Pointage_Cleanic.Dto.terrain.ProduitPhytoDto;
+import com.example.Pointage_Cleanic.entities.stockv2.ProduitStock;
 import com.example.Pointage_Cleanic.entities.terrain.ProduitPhytosanitaire;
+import com.example.Pointage_Cleanic.services.referentiels.ReferentielArticleLecture;
 import com.example.Pointage_Cleanic.entities.terrain.SiteClient;
 import com.example.Pointage_Cleanic.exception.ResourceNotFoundException;
 import com.example.Pointage_Cleanic.exception.TerrainConflitException;
@@ -28,12 +31,15 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
 public class PhytosanitaireService {
 
     private final ProduitPhytoRepository produitRepository;
+    private final ReferentielArticleLecture articles;
     private final ApplicationPhytoRepository applicationRepository;
     private final MongoTemplate mongoTemplate;
     private final ReferentielRhService referentielRh;
@@ -43,45 +49,135 @@ public class PhytosanitaireService {
 
     // ───────────────────────── Produits ─────────────────────────
 
-    public List<ProduitPhytosanitaire> listProduits() {
-        return produitRepository.findAll();
+    /** Familles d'article admises pour un produit phyto (lot 1 / 1e, Q-e3). */
+    public static final Set<String> FAMILLES_PHYTO = ReferentielArticleLecture.FAMILLES_PHYTO;
+    static final int MOTIF_MINIMUM = 10;
+
+    public List<ProduitPhytoDto> listProduits() {
+        return completer(produitRepository.findAll()).stream().map(ProduitPhytoDto::de).toList();
     }
 
-    public ProduitPhytosanitaire getProduit(String id) {
-        return loadProduitOrThrow(id);
+    public ProduitPhytoDto getProduit(String id) {
+        return ProduitPhytoDto.de(loadProduitOrThrow(id));
     }
 
-    public ProduitPhytosanitaire createProduit(ProduitPhytosanitaire produit) {
-        produit.setId(null);
-        if (produit.getNumeroHomologation() == null || produit.getNumeroHomologation().isBlank()) {
+    public ProduitPhytoDto createProduit(ProduitPhytoDto dto) {
+        if (dto.getNumeroHomologation() == null || dto.getNumeroHomologation().isBlank()) {
             throw new IllegalArgumentException("numeroHomologation obligatoire");
         }
-        if (produitRepository.existsByNumeroHomologation(produit.getNumeroHomologation())) {
-            throw new TerrainConflitException("Numéro d'homologation déjà utilisé : " + produit.getNumeroHomologation());
+        if (produitRepository.existsByNumeroHomologation(dto.getNumeroHomologation())) {
+            throw new TerrainConflitException("Numéro d'homologation déjà utilisé : " + dto.getNumeroHomologation());
         }
+        controlerArticle(dto.getArticleId(), null);
+        ProduitPhytosanitaire produit = new ProduitPhytosanitaire();
+        produit.setArticleId(dto.getArticleId());
+        appliquer(dto, produit);
+        produit.setActif(true);
         produit.setCreatedAt(LocalDateTime.now());
-        return produitRepository.save(produit);
+        return getProduit(produitRepository.save(produit).getId());
     }
 
-    public ProduitPhytosanitaire updateProduit(String id, ProduitPhytosanitaire patch) {
+    public ProduitPhytoDto updateProduit(String id, ProduitPhytoDto dto) {
         ProduitPhytosanitaire entity = loadProduitOrThrow(id);
-        if (patch.getNumeroHomologation() != null
-                && !patch.getNumeroHomologation().equals(entity.getNumeroHomologation())
-                && produitRepository.existsByNumeroHomologation(patch.getNumeroHomologation())) {
-            throw new TerrainConflitException("Numéro d'homologation déjà utilisé : " + patch.getNumeroHomologation());
+        if (dto.getNumeroHomologation() != null
+                && !dto.getNumeroHomologation().equals(entity.getNumeroHomologation())
+                && produitRepository.existsByNumeroHomologation(dto.getNumeroHomologation())) {
+            throw new TerrainConflitException("Numéro d'homologation déjà utilisé : " + dto.getNumeroHomologation());
         }
-        patch.setId(entity.getId());
-        patch.setCreatedAt(entity.getCreatedAt());
-        return produitRepository.save(patch);
+        if (dto.getArticleId() != null && !dto.getArticleId().equals(entity.getArticleId())) {
+            controlerArticle(dto.getArticleId(), id);
+            entity.setArticleId(dto.getArticleId());
+        }
+        appliquer(dto, entity);
+        return getProduit(produitRepository.save(entity).getId());
     }
 
-    public void deleteProduit(String id) {
-        produitRepository.delete(loadProduitOrThrow(id));
+    /** Champs propres au Terrain, saisis dans le formulaire (le nom vient de l'article). */
+    private static void appliquer(ProduitPhytoDto dto, ProduitPhytosanitaire p) {
+        p.setMatiereActive(dto.getMatiereActive());
+        p.setCategorie(dto.getCategorie());
+        if (dto.getNumeroHomologation() != null) {
+            p.setNumeroHomologation(dto.getNumeroHomologation());
+        }
+        p.setDoseRecommandee(dto.getDoseRecommandee());
+        p.setDelaiReentreeHeures(dto.getDelaiReentreeHeures());
+        p.setDelaiAvantNouvelleApplicationJours(dto.getDelaiAvantNouvelleApplicationJours());
+        p.setFournisseur(dto.getFournisseur());
+        p.setFdsUrl(dto.getFdsUrl());
+    }
+
+    /**
+     * Article choisi : connu et actif (400 sinon), de famille CONSOMMABLES (400), sans autre
+     * produit phyto (409, au plus un par article).
+     */
+    void controlerArticle(String articleId, String produitId) {
+        ProduitStock article = articles.charger(articleId);
+        if (!article.isActif()) {
+            throw new IllegalArgumentException("Article inactif : " + article.getCode());
+        }
+        if (!FAMILLES_PHYTO.contains(article.getFamille())) {
+            throw new IllegalArgumentException("L'article " + article.getCode()
+                    + " n'est pas un consommable (famille " + article.getFamille() + ")");
+        }
+        Query autre = new Query(Criteria.where("articleId").is(articleId));
+        if (produitId != null) {
+            autre.addCriteria(Criteria.where("_id").ne(produitId));
+        }
+        if (mongoTemplate.exists(autre, ProduitPhytosanitaire.class)) {
+            throw new TerrainConflitException("L'article " + article.getCode() + " a déjà un produit phytosanitaire");
+        }
+    }
+
+    /**
+     * Un produit phyto ne se supprime pas (lot 1 / 1e, D4) : il se désactive, avec un motif d'au
+     * moins {@value #MOTIF_MINIMUM} caractères. Les applications passées gardent leur copie.
+     */
+    public ProduitPhytoDto desactiverProduit(String id, String motif) {
+        String m = motif == null ? "" : motif.strip();
+        if (m.length() < MOTIF_MINIMUM) {
+            throw new IllegalArgumentException("Motif obligatoire (au moins " + MOTIF_MINIMUM + " caractères)");
+        }
+        ProduitPhytosanitaire entity = loadProduitOrThrow(id);
+        if (entity.isActif()) {
+            entity.setActif(false);
+            entity.setMotifDesactivation(m);
+            produitRepository.save(entity);
+        }
+        return getProduit(id);
+    }
+
+    /** Réactive un produit phyto : son article doit être actif. */
+    public ProduitPhytoDto reactiverProduit(String id) {
+        ProduitPhytosanitaire entity = loadProduitOrThrow(id);
+        if (!entity.isActif()) {
+            ProduitStock article = articles.charger(entity.getArticleId());
+            if (!article.isActif()) {
+                throw new IllegalArgumentException("Article inactif : " + article.getCode() + ". Réactivez-le d'abord au Stock.");
+            }
+            entity.setActif(true);
+            entity.setMotifDesactivation(null);
+            produitRepository.save(entity);
+        }
+        return getProduit(id);
+    }
+
+    /** Pose le nom et le code depuis les articles, lus en une requête. */
+    private List<ProduitPhytosanitaire> completer(List<ProduitPhytosanitaire> produits) {
+        Map<String, ProduitStock> parId = articles.articles(produits.stream().map(ProduitPhytosanitaire::getArticleId).toList());
+        for (ProduitPhytosanitaire p : produits) {
+            ProduitStock a = p.getArticleId() == null ? null : parId.get(p.getArticleId());
+            // Pas encore rattaché (cas en attente de la migration 0044) : ancien nom montré.
+            p.setNomCommercial(a == null ? p.getNomCommercialOrigine() : a.getLibelle());
+            p.setArticleCode(a == null ? null : a.getCode());
+        }
+        return produits;
     }
 
     private ProduitPhytosanitaire loadProduitOrThrow(String id) {
-        return produitRepository.findById(id)
+        ProduitPhytosanitaire p = produitRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Produit phytosanitaire introuvable : " + id));
+        completer(List.of(p));
+        return p;
     }
 
     // ───────────────────────── Applications ─────────────────────────

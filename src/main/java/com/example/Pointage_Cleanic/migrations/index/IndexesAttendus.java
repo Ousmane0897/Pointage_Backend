@@ -36,7 +36,6 @@ import com.example.Pointage_Cleanic.entities.rh.ParticipationFormation;
 import com.example.Pointage_Cleanic.entities.rh.RhAbsence;
 import com.example.Pointage_Cleanic.entities.rh.Sanction;
 import com.example.Pointage_Cleanic.entities.rh.SessionFormation;
-import com.example.Pointage_Cleanic.entities.stock.Produit;
 import com.example.Pointage_Cleanic.entities.stockv2.BonEntree;
 import com.example.Pointage_Cleanic.entities.stockv2.BonSortie;
 import com.example.Pointage_Cleanic.entities.stockv2.CategorieStock;
@@ -45,6 +44,7 @@ import com.example.Pointage_Cleanic.entities.stockv2.HistoriquePointCout;
 import com.example.Pointage_Cleanic.entities.stockv2.Inventaire;
 import com.example.Pointage_Cleanic.entities.stockv2.MouvementStock;
 import com.example.Pointage_Cleanic.entities.stockv2.Plafond;
+import com.example.Pointage_Cleanic.entities.stockv2.Magasin;
 import com.example.Pointage_Cleanic.entities.stockv2.ProduitStock;
 import com.example.Pointage_Cleanic.entities.stockv2.StockParSite;
 import com.example.Pointage_Cleanic.entities.stockv2.SuppressionStockLog;
@@ -93,6 +93,7 @@ public final class IndexesAttendus {
     public static final String LISTES_CHOIX = "listes-choix";
     public static final String COMPTES = "comptes";
     public static final String REFERENTIELS = "referentiels";
+    public static final String ARTICLES = "articles";
 
     private static final List<IndexAttendu> TOUS = construire();
 
@@ -113,13 +114,13 @@ public final class IndexesAttendus {
         // ---- Socle : entités partagées et legacy ------------------------------------------
         // employes_complet.agentId_unique / matricule_unique (0101) : collection archivée en 1d (0033),
         // ses index partent avec elle dans archive_employes_complet.
+        // produits.search_idx (0101) : ancien catalogue archivé en 1e (0042), l'index part avec lui
+        // dans archive_produits.
         l.add(simple(SOCLE, Pointage.class, "date_timestamp_idx", cles("date", 1, "timestamp", -1)));
         l.add(simple(SOCLE, Pointage.class, "search_idx", cles("nom", 1, "prenom", 1, "codeSecret", 1)));
         l.add(simple(SOCLE, Pointage.class, "pointage_flux_idx", cles("codeSecret", 1, "date", 1, "heureDepart", 1)));
         l.add(simple(SOCLE, Pointage.class, "site", cles("site", 1)));
         l.add(simple(SOCLE, Pointage.class, "deviceId", cles("deviceId", 1)));
-        l.add(simple(SOCLE, Produit.class, "search_idx",
-                cles("nomProduit", "text", "codeProduit", "text", "categorie", 1, "destination", 1)));
 
         // ---- RH ------------------------------------------------------------------------------
         l.add(simple(RH, BesoinFormation.class, "employeId", cles("employeId", 1)));
@@ -184,7 +185,8 @@ public final class IndexesAttendus {
         l.add(uniqueTexte(TERRAIN, SiteClient.class, "code_unique", "code"));
 
         // ---- Production Chimie : à l'identique de l'ancienne ProductionChimieIndexesConfig ----
-        l.add(unique(PRODUCTION_CHIMIE, MatierePremiere.class, "code_unique", cles("code", 1), null));
+        // production_chimie_matieres_premieres.code_unique : supprimé par la 0043 (lot 1 / 1e) avant
+        // le rattachement aux articles ; le code est lu dans l'article.
         l.add(simple(PRODUCTION_CHIMIE, MatierePremiere.class, "actif", cles("actif", 1)));
         l.add(simple(PRODUCTION_CHIMIE, MouvementStockChimie.class, "matiere_date", cles("matierePremiereId", 1, "date", -1)));
         l.add(simple(PRODUCTION_CHIMIE, MouvementStockChimie.class, "of_id", cles("ordreFabricationId", 1)));
@@ -261,6 +263,16 @@ public final class IndexesAttendus {
         l.add(simple(REFERENTIELS, DossierEmploye.class, "affectations_siteId", cles("affectations.siteId", 1)));
         l.add(simple(REFERENTIELS, DossierEmploye.class, "idsHistoriques", cles("idsHistoriques", 1)));
         l.add(simple(REFERENTIELS, SiteClient.class, "clientId", cles("clientId", 1)));
+
+        // Lot 1 / 1e : référentiel article unique et magasins (ChangeUnit 0114, après les rattachements
+        // 0041 à 0046). Au plus une matière première et un produit phyto par article.
+        l.add(simple(ARTICLES, ProduitStock.class, "famille_actif", cles("famille", 1, "actif", 1)));
+        l.add(simple(ARTICLES, ProduitStock.class, "idsHistoriques", cles("idsHistoriques", 1)));
+        l.add(uniqueTexte(ARTICLES, MatierePremiere.class, "articleId_unique", "articleId"));
+        l.add(uniqueTexte(ARTICLES, ProduitPhytosanitaire.class, "articleId_unique", "articleId"));
+        l.add(simple(ARTICLES, Materiel.class, "articleId", cles("articleId", 1)));
+        l.add(uniqueTexte(ARTICLES, Magasin.class, "code_unique", "code"));
+        l.add(simple(ARTICLES, Magasin.class, "siteId", cles("siteId", 1)));
 
         return List.copyOf(l);
     }

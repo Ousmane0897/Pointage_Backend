@@ -15,11 +15,13 @@ public interface FormatConditionnementMapper {
 
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
+    @Mapping(target = "motifDesactivation", ignore = true)
     FormatConditionnement toEntity(FormatConditionnementDto dto);
 
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
+    @Mapping(target = "motifDesactivation", ignore = true)
     void updateEntityFromDto(FormatConditionnementDto dto, @MappingTarget FormatConditionnement entity);
 }

@@ -26,6 +26,8 @@ import java.util.List;
 @RequiredArgsConstructor
 public class FormatConditionnementService {
 
+    static final int MOTIF_MINIMUM = 10;
+
     private final FormatConditionnementRepository repository;
     private final FormatConditionnementMapper mapper;
     private final MongoTemplate mongoTemplate;
@@ -94,9 +96,34 @@ public class FormatConditionnementService {
         return mapper.toDto(repository.save(entity));
     }
 
-    public void delete(String id) {
+    /**
+     * Un format ne se supprime pas (lot 1 / 1e, D4) : il se désactive, avec un motif d'au moins
+     * {@value #MOTIF_MINIMUM} caractères. Sans effet sur un format déjà inactif.
+     */
+    public FormatConditionnementDto desactiver(String id, String motif) {
+        String m = motif == null ? "" : motif.strip();
+        if (m.length() < MOTIF_MINIMUM) {
+            throw new IllegalArgumentException("Motif obligatoire (au moins " + MOTIF_MINIMUM + " caractères)");
+        }
         FormatConditionnement entity = loadOrThrow(id);
-        repository.delete(entity);
+        if (entity.isActif()) {
+            entity.setActif(false);
+            entity.setMotifDesactivation(m);
+            entity.setUpdatedAt(LocalDateTime.now());
+            entity = repository.save(entity);
+        }
+        return mapper.toDto(entity);
+    }
+
+    public FormatConditionnementDto reactiver(String id) {
+        FormatConditionnement entity = loadOrThrow(id);
+        if (!entity.isActif()) {
+            entity.setActif(true);
+            entity.setMotifDesactivation(null);
+            entity.setUpdatedAt(LocalDateTime.now());
+            entity = repository.save(entity);
+        }
+        return mapper.toDto(entity);
     }
 
     private FormatConditionnement loadOrThrow(String id) {

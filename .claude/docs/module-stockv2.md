@@ -27,7 +27,7 @@ Backend complet des sous-modules 7.3 (catalogue/mouvements/inventaires/synthèse
 
 | Entité (`entities/stockv2`) | Collection | Index | Rôle |
 | --- | --- | --- | --- |
-| `ProduitStock` | `stockv2_produits` | `code` unique ; `categorieId`, `actif` | catalogue ; binaire photo + fiche technique inline ; `quantiteTotale` **non stockée** |
+| `ProduitStock` | `articles` (ex `stockv2_produits`, renommée en 1e) | `code` unique ; `categorieId`, `actif` | catalogue ; binaire photo + fiche technique inline ; `quantiteTotale` **non stockée** |
 | `CategorieStock` | `stockv2_categories` | `parentId` | arborescence (`niveau` 0 = racine) |
 | `MouvementStock` | `stockv2_mouvements` | `reference` unique ; `produitId`, `date`, `siteSourceId`, `siteDestinationId` | journal des mouvements |
 | `StockParSite` | `stockv2_etats_stock` | **composé unique `(produitId, siteId)`** | **solde = source de vérité des quantités** ; `seuilAlerteOverride?` |

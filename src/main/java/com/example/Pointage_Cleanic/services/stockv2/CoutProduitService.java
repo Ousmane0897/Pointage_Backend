@@ -4,7 +4,6 @@ import com.example.Pointage_Cleanic.Dto.stockv2.CoutProduitDto;
 import com.example.Pointage_Cleanic.Dto.stockv2.HistoriqueCoutProduitDto;
 import com.example.Pointage_Cleanic.Enum.stockv2.AlerteCout;
 import com.example.Pointage_Cleanic.Enum.stockv2.MethodeValorisation;
-import com.example.Pointage_Cleanic.Enum.stockv2.TypeProduit;
 import com.example.Pointage_Cleanic.entities.stockv2.CategorieStock;
 import com.example.Pointage_Cleanic.entities.stockv2.HistoriquePointCout;
 import com.example.Pointage_Cleanic.entities.stockv2.ProduitStock;
@@ -45,7 +44,7 @@ public class CoutProduitService {
     private final MongoTemplate mongoTemplate;
     private final SeuilsStock seuils;
 
-    public PageResponse<CoutProduitDto> list(int page, int size, String q, TypeProduit typeProduit,
+    public PageResponse<CoutProduitDto> list(int page, int size, String q, String famille,
                                              String categorieId, MethodeValorisation methode, Boolean avecAlerte) {
         Query query = new Query().with(Sort.by("libelle").ascending());
         if (q != null && !q.isBlank()) {
@@ -54,8 +53,8 @@ public class CoutProduitService {
                     Criteria.where("code").regex(regex, "i"),
                     Criteria.where("libelle").regex(regex, "i")));
         }
-        if (typeProduit != null) {
-            query.addCriteria(Criteria.where("typeProduit").is(typeProduit));
+        if (famille != null && !famille.isBlank()) {
+            query.addCriteria(Criteria.where("famille").is(famille));
         }
         if (categorieId != null && !categorieId.isBlank()) {
             query.addCriteria(Criteria.where("categorieId").is(categorieId));
@@ -133,7 +132,7 @@ public class CoutProduitService {
                 .produitId(p.getId())
                 .produitCode(p.getCode())
                 .produitLibelle(p.getLibelle())
-                .typeProduit(p.getTypeProduit())
+                .famille(p.getFamille())
                 .categorieLibelle(categories.get(p.getCategorieId()))
                 .unite(p.getUnite())
                 .coutCourant(coutCourant)

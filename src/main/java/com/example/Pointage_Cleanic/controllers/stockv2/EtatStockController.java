@@ -5,7 +5,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import com.example.Pointage_Cleanic.Dto.stockv2.EtatStockDto;
 import com.example.Pointage_Cleanic.Dto.stockv2.SeuilPayload;
 import com.example.Pointage_Cleanic.Enum.stockv2.StatutStock;
-import com.example.Pointage_Cleanic.Enum.stockv2.TypeProduit;
 import com.example.Pointage_Cleanic.services.stockv2.EtatStockService;
 import com.example.Pointage_Cleanic.util.PageResponse;
 import lombok.RequiredArgsConstructor;
@@ -32,12 +31,12 @@ public class EtatStockController {
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String categorieId,
-            @RequestParam(required = false) TypeProduit typeProduit,
+            @RequestParam(required = false) String famille,
             @RequestParam(required = false) String siteId,
             @RequestParam(required = false) StatutStock statut,
             @RequestParam(required = false) Boolean parSite
     ) {
-        return ResponseEntity.ok(service.list(page, size, q, categorieId, typeProduit, siteId, statut, parSite));
+        return ResponseEntity.ok(service.list(page, size, q, categorieId, famille, siteId, statut, parSite));
     }
 
     /**

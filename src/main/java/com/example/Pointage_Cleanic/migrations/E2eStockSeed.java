@@ -1,7 +1,6 @@
 package com.example.Pointage_Cleanic.migrations;
 
 import com.example.Pointage_Cleanic.Enum.stockv2.MethodeValorisation;
-import com.example.Pointage_Cleanic.Enum.stockv2.TypeProduit;
 import com.example.Pointage_Cleanic.Enum.stockv2.UniteStock;
 import com.example.Pointage_Cleanic.entities.stockv2.CategorieStock;
 import com.example.Pointage_Cleanic.entities.stockv2.ProduitStock;
@@ -77,7 +76,8 @@ public class E2eStockSeed {
             ProduitStock produit = produitStockRepository.save(ProduitStock.builder()
                     .code(code)
                     .libelle("Article " + code)
-                    .typeProduit(TypeProduit.CONSOMMABLE)
+                    .famille("CONSOMMABLES")
+                    .nature(com.example.Pointage_Cleanic.Enum.stockv2.NatureArticle.CONSOMMABLE)
                     .categorieId(categorie.getId())
                     .unite(UniteStock.PIECE)
                     .seuilAlerte(1)

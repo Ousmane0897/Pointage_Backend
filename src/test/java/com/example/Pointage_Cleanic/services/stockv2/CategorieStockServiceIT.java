@@ -2,7 +2,6 @@ package com.example.Pointage_Cleanic.services.stockv2;
 
 import com.example.Pointage_Cleanic.Dto.stockv2.CategoriePayload;
 import com.example.Pointage_Cleanic.Dto.stockv2.CategorieStockDto;
-import com.example.Pointage_Cleanic.Enum.stockv2.TypeProduit;
 import com.example.Pointage_Cleanic.Enum.stockv2.UniteStock;
 import com.example.Pointage_Cleanic.config.AuthentificationTest;
 import com.example.Pointage_Cleanic.config.MongoTestContainer;
@@ -67,7 +66,7 @@ class CategorieStockServiceIT extends MongoTestContainer {
         CategorieStockDto racine = service.create(CategoriePayload.builder().libelle("Hygiène").build());
         service.create(CategoriePayload.builder().libelle("Détergents").parentId(racine.getId()).build());
         produitRepository.save(ProduitStock.builder()
-                .code("P1").libelle("Savon").typeProduit(TypeProduit.CONSOMMABLE)
+                .code("P1").libelle("Savon").famille("CONSOMMABLES")
                 .unite(UniteStock.PIECE).categorieId(racine.getId()).actif(true).build());
 
         CategorieStockDto rechargee = service.racines().stream()
@@ -77,20 +76,28 @@ class CategorieStockServiceIT extends MongoTestContainer {
     }
 
     @Test
-    void delete_categorie_non_vide_refuse() {
+    void desactivation_refusee_tant_qu_un_article_actif_y_est_classe() {
         CategorieStockDto racine = service.create(CategoriePayload.builder().libelle("Hygiène").build());
         produitRepository.save(ProduitStock.builder()
-                .code("P1").libelle("Savon").typeProduit(TypeProduit.CONSOMMABLE)
+                .code("P1").libelle("Savon").famille("CONSOMMABLES")
                 .unite(UniteStock.PIECE).categorieId(racine.getId()).actif(true).build());
 
-        assertThatThrownBy(() -> service.delete(racine.getId()))
+        assertThatThrownBy(() -> service.desactiver(racine.getId(), "Catégorie abandonnée"))
                 .isInstanceOf(EntiteReferenceeException.class);
     }
 
     @Test
-    void delete_categorie_vide_ok() {
+    void desactivation_motivee_puis_reactivation_sans_suppression() {
         CategorieStockDto racine = service.create(CategoriePayload.builder().libelle("Vide").build());
-        service.delete(racine.getId());
-        assertThat(categorieRepository.findById(racine.getId())).isEmpty();
+        assertThat(racine.isActif()).isTrue();
+        assertThatThrownBy(() -> service.desactiver(racine.getId(), "court"))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        CategorieStockDto desactivee = service.desactiver(racine.getId(), "Catégorie abandonnée");
+        assertThat(desactivee.isActif()).isFalse();
+        assertThat(desactivee.getMotifDesactivation()).isEqualTo("Catégorie abandonnée");
+        assertThat(categorieRepository.findById(racine.getId())).isPresent();
+
+        assertThat(service.reactiver(racine.getId()).isActif()).isTrue();
     }
 }

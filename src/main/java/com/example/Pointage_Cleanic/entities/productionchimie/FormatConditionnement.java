@@ -30,6 +30,8 @@ public class FormatConditionnement {
     private DimensionsContenant dimensions;
     private Double poidsVide;
     private boolean actif;
+    /** Motif de la dernière désactivation (plus de suppression depuis 1e, D4). */
+    private String motifDesactivation;
 
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

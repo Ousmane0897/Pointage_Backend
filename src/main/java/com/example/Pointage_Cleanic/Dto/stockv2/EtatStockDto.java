@@ -3,7 +3,6 @@ package com.example.Pointage_Cleanic.Dto.stockv2;
 import com.example.Pointage_Cleanic.Enum.comptes.DroitSensible;
 import com.example.Pointage_Cleanic.security.Sensible;
 import com.example.Pointage_Cleanic.Enum.stockv2.StatutStock;
-import com.example.Pointage_Cleanic.Enum.stockv2.TypeProduit;
 import com.example.Pointage_Cleanic.Enum.stockv2.UniteStock;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
@@ -25,7 +24,7 @@ public class EtatStockDto {
     private String produitId;
     private String produitCode;
     private String produitLibelle;
-    private TypeProduit typeProduit;
+    private String famille;
     private String categorieLibelle;
     private UniteStock unite;
     /** Absent (null) = ligne consolidée tous sites. */

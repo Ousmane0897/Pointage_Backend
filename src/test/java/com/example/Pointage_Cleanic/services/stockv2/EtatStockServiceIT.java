@@ -3,7 +3,6 @@ package com.example.Pointage_Cleanic.services.stockv2;
 import com.example.Pointage_Cleanic.Dto.stockv2.EtatStockDto;
 import com.example.Pointage_Cleanic.Dto.stockv2.SeuilPayload;
 import com.example.Pointage_Cleanic.Enum.stockv2.StatutStock;
-import com.example.Pointage_Cleanic.Enum.stockv2.TypeProduit;
 import com.example.Pointage_Cleanic.Enum.stockv2.UniteStock;
 import com.example.Pointage_Cleanic.config.MongoTestContainer;
 import com.example.Pointage_Cleanic.entities.stockv2.MouvementStock;
@@ -44,7 +43,7 @@ class EtatStockServiceIT extends MongoTestContainer {
         mongoTemplate.remove(new Query(), SiteClient.class);
         mongoTemplate.save(SiteClient.builder().id(SITE_A).code("A").nom("Dakar").ville("Dakar").actif(true).build());
         produitId = produitRepository.save(ProduitStock.builder()
-                .code("P1").libelle("Savon").typeProduit(TypeProduit.CONSOMMABLE)
+                .code("P1").libelle("Savon").famille("CONSOMMABLES")
                 .unite(UniteStock.PIECE).seuilAlerte(5).prixUnitaire(1000L).actif(true).build()).getId();
     }
 

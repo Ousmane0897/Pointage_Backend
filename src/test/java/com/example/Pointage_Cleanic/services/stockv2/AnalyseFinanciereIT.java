@@ -5,7 +5,6 @@ import com.example.Pointage_Cleanic.Dto.stockv2.SyntheseMargesDto;
 import com.example.Pointage_Cleanic.Dto.stockv2.ValeurStockDto;
 import com.example.Pointage_Cleanic.Enum.stockv2.PeriodeComparaison;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeMouvement;
-import com.example.Pointage_Cleanic.Enum.stockv2.TypeProduit;
 import com.example.Pointage_Cleanic.Enum.stockv2.TypeSortie;
 import com.example.Pointage_Cleanic.Enum.stockv2.UniteStock;
 import com.example.Pointage_Cleanic.config.MongoTestContainer;
@@ -49,7 +48,7 @@ class AnalyseFinanciereIT extends MongoTestContainer {
 
     private String produit(String code, long cout, Long prixVente) {
         return produitRepository.save(ProduitStock.builder()
-                .code(code).libelle("Produit " + code).typeProduit(TypeProduit.PRODUIT_FINI)
+                .code(code).libelle("Produit " + code).famille("PRODUITS_FINIS")
                 .unite(UniteStock.PIECE).seuilAlerte(5).prixUnitaire(cout).prixVente(prixVente)
                 .actif(true).build()).getId();
     }

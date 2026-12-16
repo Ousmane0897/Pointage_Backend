@@ -81,7 +81,8 @@ public final class ProfilsDeDepart {
                         module(catalogue, "terrain", TOUT, droits(
                                 "rh.pointageCentralise", LECTURE, "rh.absences", LECTURE, "rh.conges", LECTURE,
                                 "rh.heuresSupplementaires", LECTURE, "rh.recapitulatif", LECTURE,
-                                "referentiels.employes", LECTURE, "referentiels.sites", LECTURE)),
+                                "referentiels.employes", LECTURE, "referentiels.sites", LECTURE,
+                                "referentiels.articles", LECTURE)),
                         EnumSet.noneOf(DroitSensible.class), false),
                 profil("RESPONSABLE_CHIMIE", "Responsable Industrie",
                         "Son module en entier (production chimie), lecture des référentiels.",
