@@ -7,7 +7,7 @@ Branche `refonte/v3-1e-articles`, créée le 14/12/2026 dans les deux dépôts d
 
 Lignes F001 (article) et F023. Le plan a été validé le 14/12, avec les réponses et corrections du §1.
 
-> **Point d'arrêt validé le 15/12**, avec deux ajustements (§8). Backend terminé : B1 à B9 commités, suite complète verte (§9). Écrans F1 à F7 commités (§10) ; **parcours e2e à lancer** (`npm run e2e`, 3 passes). Rien n'est fusionné ni poussé.
+> **Point d'arrêt validé le 15/12**, avec deux ajustements (§8). Backend terminé : B1 à B9 commités, suite complète verte (§9). Écrans F1 à F7 commités (§10), avec les correctifs du 16/12. **Parcours e2e verts 3 fois d'affilée le 16/12 (57 passed chacun)**. Rien n'est fusionné ni poussé.
 
 ## 0. Rappel de la conception (section 1e)
 
@@ -263,13 +263,13 @@ Aucun changement de contrat pendant la phase F : le front consomme ceux du §7 p
 
 ### 10.6 Mesures
 
-| Mesure | Résultat (15/12/2026) |
+| Mesure | Résultat (16/12/2026) |
 |---|---|
-| `npm run e2e` (front, backend profil e2e) | **à lancer** (56 parcours dans 26 fichiers, dont 12 nouveaux dans 4 fichiers) |
-| `npm run test:ci` (Jest) | **63 suites, 456 tests, 0 échec** (430 avant 1e) |
+| `npm run e2e` (front, backend profil e2e) | **3 passages d'affilée, 57 passed chacun** (57 parcours dans 27 fichiers, après fusion des correctifs e2e de 1d-2 ; back `040c9a7`, front `262cefe`), lancés par l'utilisateur |
+| `npm run test:ci` (Jest) | **67 suites, 468 tests, 0 échec** (430 avant 1e ; 456 le 15/12) |
 | `ng build` | vert |
 | `npm run lint:modifies` | vert (202 fichiers touchés depuis `refonte/v3`, client généré exclu) |
-| `./gradlew test` (backend, avec le compte `articles@`) | **1 279 tests, 0 échec, 0 ignoré** (202 classes, lancée par l'utilisateur le 15/12) |
+| `./gradlew test` (backend, avec le compte `articles@` et les correctifs du 16/12) | **1 287 tests, 0 échec, 0 ignoré** (203 classes, lancée par l'utilisateur le 16/12 ; 1 279 le 15/12) |
 
 **Rien n'est fusionné ni poussé.**
 
