@@ -122,6 +122,7 @@ Mêmes règles qu'en 1d :
 9. **Fournisseur et valorisation.** Le fournisseur reste en texte jusqu'à 1f ; `methodeValorisation` garde ses 3 valeurs.
 10. **Niveau de la désactivation** (constaté en B1, à valider). Pour les articles et les catégories, désactiver et réactiver demandent **TOUT** sur `stock.catalogue`, comme l'ancien `DELETE`, et non SAISIE comme pour les sites. Avec SAISIE, le magasinier aurait obtenu un droit qu'il n'avait pas, et `MigrationDroitsIT` (chaque compte garde ses décisions) l'a relevé. Les deux routes sont déclarées comme remplaçantes dans ce test.
 11. **Unité** (Q-e2). L'enum `UniteStock` sert d'unité ; il n'y a pas de liste `stock.unites`.
+12. **E-mail d'une fiche du Personnel facultatif** (règle tranchée le 16/12, hors périmètre articles, relevé par l'e2e). L'écran de la fiche (étape Contacts) et l'import Excel l'exigeaient, le serveur non : une fiche sans e-mail ne se modifiait à l'écran qu'en inventant une adresse. Il est désormais facultatif partout, format contrôlé quand il est rempli (colonne `Email` du modèle Excel, l'ancien en-tête `Email *` reste lu). Il reste obligatoire pour créer un compte INTERNE : le serveur répondait déjà 400 sans adresse dans la fiche ni dans la requête, ce que `ProfilsDirectionAdminIT` vérifie maintenant. Specs Jest : `formulaire-employe.component.spec.ts`, `import-employe-excel.service.spec.ts`.
 
 ## 5. Backend : ce qui a été fait (B1 à B8)
 
@@ -273,3 +274,11 @@ Aucun changement de contrat pendant la phase F : le front consomme ceux du §7 p
 ### 10.7 Écrans à retester (recette)
 
 Catalogue produits (création par famille et nature, filtres, export et import Excel avec la colonne Famille, désactivation refusée pour un article en stock) ; catégories ; matières premières et formulations (identité de l'article) ; formats de conditionnement ; produits phyto ; parc matériel (création, réforme, remise au parc, historique) ; Magasins ; Cas à trancher du catalogue.
+
+## 11. Écrans cassés en production (version actuelle)
+
+Pour information seulement, sans correction sur `main` / `master` (même règle que `1d2-convergence.md` §6).
+
+| Écran | Défaut | Effet |
+|---|---|---|
+| Fiche du Personnel (modification et création, étape Contacts) ; import Excel des employés | e-mail exigé par le front (`Validators.required`, « Email obligatoire. »), alors que le serveur l'accepte absent | une fiche sans e-mail (fiche ancienne, agent de terrain sans adresse) ne s'enregistre pas à l'écran sans inventer une adresse ; une ligne Excel sans e-mail est refusée. Corrigé en 1e (§4, écart 12) |

@@ -125,6 +125,23 @@ class ProfilsDirectionAdminIT extends SecuriteITBase {
     }
 
     @Test
+    void compte_interne_depuis_une_fiche_sans_email_refuse_sans_adresse_dans_la_requete() throws Exception {
+        // Règle du 16/12 : l'e-mail d'une fiche est facultatif ; il reste obligatoire pour un compte INTERNE.
+        mongoTemplate.getCollection("dossiers_employes").updateOne(new Document("_id", FICHE),
+                new Document("$unset", new Document("email", "")));
+        String directrice = jetonDirectrice();
+        MockHttpServletResponse refus = envoyer(post("/api/parametres/comptes"), directrice,
+                Map.of("type", "INTERNE", "employeId", FICHE, "motDePasseInitial", "Provisoire-1"));
+        assertThat(refus.getStatus()).as(refus.getContentAsString()).isEqualTo(400);
+        assertThat(refus.getContentAsString()).contains("Adresse e-mail obligatoire");
+        assertThat(mongoTemplate.find(new Query(Criteria.where("employeId").is(FICHE)), Compte.class)).isEmpty();
+
+        MockHttpServletResponse cree = envoyer(post("/api/parametres/comptes"), directrice, Map.of("type", "INTERNE",
+                "employeId", FICHE, "email", EMAIL_RECRUE, "motDePasseInitial", "Provisoire-1"));
+        assertThat(cree.getStatus()).as("adresse donnée à la création du compte").isEqualTo(201);
+    }
+
+    @Test
     void acces_externe_avec_date_de_fin_obligatoire() throws Exception {
         String directrice = jetonDirectrice();
         mongoTemplate.remove(new Query(Criteria.where("identifiants.email").is("auditeur.1g@cabinet.test")), Compte.class);
