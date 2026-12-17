@@ -6,7 +6,7 @@ package com.example.Pointage_Cleanic.Enum.pieces;
  * <p>Codes imposés par le CDC §3 « Services communs » : {@code DEV}, {@code FAC}, {@code BS},
  * {@code BE}, {@code OF}, {@code LOT}, {@code DD}, {@code BC}, {@code BCA}, {@code CHQ}. Codes
  * proposés pour les pièces que le CDC ne code pas : {@code CNG}, {@code INV}, {@code MVT},
- * {@code BUL}, {@code DSO}, {@code SAN}, {@code IMP}.
+ * {@code BUL}, {@code DSO}, {@code SAN}, {@code IMP}, {@code CTR} (1f).
  *
  * <p>Le nom de la constante est le code imprimé dans le numéro ({@code BE-2026-0001}). Portés en
  * 1b : {@link #BE}, {@link #BS}, {@link #INV}. Les autres attendent leur sous-branche.
@@ -28,7 +28,9 @@ public enum TypePiece {
     BUL("Bulletin de paie"),
     DSO("Déclaration sociale"),
     SAN("Sanction"),
-    IMP("Import");
+    IMP("Import"),
+    /** Contrat client (lot 1 / 1f, D8) : code proposé, le CDC ne le code pas. */
+    CTR("Contrat client");
 
     private final String libelle;
 

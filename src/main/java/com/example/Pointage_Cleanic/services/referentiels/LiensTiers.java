@@ -1,6 +1,8 @@
 package com.example.Pointage_Cleanic.services.referentiels;
 
+import com.example.Pointage_Cleanic.Enum.commercial.StatutContrat;
 import com.example.Pointage_Cleanic.Enum.stockv2.StatutBon;
+import com.example.Pointage_Cleanic.entities.commercial.ContratClient;
 import com.example.Pointage_Cleanic.entities.stockv2.BonEntree;
 import com.example.Pointage_Cleanic.entities.stockv2.ProduitStock;
 import com.example.Pointage_Cleanic.entities.terrain.SiteClient;
@@ -31,6 +33,11 @@ public class LiensTiers {
                 SiteClient.class);
         if (sites > 0) {
             liens.add(sites + " site(s) actif(s) du Terrain");
+        }
+        long contrats = mongoTemplate.count(new Query(Criteria.where("clientId").is(clientId)
+                .and("statut").is(StatutContrat.EN_COURS)), ContratClient.class);
+        if (contrats > 0) {
+            liens.add(contrats + " contrat(s) en cours");
         }
         return liens;
     }
