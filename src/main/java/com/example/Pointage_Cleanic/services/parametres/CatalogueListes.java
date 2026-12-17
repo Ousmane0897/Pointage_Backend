@@ -29,6 +29,9 @@ public class CatalogueListes {
             new DefinitionListe("entreprise.modesPaiement", "Modes de paiement", "entreprise", List.of()),
             new DefinitionListe("entreprise.motifsDesactivation", "Motifs de désactivation", "entreprise", List.of()),
             new DefinitionListe("entreprise.motifsAnnulation", "Motifs d'annulation", "entreprise", List.of()),
+            // Lot 1 / 1f (D8) : conditions de paiement d'un fournisseur ; le CDC n'en donne pas les
+            // valeurs, la liste reste vide jusqu'à sa saisie dans « Seuils et listes ».
+            new DefinitionListe("entreprise.conditionsPaiement", "Conditions de paiement des fournisseurs", "entreprise", List.of()),
             new DefinitionListe("stock.famillesArticles", "Familles d'articles", "stock", List.of("compteComptable")),
             new DefinitionListe("stock.typesMagasin", "Types de magasin", "stock", List.of()));
 

@@ -178,11 +178,24 @@ public class CatalogueDroits {
                 .saisie("supervision", "Supervision technique (événements)");
         l.add(parametres.rubrique("Paramètres et accès"));
 
+        Constructeur commercial = new Constructeur("commercial");
+        commercial.groupe("Clients et contrats (CDC §9, fiches minimales du lot 1)")
+                .saisie("clients", "Clients")
+                .saisie("contrats", "Contrats clients");
+        l.add(commercial.rubrique("Commercial"));
+
+        Constructeur finances = new Constructeur("finances");
+        finances.groupe("Fournisseurs (CDC §11.5, fiche minimale du lot 1)")
+                .saisie("fournisseurs", "Fournisseurs");
+        l.add(finances.rubrique("Finances"));
+
         Constructeur referentiels = new Constructeur("referentiels");
-        referentiels.groupe("Référentiels communs (D8, 1d, 1e)")
+        referentiels.groupe("Référentiels communs (D8, 1d, 1e, 1f)")
                 .saisie("employes", "Employés")
                 .saisie("sites", "Sites")
-                .saisie("articles", "Articles");
+                .saisie("articles", "Articles")
+                .saisie("clients", "Clients")
+                .saisie("fournisseurs", "Fournisseurs");
         l.add(referentiels.rubrique("Référentiels"));
 
         return List.copyOf(l);

@@ -1,0 +1,42 @@
+package com.example.Pointage_Cleanic.exception;
+
+import lombok.Getter;
+import org.springframework.http.HttpStatus;
+
+/**
+ * Règle des référentiels client, fournisseur et contrat client (lot 1 / 1f), avec son code et son statut :
+ * <ul>
+ *   <li>{@code TIERS_UTILISE} (409) : désactivation d'un client ou d'un fournisseur encore utilisé ;</li>
+ *   <li>{@code DOUBLON} (409) : NINEA ou raison sociale déjà portés par une autre fiche ;</li>
+ *   <li>{@code PLUSIEURS_EMPLOYES} (409) : un RIB d'une grille ne se recopie qu'à un seul employé ;</li>
+ *   <li>{@code CONFLIT_CHAMP} (409) : une valeur déjà présente sur l'employé n'est jamais remplacée.</li>
+ * </ul>
+ */
+@Getter
+public class ReferentielTiersException extends RuntimeException {
+
+    private final String code;
+    private final HttpStatus statut;
+
+    private ReferentielTiersException(String code, HttpStatus statut, String message) {
+        super(message);
+        this.code = code;
+        this.statut = statut;
+    }
+
+    public static ReferentielTiersException tiersUtilise(String message) {
+        return new ReferentielTiersException("TIERS_UTILISE", HttpStatus.CONFLICT, message);
+    }
+
+    public static ReferentielTiersException doublon(String message) {
+        return new ReferentielTiersException("DOUBLON", HttpStatus.CONFLICT, message);
+    }
+
+    public static ReferentielTiersException plusieursEmployes(String message) {
+        return new ReferentielTiersException("PLUSIEURS_EMPLOYES", HttpStatus.CONFLICT, message);
+    }
+
+    public static ReferentielTiersException conflitChamp(String message) {
+        return new ReferentielTiersException("CONFLIT_CHAMP", HttpStatus.CONFLICT, message);
+    }
+}

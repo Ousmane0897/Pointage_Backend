@@ -98,6 +98,14 @@ public class TerrainExceptionHandler {
         return ResponseEntity.status(ex.getStatut()).body(corps);
     }
 
+    /** Règles des référentiels client et fournisseur (lot 1 / 1f) : même format Terrain, plus le code. */
+    @ExceptionHandler(ReferentielTiersException.class)
+    public ResponseEntity<Map<String, Object>> handleReferentielTiers(ReferentielTiersException ex) {
+        Map<String, Object> corps = body(ex.getMessage(), ex.getStatut());
+        corps.put("error", ex.getCode());
+        return ResponseEntity.status(ex.getStatut()).body(corps);
+    }
+
     @ExceptionHandler(ParametreException.class)
     public ResponseEntity<Map<String, Object>> handleParametre(ParametreException ex) {
         return ResponseEntity.status(ex.getStatus()).body(body(ex.getMessage(), ex.getStatus()));

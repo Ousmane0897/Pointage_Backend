@@ -190,6 +190,15 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(ex.getStatut()).body(body);
     }
 
+    /** Règles des référentiels client, fournisseur, contrat et grille (lot 1 / 1f). */
+    @ExceptionHandler(ReferentielTiersException.class)
+    public ResponseEntity<Map<String, Object>> handleReferentielTiers(ReferentielTiersException ex) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("error", ex.getCode());
+        body.put("message", ex.getMessage());
+        return ResponseEntity.status(ex.getStatut()).body(body);
+    }
+
     /** Transition d'état refusée sur un objet du socle (lot 1 / 1b). */
     @ExceptionHandler(TransitionInterditeException.class)
     public ResponseEntity<Map<String, Object>> handleTransitionInterdite(TransitionInterditeException ex) {
