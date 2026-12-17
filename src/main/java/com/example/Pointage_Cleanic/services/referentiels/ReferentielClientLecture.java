@@ -1,7 +1,10 @@
 package com.example.Pointage_Cleanic.services.referentiels;
 
 import com.example.Pointage_Cleanic.Dto.referentiels.ClientReferenceDto;
+import com.example.Pointage_Cleanic.Dto.referentiels.ResolutionClientDto;
 import com.example.Pointage_Cleanic.entities.commercial.Client;
+import com.example.Pointage_Cleanic.entities.commercial.ContratClient;
+import com.example.Pointage_Cleanic.services.tiers.RegleTiers;
 import com.example.Pointage_Cleanic.exception.ResourceNotFoundException;
 import com.example.Pointage_Cleanic.util.PageResponse;
 import lombok.RequiredArgsConstructor;
@@ -89,6 +92,33 @@ public class ReferentielClientLecture {
         Client c = charger(clientId);
         if (!c.isActif()) {
             throw new IllegalArgumentException("Client désactivé : " + c.getCode());
+        }
+        return c;
+    }
+
+    /**
+     * Rattachement d'une raison sociale à une fiche client active (règle du 17/12) : par raison
+     * sociale normalisée, s'il n'y en a qu'une ; sinon rien n'est deviné.
+     */
+    public ResolutionClientDto resoudre(String raisonSociale) {
+        String normalisee = RegleTiers.raisonSociale(raisonSociale);
+        if (normalisee.isEmpty()) {
+            return new ResolutionClientDto(ResolutionClientDto.Statut.AUCUN, 0, null);
+        }
+        List<Client> trouves = mongoTemplate.find(new Query(Criteria.where("raisonSocialeNormalisee").is(normalisee)
+                .and("actif").is(true)).limit(2), Client.class);
+        return switch (trouves.size()) {
+            case 0 -> new ResolutionClientDto(ResolutionClientDto.Statut.AUCUN, 0, null);
+            case 1 -> new ResolutionClientDto(ResolutionClientDto.Statut.UNIQUE, 1, ClientReferenceDto.de(trouves.get(0)));
+            default -> new ResolutionClientDto(ResolutionClientDto.Statut.PLUSIEURS, trouves.size(), null);
+        };
+    }
+
+    /** Contrat client lu par le serveur (fiche site) ; 400 s'il est absent. */
+    public ContratClient chargerContrat(String contratId) {
+        ContratClient c = contratId == null || contratId.isBlank() ? null : mongoTemplate.findById(contratId, ContratClient.class);
+        if (c == null) {
+            throw new IllegalArgumentException("Contrat client introuvable : " + contratId);
         }
         return c;
     }

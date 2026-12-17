@@ -1,6 +1,7 @@
 package com.example.Pointage_Cleanic.controllers.referentiels;
 
 import com.example.Pointage_Cleanic.Dto.referentiels.ClientReferenceDto;
+import com.example.Pointage_Cleanic.Dto.referentiels.ResolutionClientDto;
 import com.example.Pointage_Cleanic.security.DroitsExpr;
 import com.example.Pointage_Cleanic.services.referentiels.ReferentielClientLecture;
 import com.example.Pointage_Cleanic.util.PageResponse;
@@ -34,6 +35,13 @@ public class ReferentielClientsController {
                                                        @RequestParam(defaultValue = "0") int page,
                                                        @RequestParam(defaultValue = "50") int size) {
         return lecture.rechercher(q, actif, page, size);
+    }
+
+    /** Import Excel des sites : rattache la raison sociale d'une ligne à une seule fiche active, sinon erreur. */
+    @GetMapping("/resoudre")
+    @Operation(operationId = "resoudreClientReferentiel")
+    public ResolutionClientDto resoudre(@RequestParam String raisonSociale) {
+        return lecture.resoudre(raisonSociale);
     }
 
     @GetMapping("/{id}")

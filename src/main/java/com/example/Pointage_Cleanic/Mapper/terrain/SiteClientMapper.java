@@ -22,6 +22,8 @@ public interface SiteClientMapper {
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "motifDesactivation", ignore = true)
     @Mapping(target = "version", ignore = true)
+    @Mapping(target = "raisonSociale", ignore = true)
+    @Mapping(target = "raisonSocialeOrigine", ignore = true)
     SiteClient toEntity(SiteClientDto dto);
 
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
@@ -33,6 +35,8 @@ public interface SiteClientMapper {
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "motifDesactivation", ignore = true)
     @Mapping(target = "version", ignore = true)
+    @Mapping(target = "raisonSociale", ignore = true)
+    @Mapping(target = "raisonSocialeOrigine", ignore = true)
     @Mapping(target = "actif", ignore = true)
     void updateEntityFromDto(SiteClientDto dto, @MappingTarget SiteClient entity);
 

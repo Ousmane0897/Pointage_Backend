@@ -29,7 +29,10 @@ public class SiteClientDto {
     @NotBlank
     private String nom;
 
+    /** Lecture seule (1f) : lue dans la fiche client par le serveur. */
     private String raisonSociale;
+    /** Lecture seule (1f) : ancienne raison sociale saisie en texte. */
+    private String raisonSocialeOrigine;
 
     @NotBlank
     private String adresse;

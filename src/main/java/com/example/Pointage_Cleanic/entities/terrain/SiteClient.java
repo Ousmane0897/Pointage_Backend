@@ -26,7 +26,13 @@ public class SiteClient {
     private String code;
 
     private String nom;
+    /**
+     * Raison sociale du client : instantané écrit par le serveur depuis la fiche client
+     * ({@code clientId}, lot 1 / 1f) ; jamais prise de la requête.
+     */
     private String raisonSociale;
+    /** Ancienne raison sociale saisie en texte, gardée quand le site est rattaché à un client (1f). */
+    private String raisonSocialeOrigine;
     private String adresse;
     private String ville;
     private String pays;

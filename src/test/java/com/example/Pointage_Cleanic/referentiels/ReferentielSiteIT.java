@@ -1,6 +1,10 @@
 package com.example.Pointage_Cleanic.referentiels;
 
 import com.example.Pointage_Cleanic.Enum.comptes.NiveauDroit;
+import com.example.Pointage_Cleanic.Enum.commercial.StatutContrat;
+import com.example.Pointage_Cleanic.entities.commercial.Client;
+import com.example.Pointage_Cleanic.entities.commercial.ContratClient;
+import com.example.Pointage_Cleanic.entities.commercial.SiteContrat;
 import com.example.Pointage_Cleanic.entities.terrain.SiteClient;
 import com.example.Pointage_Cleanic.security.SecuriteITBase;
 import com.example.Pointage_Cleanic.services.parametres.DefinitionsParametres;
@@ -13,6 +17,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MvcResult;
@@ -47,16 +53,24 @@ class ReferentielSiteIT extends SecuriteITBase {
     private ParametreService parametres;
 
     private String terrain;
+    private String clientId;
+    private String contratId;
 
     @BeforeEach
     void preparer() {
         nettoyer();
         terrain = jetonCompte("terrain.refsite@cleanic.sn", Map.of("terrain.sitesClients", NiveauDroit.SAISIE), Set.of());
+        clientId = mongoTemplate.insert(Client.builder().code(PREFIXE + "CLI").raisonSociale(PREFIXE + "Client")
+                .raisonSocialeNormalisee("refsite client").actif(true).build()).getId();
+        contratId = mongoTemplate.insert(ContratClient.builder().clientId(clientId).clientRaisonSociale(PREFIXE + "Client")
+                .statut(StatutContrat.EN_COURS).build()).getId();
     }
 
     @AfterEach
     void nettoyer() {
         mongoTemplate.remove(new Query(Criteria.where("code").regex("^" + PREFIXE)), SiteClient.class);
+        mongoTemplate.remove(new Query(Criteria.where("code").regex("^" + PREFIXE)), Client.class);
+        mongoTemplate.remove(new Query(Criteria.where("clientRaisonSociale").regex("^" + PREFIXE)), ContratClient.class);
         for (String cle : List.of(DefinitionsParametres.Site.CLIENT_OBLIGATOIRE, DefinitionsParametres.Site.CONTRAT_OBLIGATOIRE)) {
             mongoTemplate.remove(new Query(Criteria.where("cle").is(cle)), "parametres");
             parametres.invalider(cle);
@@ -75,6 +89,20 @@ class ReferentielSiteIT extends SecuriteITBase {
     private MvcResult creer(String json) throws Exception {
         MockMultipartFile part = new MockMultipartFile("site", "site.json", MediaType.APPLICATION_JSON_VALUE, json.getBytes());
         return mockMvc.perform(avec(multipart("/api/terrain/sites-clients").file(part), terrain)).andReturn();
+    }
+
+    private MvcResult modifier(String id, String json) throws Exception {
+        MockMultipartFile part = new MockMultipartFile("site", "site.json", MediaType.APPLICATION_JSON_VALUE, json.getBytes());
+        return mockMvc.perform(avec(multipart(HttpMethod.PUT, "/api/terrain/sites-clients/" + id).file(part), terrain)).andReturn();
+    }
+
+    private void listerDansContrat(String siteId) {
+        mongoTemplate.updateFirst(new Query(Criteria.where("_id").is(contratId)),
+                new Update().push("sites", SiteContrat.builder().siteId(siteId).siteNom("Site").build()), ContratClient.class);
+    }
+
+    private String id(MvcResult r) throws Exception {
+        return objectMapper.readTree(r.getResponse().getContentAsString()).get("id").asText();
     }
 
     private void activer(String cle) throws Exception {
@@ -123,20 +151,53 @@ class ReferentielSiteIT extends SecuriteITBase {
         MvcResult refuse = creer(siteJson(PREFIXE + "C", null, null, true));
         assertThat(refuse.getResponse().getStatus()).isEqualTo(400);
         assertThat(refuse.getResponse().getContentAsString()).contains("Client obligatoire");
-        assertThat(creer(siteJson(PREFIXE + "D", "client-1", null, true)).getResponse().getStatus()).isEqualTo(201);
+        assertThat(creer(siteJson(PREFIXE + "D", clientId, null, true)).getResponse().getStatus()).isEqualTo(201);
     }
 
     @Test
     void contrat_obligatoire_pour_un_site_actif_quand_le_parametre_est_active() throws Exception {
         activer(DefinitionsParametres.Site.CONTRAT_OBLIGATOIRE);
         assertThat(creer(siteJson(PREFIXE + "E", null, null, true)).getResponse().getStatus()).isEqualTo(400);
-        assertThat(creer(siteJson(PREFIXE + "F", null, "contrat-1", true)).getResponse().getStatus()).isEqualTo(201);
 
-        MvcResult inactif = creer(siteJson(PREFIXE + "G", null, null, false));
+        MvcResult inactif = creer(siteJson(PREFIXE + "G", clientId, null, false));
         assertThat(inactif.getResponse().getStatus()).as("un site inactif n'exige pas de contrat").isEqualTo(201);
-        String id = objectMapper.readTree(inactif.getResponse().getContentAsString()).get("id").asText();
+        String id = id(inactif);
         MvcResult reactive = mockMvc.perform(avec(post("/api/terrain/sites-clients/{id}/reactiver", id), terrain)).andReturn();
         assertThat(reactive.getResponse().getStatus()).as("réactivation sans contrat").isEqualTo(400);
+
+        // Parcours quand le contrat est obligatoire : site créé inactif, listé dans le contrat,
+        // contrat posé sur la fiche, puis réactivation.
+        listerDansContrat(id);
+        assertThat(modifier(id, siteJson(PREFIXE + "G", clientId, contratId, false)).getResponse().getStatus()).isEqualTo(200);
+        assertThat(mockMvc.perform(avec(post("/api/terrain/sites-clients/{id}/reactiver", id), terrain))
+                .andReturn().getResponse().getStatus()).as("réactivation avec un contrat qui liste le site").isEqualTo(200);
+    }
+
+    @Test
+    void le_contrat_se_pose_apres_la_creation_et_doit_lister_le_site() throws Exception {
+        MvcResult creation = creer(siteJson(PREFIXE + "K", clientId, contratId, true));
+        assertThat(creation.getResponse().getStatus()).as("création avec un contrat").isEqualTo(400);
+        assertThat(creation.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8))
+                .contains("après la création du site");
+
+        String id = id(creer(siteJson(PREFIXE + "K", clientId, null, true)));
+        MvcResult horsContrat = modifier(id, siteJson(PREFIXE + "K", clientId, contratId, true));
+        assertThat(horsContrat.getResponse().getStatus()).isEqualTo(400);
+        assertThat(objectMapper.readTree(horsContrat.getResponse().getContentAsString()).get("error").asText())
+                .isEqualTo("SITE_HORS_CONTRAT");
+
+        listerDansContrat(id);
+        assertThat(modifier(id, siteJson(PREFIXE + "K", clientId, contratId, true)).getResponse().getStatus())
+                .as("contrat qui liste le site").isEqualTo(200);
+
+        // Réactivation : le contrat posé doit toujours lister le site.
+        mongoTemplate.updateFirst(new Query(Criteria.where("_id").is(id)), new Update().set("actif", false), SiteClient.class);
+        mongoTemplate.updateFirst(new Query(Criteria.where("_id").is(contratId)), new Update().set("sites", List.of()),
+                ContratClient.class);
+        MvcResult reactivation = mockMvc.perform(avec(post("/api/terrain/sites-clients/{id}/reactiver", id), terrain)).andReturn();
+        assertThat(reactivation.getResponse().getStatus()).isEqualTo(400);
+        assertThat(objectMapper.readTree(reactivation.getResponse().getContentAsString()).get("error").asText())
+                .isEqualTo("SITE_HORS_CONTRAT");
     }
 
     @Test
