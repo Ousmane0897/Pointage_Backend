@@ -35,5 +35,16 @@ public enum NatureRapprochement {
      * (migration 0045, lot 1 / 1e) : rien n'est automatique ; CREER un article pour le groupe ou LIER
      * à un article MATERIEL. Écran « Cas à trancher » du catalogue.
      */
-    ARTICLE_MATERIEL
+    ARTICLE_MATERIEL,
+    /**
+     * Fiche client reprise du texte (migration 0049, lot 1 / 1f) proche d'une autre ({@code TIERS_PROCHE},
+     * non bloquant) : LIER (fusion dans la fiche choisie) ou DISTINCTS. Écran « Cas à trancher » du Commercial.
+     */
+    CLIENT_TEXTE,
+    /**
+     * Fiche fournisseur reprise du texte (migration 0050, lot 1 / 1f) proche d'une autre
+     * ({@code TIERS_PROCHE}), ou article dont le fournisseur diffère de celui de sa matière première ou
+     * de son produit phyto ({@code FOURNISSEUR_DIVERGENT}) ; non bloquants. Écran « Cas à trancher » des Finances.
+     */
+    FOURNISSEUR_TEXTE
 }

@@ -72,6 +72,7 @@ public class MatieresPremieresArticlesMigration {
     private final DecisionsMigration decisions;
     private final RapprochementsEnAttente attente;
     private final Clock clock;
+    private final RepriseTiers reprise;
 
     /** Hors transaction : suppression de l'index {@code code_unique} s'il existe. */
     public void preparer() {
@@ -231,7 +232,6 @@ public class MatieresPremieresArticlesMigration {
                 .append("famille", FAMILLE_CREATION)
                 .append("nature", NatureArticle.CONSOMMABLE.name())
                 .append("unite", uniteArticle)
-                .append("fournisseurPrincipal", mp.getString("fournisseur"))
                 .append("seuilAlerte", 0.0)
                 .append("prixUnitaire", 0L)
                 .append("suiviParLot", false)
@@ -243,6 +243,7 @@ public class MatieresPremieresArticlesMigration {
         if (!mp.getBoolean("actif", false)) {
             article.append("motifDesactivation", "Matière première inactive reprise (" + ID + ")");
         }
+        reprise.fournisseurPourArticle(mp, article);
         mongoTemplate.getCollection(ProduitStock.COLLECTION).insertOne(article);
         index.ajouter(article);
         return article;

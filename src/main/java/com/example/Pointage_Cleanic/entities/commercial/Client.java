@@ -61,6 +61,8 @@ public class Client {
 
     private boolean actif;
     private String motifDesactivation;
+    /** Fiche reprise fusionnée dans une autre (reprise 1f, cas {@code TIERS_PROCHE} tranché par LIER). */
+    private String fusionneeDans;
     private String remarque;
 
     @CreatedBy
