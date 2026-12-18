@@ -76,7 +76,7 @@ class ComparatifAnalyseServiceIT extends MongoTestContainer {
                 .type(TypeSortie.CONSOMMATION_INTERNE)
                 .date(date)
                 .siteSourceId(siteId)
-                .destinataire(DestinatairePayload.builder().type(TypeDestinataire.CLIENT).clientNom("C").build())
+                .destinataire(DestinatairePayload.builder().type(TypeDestinataire.CLIENT).clientId(com.example.Pointage_Cleanic.tiers.TiersDeTest.client(mongoTemplate, "C")).build())
                 .lignes(List.of(LignePayload.builder().produitId(produitId).quantite(qte).build()))
                 .build();
         String id = bonSortieService.creer(payload).getId();

@@ -22,6 +22,7 @@ public class ChantierDto {
     private String nom;
     private String siteId;
     private String siteNom;
+    private String clientId;
     private String client;
     private String description;
 

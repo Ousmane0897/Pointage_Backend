@@ -7,7 +7,10 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/** Destinataire d'un bon de sortie. type=SITE -> siteId ; AGENT -> agentId ; CLIENT -> clientNom. */
+/**
+ * Destinataire d'un bon de sortie. type=SITE -> siteId ; AGENT -> agentId ; CLIENT -> clientId (1f) ;
+ * {@code clientNom} n'est plus lu (raison sociale lue dans la fiche client).
+ */
 @Data
 @Builder
 @NoArgsConstructor
@@ -17,5 +20,6 @@ public class DestinatairePayload {
     private TypeDestinataire type;
     private String siteId;
     private String agentId;
+    private String clientId;
     private String clientNom;
 }

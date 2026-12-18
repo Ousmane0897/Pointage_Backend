@@ -208,7 +208,10 @@ public final class DefinitionsParametres {
         l.add(DefinitionParametre.de(Site.CLIENT_OBLIGATOIRE, "terrain", BOOLEEN)
                 .libelle("Site : client obligatoire").defaut(false).lueA(lueA).construire());
         l.add(DefinitionParametre.de(Site.CONTRAT_OBLIGATOIRE, "terrain", BOOLEEN)
-                .libelle("Site : un site actif est rattaché à un contrat client en cours").defaut(false)
+                // Ne pas passer à true avant le lot 5 (consigne du 17/12) : un contrat en cours ne change pas sa
+                // liste de sites sans avenant, et le contrat d'un site doit le lister (SITE_HORS_CONTRAT, 1f).
+                .libelle("Site : un site actif est rattaché à un contrat client en cours. Ne pas activer avant "
+                        + "le lot 5 : ajouter un site à un contrat en cours demande un avenant").defaut(false)
                 .lueA(lueA).construire());
     }
 

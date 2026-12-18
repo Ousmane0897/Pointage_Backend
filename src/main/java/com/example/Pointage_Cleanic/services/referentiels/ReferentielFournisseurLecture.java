@@ -91,6 +91,19 @@ public class ReferentielFournisseurLecture {
         return c;
     }
 
+    /**
+     * Fiches actives dont la raison sociale normalisée est celle-ci (deux au plus) : rattachement
+     * d'un texte d'import à une seule fiche, sinon rien n'est deviné (règle du 17/12).
+     */
+    public List<Fournisseur> parRaisonSociale(String raisonSociale) {
+        String normalisee = com.example.Pointage_Cleanic.services.tiers.RegleTiers.raisonSociale(raisonSociale);
+        if (normalisee.isEmpty()) {
+            return List.of();
+        }
+        return mongoTemplate.find(new Query(Criteria.where("raisonSocialeNormalisee").is(normalisee)
+                .and("actif").is(true)).limit(2), Fournisseur.class);
+    }
+
     /** Fournisseurs en une requête (listes : noms résolus en lot), par identifiant. */
     public Map<String, Fournisseur> fournisseurs(Collection<String> ids) {
         List<String> uniques = ids == null ? List.of() : ids.stream().filter(Objects::nonNull).distinct().toList();

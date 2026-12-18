@@ -9,6 +9,11 @@ import java.util.Date;
  * Compte les requêtes reçues par une collection, avec le profileur de MongoDB (niveau 2) : sans
  * contexte Spring dédié. Les tests sont exécutés un par un ({@code maxParallelForks = 1}) : seules
  * les requêtes du test en cours sont comptées. Sert à vérifier qu'une liste est résolue « en lot ».
+ *
+ * <p>Le début du comptage est lu à l'<b>horloge du serveur</b> ({@code hello.localTime}), comme les
+ * horodatages {@code ts} du profileur : l'horloge du poste et celle du conteneur Docker peuvent
+ * s'écarter de quelques dizaines de millisecondes, assez pour exclure toutes les lectures d'une
+ * requête rapide (correctif du 18/12 : 0 lecture comptée au lieu de 3 dans une suite complète).
  */
 final class CompteurRequetesMongo implements AutoCloseable {
 
@@ -21,8 +26,8 @@ final class CompteurRequetesMongo implements AutoCloseable {
         this.collection = collection;
         mongoTemplate.getDb().runCommand(new Document("profile", 0));
         mongoTemplate.getDb().getCollection("system.profile").drop();
+        this.debut = mongoTemplate.getDb().runCommand(new Document("hello", 1)).getDate("localTime");
         mongoTemplate.getDb().runCommand(new Document("profile", 2));
-        this.debut = new Date();
     }
 
     static CompteurRequetesMongo demarrer(MongoTemplate mongoTemplate, String collection) {

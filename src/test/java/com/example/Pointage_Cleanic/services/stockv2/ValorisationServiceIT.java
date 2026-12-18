@@ -84,6 +84,7 @@ class ValorisationServiceIT extends MongoTestContainer {
         BonEntreePayload payload = BonEntreePayload.builder()
                 .type(TypeEntree.ACHAT_FOURNISSEUR)
                 .siteDestinationId(SITE_A)
+                .fournisseurId(com.example.Pointage_Cleanic.tiers.TiersDeTest.fournisseur(mongoTemplate, "Fournisseur X"))
                 .lignes(List.of(LignePayload.builder().produitId(produitId).quantite(quantite).prixUnitaire(prixAchat).build()))
                 .build();
         String id = bonEntreeService.creer(payload).getId();

@@ -72,7 +72,7 @@ class AnalyseDonsServiceIT extends MongoTestContainer {
                 .type(TypeSortie.DON)
                 .date(date)
                 .siteSourceId(SITE_A)
-                .destinataire(DestinatairePayload.builder().type(TypeDestinataire.CLIENT).clientNom(beneficiaire).build())
+                .destinataire(DestinatairePayload.builder().type(TypeDestinataire.CLIENT).clientId(com.example.Pointage_Cleanic.tiers.TiersDeTest.client(mongoTemplate, beneficiaire)).build())
                 .natureDon(nature)
                 .beneficiaireDon(beneficiaire)
                 .lignes(List.of(LignePayload.builder().produitId(produitId).quantite(qte).build()))

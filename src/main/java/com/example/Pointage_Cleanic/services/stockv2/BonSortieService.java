@@ -69,6 +69,7 @@ public class BonSortieService {
     private final MongoTemplate mongoTemplate;
     private final HabilitationStock habilitation;
     private final ContrePassementStockService contrePassement;
+    private final com.example.Pointage_Cleanic.services.referentiels.ReferentielClientLecture clients;
 
     public PageResponse<BonSortieDto> list(int page, int size, String q, StatutBon statut, TypeSortie type,
                                            String siteId, LocalDate dateDebut, LocalDate dateFin) {
@@ -431,10 +432,12 @@ public class BonSortieService {
                                 referentielEmploye.valideEtCharge(payload.getAgentId())));
             }
             case CLIENT -> {
-                if (payload.getClientNom() == null || payload.getClientNom().isBlank()) {
-                    throw new IllegalArgumentException("Destinataire CLIENT : clientNom obligatoire");
+                // 1f (D8) : client lu par identifiant, raison sociale recopiée par le serveur.
+                if (payload.getClientId() == null || payload.getClientId().isBlank()) {
+                    throw new IllegalArgumentException("Destinataire CLIENT : clientId obligatoire");
                 }
-                builder.clientNom(payload.getClientNom().trim());
+                var client = clients.chargerActif(payload.getClientId().strip());
+                builder.clientId(client.getId()).clientNom(client.getRaisonSociale());
             }
         }
         return builder.build();

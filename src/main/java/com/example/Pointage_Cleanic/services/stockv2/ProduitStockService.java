@@ -67,6 +67,7 @@ public class ProduitStockService {
     private final ListeChoixService listesChoix;
     private final JournalAudit journalAudit;
     private final LiensArticle liensArticle;
+    private final com.example.Pointage_Cleanic.services.referentiels.ReferentielFournisseurLecture fournisseurs;
 
     /** Liste de choix des 6 familles du CDC §8.1 (1c, ChangeUnit 0023). */
     public static final String LISTE_FAMILLES = "stock.famillesArticles";
@@ -78,6 +79,16 @@ public class ProduitStockService {
 
     public PageResponse<ProduitDto> list(int page, int size, String q, String famille,
                                          String categorieId, String fournisseur,
+                                         Boolean sousSeuil, Boolean actif) {
+        return list(page, size, q, famille, categorieId, null, fournisseur, sousSeuil, actif);
+    }
+
+    /**
+     * Liste des articles ; {@code fournisseurId} (1f) filtre par fiche fournisseur, {@code fournisseur}
+     * (texte) reste un filtre sur l'instantané de la raison sociale.
+     */
+    public PageResponse<ProduitDto> list(int page, int size, String q, String famille,
+                                         String categorieId, String fournisseurId, String fournisseur,
                                          Boolean sousSeuil, Boolean actif) {
         Query query = new Query().with(Sort.by("libelle").ascending());
         if (q != null && !q.isBlank()) {
@@ -93,6 +104,9 @@ public class ProduitStockService {
         }
         if (categorieId != null && !categorieId.isBlank()) {
             query.addCriteria(Criteria.where("categorieId").is(categorieId));
+        }
+        if (fournisseurId != null && !fournisseurId.isBlank()) {
+            query.addCriteria(Criteria.where("fournisseurPrincipalId").is(fournisseurId));
         }
         if (fournisseur != null && !fournisseur.isBlank()) {
             query.addCriteria(Criteria.where("fournisseurPrincipal").regex(".*" + Pattern.quote(fournisseur) + ".*", "i"));
@@ -157,6 +171,7 @@ public class ProduitStockService {
         ProduitStock entity = mapper.toEntity(dto);
         entity.setId(null);
         entity.setActif(true);
+        appliquerFournisseur(entity, null);
         controlerFamille(entity.getFamille());
         controlerNature(entity);
         appliquerPhoto(entity, photo, false);
@@ -179,7 +194,9 @@ public class ProduitStockService {
         }
         protection.proteger(dto, entity);
         String familleAvant = entity.getFamille();
+        String fournisseurAvant = entity.getFournisseurPrincipalId();
         mapper.updateEntityFromDto(dto, entity);
+        appliquerFournisseur(entity, fournisseurAvant);
         if (!java.util.Objects.equals(familleAvant, entity.getFamille())) {
             controlerFamille(entity.getFamille());
         }
@@ -380,6 +397,7 @@ public class ProduitStockService {
                     .categorieId(categorieId)
                     .sousCategorie(l.getSousCategorie())
                     .unite(l.getUnite())
+                    .fournisseurPrincipalId(l.getFournisseurPrincipalId())
                     .fournisseurPrincipal(l.getFournisseurPrincipal())
                     .seuilAlerte(l.getSeuilAlerte())
                     .prixUnitaire(l.getPrixUnitaire())
@@ -414,6 +432,52 @@ public class ProduitStockService {
         return ids;
     }
 
+    /**
+     * Fournisseur principal lu par identifiant (1f, D8) : raison sociale recopiée par le serveur ;
+     * un nouveau fournisseur doit être actif ; "" le retire.
+     */
+    private void appliquerFournisseur(ProduitStock article, String avant) {
+        String id = article.getFournisseurPrincipalId();
+        if (id == null || id.isBlank()) {
+            article.setFournisseurPrincipalId(null);
+            if (avant != null || id != null) {
+                article.setFournisseurPrincipal(null);
+            }
+            return;
+        }
+        id = id.strip();
+        article.setFournisseurPrincipalId(id);
+        var f = id.equals(avant) ? fournisseurs.charger(id) : fournisseurs.chargerActif(id);
+        article.setFournisseurPrincipal(f.getRaisonSociale());
+    }
+
+    /** Import : fournisseur par identifiant, sinon raison sociale rattachée à une seule fiche active. */
+    private void resoudreFournisseur(ProduitBulkRequest.LigneImport l, Integer numero, String code,
+                                     List<ProduitBulkResponse.BulkError> errors) {
+        if (l.getFournisseurPrincipalId() != null && !l.getFournisseurPrincipalId().isBlank()) {
+            try {
+                l.setFournisseurPrincipal(fournisseurs.chargerActif(l.getFournisseurPrincipalId().strip()).getRaisonSociale());
+                l.setFournisseurPrincipalId(l.getFournisseurPrincipalId().strip());
+            } catch (IllegalArgumentException e) {
+                errors.add(erreur(numero, code, "fournisseurPrincipalId", e.getMessage()));
+            }
+            return;
+        }
+        if (l.getFournisseurPrincipal() == null || l.getFournisseurPrincipal().isBlank()) {
+            l.setFournisseurPrincipal(null);
+            return;
+        }
+        var trouves = fournisseurs.parRaisonSociale(l.getFournisseurPrincipal());
+        if (trouves.size() != 1) {
+            errors.add(erreur(numero, code, "fournisseurPrincipal", (trouves.isEmpty()
+                    ? "Aucun fournisseur actif ne porte ce nom : "
+                    : "Plusieurs fournisseurs portent ce nom : ") + l.getFournisseurPrincipal()));
+            return;
+        }
+        l.setFournisseurPrincipalId(trouves.get(0).getId());
+        l.setFournisseurPrincipal(trouves.get(0).getRaisonSociale());
+    }
+
     private void valider(ProduitBulkRequest.LigneImport l, Set<String> codesVus,
                          List<ProduitBulkResponse.BulkError> errors) {
         Integer numero = l.getNumeroLigne();
@@ -431,6 +495,7 @@ public class ProduitStockService {
         if (l.getLibelle() == null || l.getLibelle().isBlank()) {
             errors.add(erreur(numero, code, "libelle", "Libellé obligatoire"));
         }
+        resoudreFournisseur(l, numero, code, errors);
         if (l.getFamille() == null || l.getFamille().isBlank()) {
             errors.add(erreur(numero, code, "famille", "Famille obligatoire"));
         } else if (!listesChoix.estValable(LISTE_FAMILLES, l.getFamille().trim(), listesChoix.aujourdhui())) {

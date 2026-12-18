@@ -28,8 +28,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 /**
- * Référentiel client vu des autres modules (lot 1 / 1f, critère 2), sécurité active. B4 : la fiche
- * site. Un client créé au Commercial se choisit dans la fiche site par son identifiant ; la raison
+ * Référentiel client vu des autres modules (lot 1 / 1f, critère 2), sécurité active : la fiche site
+ * (B4) ; le bon de sortie et le chantier lisent le référentiel (écritures par id : {@code TiersStockIT}, B5). Un client créé au Commercial se choisit dans la fiche site par son identifiant ; la raison
  * sociale du site est recopiée par le serveur (jamais prise de la requête, ancienne valeur gardée
  * en {@code raisonSocialeOrigine}) ; client inconnu ou désactivé, contrat d'un autre client ou non
  * en cours : 400 (le contrat se pose sur un site existant, listé par le contrat) ; l'import Excel rattache une raison sociale à une seule fiche, sinon rien.
@@ -110,6 +110,12 @@ class ReferentielClientIT extends SecuriteITBase {
         MvcResult lu = mockMvc.perform(avec(get("/api/referentiels/clients").param("q", "Banque Atlantique"), terrain)).andReturn();
         assertThat(statut(lu)).as("le Terrain lit le référentiel client").isEqualTo(200);
         assertThat(json(lu).get("content").findValuesAsText("id")).contains(clientId);
+        for (String cle : new String[]{"stock.bonsSortie", "stock.chantiers"}) {
+            String stock = jetonCompte(cle.replace('.', '-') + ".refcli-it@cleanic.sn", Map.of(cle, NiveauDroit.SAISIE), Set.of());
+            MvcResult r = mockMvc.perform(avec(get("/api/referentiels/clients").param("q", "Banque Atlantique"), stock)).andReturn();
+            assertThat(statut(r)).as("bon de sortie et chantier lisent le référentiel client : " + cle).isEqualTo(200);
+            assertThat(json(r).get("content").findValuesAsText("id")).contains(clientId);
+        }
 
         MvcResult cree = creerSite(CODE + "A", Map.of("clientId", clientId, "raisonSociale", "PIRATE"));
         assertThat(statut(cree)).as(cree.getResponse().getContentAsString()).isEqualTo(201);

@@ -53,6 +53,9 @@ public class BonEntree implements Piece {
     private String siteDestinationId;
     private String siteDestinationNom;
 
+    /** Fournisseur (lot 1 / 1f, D8) : obligatoire pour un achat ({@code ACHAT_FOURNISSEUR}). */
+    private String fournisseurId;
+    /** Raison sociale du fournisseur : instantané écrit par le serveur (ancien texte avant la 0050). */
     private String fournisseur;
     private String referenceCommande;
 

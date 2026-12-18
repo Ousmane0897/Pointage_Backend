@@ -26,8 +26,9 @@ public class ApprovisionnementController {
             @RequestParam(required = false) Integer nMois,
             @RequestParam(required = false) String siteId,
             @RequestParam(required = false) String categorieId,
+            @RequestParam(required = false) String fournisseurId,
             @RequestParam(required = false) String fournisseur
     ) {
-        return ResponseEntity.ok(service.suggestions(nMois, siteId, categorieId, fournisseur));
+        return ResponseEntity.ok(service.suggestions(nMois, siteId, categorieId, fournisseurId, fournisseur));
     }
 }

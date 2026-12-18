@@ -41,6 +41,9 @@ public class ProduitDto {
     private String categorieLibelle;
     private String sousCategorie;
     private UniteStock unite;
+    /** Fournisseur principal (1f) ; vide ("") pour le retirer. */
+    private String fournisseurPrincipalId;
+    /** Lecture seule (1f) : raison sociale lue dans la fiche fournisseur. */
     private String fournisseurPrincipal;
     private double seuilAlerte;
     @Sensible(DroitSensible.PRIX_ACHAT)

@@ -34,6 +34,8 @@ public class ProduitBulkRequest {
         private String categorieLibelle;
         private String sousCategorie;
         private UniteStock unite;
+        /** Fournisseur principal (1f) ; sinon {@code fournisseurPrincipal} est rattaché à une seule fiche active. */
+        private String fournisseurPrincipalId;
         private String fournisseurPrincipal;
         private Double seuilAlerte;
         private Long prixUnitaire;

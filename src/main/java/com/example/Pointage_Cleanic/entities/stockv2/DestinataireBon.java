@@ -8,7 +8,8 @@ import lombok.NoArgsConstructor;
 
 /**
  * Destinataire d'un bon de sortie. Selon {@code type} :
- * SITE -> siteId requis ; AGENT -> agentId requis ; CLIENT -> clientNom requis.
+ * SITE -> siteId requis ; AGENT -> agentId requis ; CLIENT -> clientId requis (1f, D8), {@code clientNom}
+ * étant l'instantané de la raison sociale écrit par le serveur (ancien texte seul avant la 0049).
  */
 @Data
 @Builder
@@ -20,5 +21,6 @@ public class DestinataireBon {
     private String siteNom;
     private String agentId;
     private String agentNom;
+    private String clientId;
     private String clientNom;
 }

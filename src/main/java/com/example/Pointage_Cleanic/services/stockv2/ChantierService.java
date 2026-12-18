@@ -46,6 +46,7 @@ public class ChantierService {
     private final AnalyseSupport support;
     private final MongoTemplate mongoTemplate;
     private final CompteurStockService compteurService;
+    private final com.example.Pointage_Cleanic.services.referentiels.ReferentielClientLecture clients;
 
     public PageResponse<ChantierDto> list(int page, int size, String q, StatutChantier statut,
                                           String siteId, LocalDate dateDebut, LocalDate dateFin) {
@@ -125,15 +126,29 @@ public class ChantierService {
                 .build();
     }
 
+    /**
+     * Client du chantier (1f, D8), facultatif : lu par identifiant (nouveau client actif), raison
+     * sociale recopiée par le serveur. Absent en modification : inchangé ; "" : retiré.
+     */
+    private com.example.Pointage_Cleanic.entities.commercial.Client client(ChantierPayload payload, String avant) {
+        String id = payload.getClientId() == null || payload.getClientId().isBlank() ? null : payload.getClientId().strip();
+        if (id == null) {
+            return payload.getClientId() == null && avant != null ? clients.charger(avant) : null;
+        }
+        return id.equals(avant) ? clients.charger(id) : clients.chargerActif(id);
+    }
+
     public ChantierDto creer(ChantierPayload payload) {
         validerPayload(payload);
+        var client = client(payload, null);
         LocalDateTime now = LocalDateTime.now();
         Chantier chantier = Chantier.builder()
                 .reference(compteurService.genererReferenceAnnuelle(PREFIXE_REFERENCE))
                 .nom(payload.getNom().trim())
                 .siteId(siteId(payload))
                 .siteNom(siteNom(payload))
-                .client(payload.getClient())
+                .clientId(client == null ? null : client.getId())
+                .client(client == null ? null : client.getRaisonSociale())
                 .description(payload.getDescription())
                 .dateDebut(payload.getDateDebut())
                 .statut(StatutChantier.EN_COURS)
@@ -147,11 +162,15 @@ public class ChantierService {
         Chantier chantier = loadOrThrow(id);
         exigerEnCours(chantier, "modifié");
         validerPayload(payload);
+        var client = client(payload, chantier.getClientId());
         // La référence est immuable après création (générée serveur) — non modifiable ici.
         chantier.setNom(payload.getNom().trim());
         chantier.setSiteId(siteId(payload));
         chantier.setSiteNom(siteNom(payload));
-        chantier.setClient(payload.getClient());
+        if (payload.getClientId() != null) {
+            chantier.setClientId(client == null ? null : client.getId());
+            chantier.setClient(client == null ? null : client.getRaisonSociale());
+        }
         chantier.setDescription(payload.getDescription());
         chantier.setDateDebut(payload.getDateDebut());
         chantier.setUpdatedAt(LocalDateTime.now());
