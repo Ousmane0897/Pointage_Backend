@@ -35,6 +35,9 @@ public class MouvementStockChimie {
     private String ordreFabricationNumero;
 
     private String lotFournisseur;
+    /** Fournisseur de la réception (lot 1 / 1f) : fiche {@code fournisseurs}. */
+    private String fournisseurId;
+    /** Raison sociale du fournisseur : instantané écrit par le serveur (ancien texte avant la 0050). */
     private String fournisseur;
     private LocalDate datePeremption;
 

@@ -141,7 +141,7 @@ public class TerrainDemoSeed {
                 .doseRecommandee("3 L/ha")
                 .delaiReentreeHeures(6)
                 .delaiAvantNouvelleApplicationJours(30)
-                .fournisseur("Senchim")
+                .fournisseurOrigine("Senchim")
                 .actif(true)
                 .createdAt(LocalDateTime.now())
                 .build());

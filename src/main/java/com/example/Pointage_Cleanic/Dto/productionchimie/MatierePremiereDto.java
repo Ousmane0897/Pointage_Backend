@@ -33,7 +33,13 @@ public class MatierePremiereDto {
     @PositiveOrZero
     private Double seuilCritique;
 
+    /**
+     * Lecture seule (1f) : fournisseur principal de l'article (fiche et raison sociale) ; il se
+     * choisit dans le catalogue des articles. {@code fournisseurOrigine} : ancien texte.
+     */
+    private String fournisseurId;
     private String fournisseur;
+    private String fournisseurOrigine;
 
     /** Concentration en matière active (%, 0–100). Nombre, jamais texte. Null si non renseignée. */
     @PositiveOrZero
