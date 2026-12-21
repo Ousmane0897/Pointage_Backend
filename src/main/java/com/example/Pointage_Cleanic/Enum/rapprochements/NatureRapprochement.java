@@ -46,5 +46,12 @@ public enum NatureRapprochement {
      * ({@code TIERS_PROCHE}), ou article dont le fournisseur diffère de celui de sa matière première ou
      * de son produit phyto ({@code FOURNISSEUR_DIVERGENT}) ; non bloquants. Écran « Cas à trancher » des Finances.
      */
-    FOURNISSEUR_TEXTE
+    FOURNISSEUR_TEXTE,
+    /**
+     * Champ de paie personnel d'une grille des salaires ({@code paieOrigine} : n° IPRES ou CSS, RIB,
+     * banque), mis de côté par la 0051 (migration 0052, lot 1 / 1f) : rien n'est recopié sans décision.
+     * IPRES/CSS : EMPLOYEUR ou IGNORER ; RIB/banque : EMPLOYE (un seul employé actif rattaché) ou
+     * IGNORER. Écran « Cas à trancher » de la grille des salaires.
+     */
+    GRILLE_CHAMP_PAIE
 }

@@ -62,7 +62,7 @@ class MigrationsIT {
             "0038-dossiers-superieur-nom",
             // Lot 1 / 1f.
             "0049-clients-reprise", "0050-fournisseurs-reprise", "0051-grille-versions",
-            "0053-employes-mode-paiement",
+            "0052-grille-champs-paie", "0053-employes-mode-paiement", "0054-profils-tiers",
             "0106-compteurs-pieces");
     private static final List<String> TOUJOURS = List.of(
             "0007-stock-entrepot-unique", "0008-affectations-sites-complement");

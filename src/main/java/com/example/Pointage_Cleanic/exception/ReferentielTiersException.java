@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
  *   <li>{@code TIERS_UTILISE} (409) : désactivation d'un client ou d'un fournisseur encore utilisé ;</li>
  *   <li>{@code DOUBLON} (409) : NINEA ou raison sociale déjà portés par une autre fiche ;</li>
  *   <li>{@code PLUSIEURS_EMPLOYES} (409) : un RIB d'une grille ne se recopie qu'à un seul employé ;</li>
+ *   <li>{@code AUCUN_EMPLOYE} (409) : RIB d'une grille sans employé actif à qui le recopier ;</li>
  *   <li>{@code CONFLIT_CHAMP} (409) : une valeur déjà présente sur l'employé n'est jamais remplacée ;</li>
  *   <li>{@code SITE_HORS_CONTRAT} (400) : le contrat posé sur un site ne liste pas ce site ;</li>
  *   <li>{@code GRILLE_UTILISEE} (409) : désactivation d'une grille des salaires encore portée par un
@@ -37,6 +38,11 @@ public class ReferentielTiersException extends RuntimeException {
 
     public static ReferentielTiersException plusieursEmployes(String message) {
         return new ReferentielTiersException("PLUSIEURS_EMPLOYES", HttpStatus.CONFLICT, message);
+    }
+
+    /** Lot 1 / 1f, 0052 : valeur personnelle d'une grille sans employé actif à qui la recopier. */
+    public static ReferentielTiersException aucunEmploye(String message) {
+        return new ReferentielTiersException("AUCUN_EMPLOYE", HttpStatus.CONFLICT, message);
     }
 
     public static ReferentielTiersException siteHorsContrat(String message) {

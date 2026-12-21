@@ -55,4 +55,28 @@ class DecisionsMigrationTest {
         assertThatThrownBy(() -> lire("a1;IGNORER;;RH;2026-12-10\na1;CREER;;RH;2026-12-10\n"))
                 .hasMessageContaining("ligne 2").hasMessageContaining("même idSource");
     }
+
+    @Test
+    void actions_propres_a_une_migration_idcible_facultatif() throws IOException {
+        Map<String, DecisionsMigration.DecisionLibre> d = DecisionsMigration.lireActions("0052", java.util.Set.of("EMPLOYEUR", "EMPLOYE", "IGNORER"),
+                new BufferedReader(new StringReader("""
+                        idSource;action;idCible;auteur;date
+                        G1:rib;employe;M-001;DRH;2026-12-21
+                        G1:numeroIpres;EMPLOYEUR;;DRH;2026-12-21
+                        """)));
+        assertThat(d.get("G1:rib")).isEqualTo(new DecisionsMigration.DecisionLibre("G1:rib", "EMPLOYE", "M-001", "DRH",
+                LocalDate.of(2026, 12, 21)));
+        assertThat(d.get("G1:numeroIpres").idCible()).isNull();
+    }
+
+    @Test
+    void action_hors_de_la_migration_ou_doublon_refusent_le_fichier() {
+        java.util.Set<String> actions = java.util.Set.of("EMPLOYEUR", "IGNORER");
+        assertThatThrownBy(() -> DecisionsMigration.lireActions("0052", actions,
+                new BufferedReader(new StringReader("G1:rib;LIER;x;DRH;2026-12-21"))))
+                .hasMessageContaining("ligne 1").hasMessageContaining("action inconnue");
+        assertThatThrownBy(() -> DecisionsMigration.lireActions("0052", actions,
+                new BufferedReader(new StringReader("G1:rib;IGNORER;;DRH;2026-12-21\nG1:rib;EMPLOYEUR;;DRH;2026-12-21"))))
+                .hasMessageContaining("ligne 2").hasMessageContaining("deux décisions");
+    }
 }

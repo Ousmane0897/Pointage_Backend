@@ -61,7 +61,7 @@ public class CategorieProfessionnelleService {
     static final String OBJET = "GRILLE_SALARIALE";
     static final int PLAFOND_LISTE = 200;
     static final int MOTIF_MINIMUM = 10;
-    static final List<StatutDossierEmploye> EMPLOYES_ACTIFS = List.of(StatutDossierEmploye.ACTIF,
+    public static final List<StatutDossierEmploye> EMPLOYES_ACTIFS = List.of(StatutDossierEmploye.ACTIF,
             StatutDossierEmploye.EN_PERIODE_ESSAI, StatutDossierEmploye.SUSPENDU);
 
     private final CategorieProfessionnelleRepository categorieProfessionnelleRepository;
