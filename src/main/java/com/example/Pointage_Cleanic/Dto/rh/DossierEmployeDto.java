@@ -104,8 +104,9 @@ public class DossierEmployeDto {
     private String categorieCode;
     @Sensible(DroitSensible.SALAIRES)
     private String numeroIpres;
-    private String numeroCss;
     @Sensible(DroitSensible.SALAIRES)
-    private String rib;
-    private String banque;
+    private String numeroCss;
+    /** Lot 1 / 1f : remplace {@code rib} et {@code banque}. */
+    @Sensible(DroitSensible.SALAIRES)
+    private com.example.Pointage_Cleanic.entities.rh.ModePaiement modePaiement;
 }

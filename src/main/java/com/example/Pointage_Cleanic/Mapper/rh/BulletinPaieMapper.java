@@ -30,5 +30,15 @@ public interface BulletinPaieMapper {
     @Mapping(target = "datePaiement", ignore = true)
     @Mapping(target = "validateurId", ignore = true)
     @Mapping(target = "validateurNom", ignore = true)
+    // Lot 1 / 1f : instantanés écrits au calcul, jamais repris de la requête.
+    @Mapping(target = "categorieCode", ignore = true)
+    @Mapping(target = "grilleDateEffet", ignore = true)
+    @Mapping(target = "numeroIpres", ignore = true)
+    @Mapping(target = "numeroCss", ignore = true)
+    @Mapping(target = "rib", ignore = true)
+    @Mapping(target = "banque", ignore = true)
+    @Mapping(target = "modePaiement", ignore = true)
+    @Mapping(target = "numeroIpresEmployeur", ignore = true)
+    @Mapping(target = "numeroCssEmployeur", ignore = true)
     void updateEntityFromDto(BulletinPaieDto dto, @MappingTarget BulletinPaie entity);
 }

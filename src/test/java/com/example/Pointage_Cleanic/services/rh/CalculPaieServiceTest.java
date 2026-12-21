@@ -24,7 +24,7 @@ class CalculPaieServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new CalculPaieService(null, null, null, null, null);
+        service = new CalculPaieService(null, null, null, null, null, null);
 
         params = ParametresPaie.builder()
                 .tauxIpresGeneralSalarie(0.056)

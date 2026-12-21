@@ -29,10 +29,16 @@ public class BulletinPaie {
     private String poste;
     private String departement;
     private String categorieCode;
+    /** Date d'effet de la version de la grille appliquée (lot 1 / 1f) : figée avec le bulletin. */
+    private java.time.LocalDate grilleDateEffet;
+    // Instantanés écrits au calcul (historique figé) : n° de la personne, mode de paiement, n° employeur.
     private String numeroIpres;
     private String numeroCss;
     private String rib;
     private String banque;
+    private String modePaiement;
+    private String numeroIpresEmployeur;
+    private String numeroCssEmployeur;
 
     private PeriodePaie periode;
 

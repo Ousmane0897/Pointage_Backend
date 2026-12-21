@@ -34,9 +34,7 @@ class RoutesSuppressionIT extends SecuriteITBase {
     static final Map<String, String> EN_SURSIS = Map.ofEntries(
             // 1d — référentiels employé et site
             entry("DELETE /api/gestion-personnel/employes/{id}", "1d"),
-            // 1e — référentiel article unique
-            // 1f — grille des salaires
-            entry("DELETE /api/paie/grille-salariale/{id}", "1f"),
+            // 1e — référentiel article unique ; 1f — grille des salaires : sursis levés
             // 1i — fichiers et pièces jointes
             entry("DELETE /api/gestion-personnel/contrats/{id}/fichier", "1i"),
             entry("DELETE /api/production-chimie/stock-chimie/matieres-premieres/{id}/fiche-securite", "1i"),

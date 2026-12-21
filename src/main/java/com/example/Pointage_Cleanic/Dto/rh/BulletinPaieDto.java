@@ -32,12 +32,21 @@ public class BulletinPaieDto {
     private String poste;
     private String departement;
     private String categorieCode;
+    /** Lot 1 / 1f : date d'effet de la version de la grille appliquée. */
+    @com.fasterxml.jackson.annotation.JsonFormat(pattern = "yyyy-MM-dd")
+    private java.time.LocalDate grilleDateEffet;
     @Sensible(DroitSensible.SALAIRES)
     private String numeroIpres;
+    @Sensible(DroitSensible.SALAIRES)
     private String numeroCss;
     @Sensible(DroitSensible.SALAIRES)
     private String rib;
+    @Sensible(DroitSensible.SALAIRES)
     private String banque;
+    @Sensible(DroitSensible.SALAIRES)
+    private String modePaiement;
+    private String numeroIpresEmployeur;
+    private String numeroCssEmployeur;
 
     private PeriodePaie periode;
 

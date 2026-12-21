@@ -201,7 +201,11 @@ public class BulletinPaieService {
             ajouterEnteteCell(entete, "Catégorie", ns(b.getCategorieCode()));
             ajouterEnteteCell(entete, "N° IPRES", ns(b.getNumeroIpres()));
             ajouterEnteteCell(entete, "N° CSS", ns(b.getNumeroCss()));
+            ajouterEnteteCell(entete, "Mode de paiement", ns(b.getModePaiement()));
             ajouterEnteteCell(entete, "Banque / RIB", ns(b.getBanque()) + " / " + ns(b.getRib()));
+            // Lot 1 / 1f : n° de l'employeur (paramètres entreprise.* au mois de paie), figés au calcul.
+            ajouterEnteteCell(entete, "N° IPRES employeur", ns(b.getNumeroIpresEmployeur()));
+            ajouterEnteteCell(entete, "N° CSS employeur", ns(b.getNumeroCssEmployeur()));
             ajouterEnteteCell(entete, "Jours travaillés", String.valueOf(b.getJoursTravailles()));
             ajouterEnteteCell(entete, "Heures sup. (total)", String.valueOf(b.getHeuresSupTotal()));
             doc.add(entete);
