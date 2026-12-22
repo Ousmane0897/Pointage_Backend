@@ -1,5 +1,7 @@
 package com.example.Pointage_Cleanic.controllers.stockv2;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 import com.example.Pointage_Cleanic.Dto.stockv2.BonEntreeDto;
@@ -26,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.LocalDate;
 
 @PreAuthorize("@droits.peutUnParmi('stock.bonsEntree', 'stock.workflowValidation')")
+@Tag(name = "stock")
 @RestController
 @RequestMapping("/api/stock/bons-entree")
 @RequiredArgsConstructor
@@ -33,6 +36,7 @@ public class BonEntreeController {
 
     private final BonEntreeService service;
 
+    @Operation(operationId = "listerBonsEntree")
     @GetMapping
     public ResponseEntity<PageResponse<BonEntreeDto>> list(
             @RequestParam(defaultValue = "0") int page,
@@ -46,22 +50,26 @@ public class BonEntreeController {
         return ResponseEntity.ok(service.list(page, size, q, statut, type, siteId, dateDebut, dateFin));
     }
 
+    @Operation(operationId = "lireBonEntree")
     @GetMapping("/{id}")
     public ResponseEntity<BonEntreeDto> getById(@PathVariable String id) {
         return ResponseEntity.ok(service.getById(id));
     }
 
+    @Operation(operationId = "creerBonEntree")
     @PostMapping
     public ResponseEntity<BonEntreeDto> creer(@RequestBody BonEntreePayload payload) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.creer(payload));
     }
 
+    @Operation(operationId = "modifierBonEntree")
     @PutMapping("/{id}")
     public ResponseEntity<BonEntreeDto> modifier(@PathVariable String id, @RequestBody BonEntreePayload payload) {
         return ResponseEntity.ok(service.modifier(id, payload));
     }
 
     /** Abandon d'un brouillon (lot 1 / 1b, D4) : remplace l'ancien DELETE, le bon est conservé. */
+    @Operation(operationId = "abandonnerBonEntree")
     @PostMapping("/{id}/abandonner")
     public BonEntreeDto abandonner(@PathVariable String id) {
         return service.abandonner(id);
@@ -73,17 +81,20 @@ public class BonEntreeController {
      * mouvements inverses. Super-administrateur, motif de 10 caractères minimum.
      */
     @PreAuthorize("@droits.peut('stock.bonsEntree', 'TOUT')")
+    @Operation(operationId = "annulerBonEntree")
     @PostMapping("/{id}/annuler")
     public BonEntreeDto annuler(@PathVariable String id, @RequestBody(required = false) MotifPayload payload) {
         return service.annuler(id, payload == null ? null : payload.getMotif());
     }
 
+    @Operation(operationId = "soumettreBonEntree")
     @PostMapping("/{id}/soumettre")
     public ResponseEntity<BonEntreeDto> soumettre(@PathVariable String id) {
         return ResponseEntity.ok(service.soumettre(id));
     }
 
     @PreAuthorize("@droits.peut('stock.bonsEntree', 'VALIDATION')")
+    @Operation(operationId = "validerBonEntree")
     @PostMapping("/{id}/valider")
     public ResponseEntity<BonEntreeDto> valider(@PathVariable String id,
                                                 @RequestBody(required = false) DecisionPayload decision) {
@@ -91,6 +102,7 @@ public class BonEntreeController {
     }
 
     @PreAuthorize("@droits.peut('stock.bonsEntree', 'VALIDATION')")
+    @Operation(operationId = "refuserBonEntree")
     @PostMapping("/{id}/refuser")
     public ResponseEntity<BonEntreeDto> refuser(@PathVariable String id,
                                                 @RequestBody(required = false) DecisionPayload decision) {

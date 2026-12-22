@@ -1,5 +1,6 @@
 package com.example.Pointage_Cleanic.controllers.terrain;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.example.Pointage_Cleanic.security.DroitsExpr;
@@ -25,6 +26,7 @@ import java.io.IOException;
 import java.util.List;
 
 @PreAuthorize(DroitsExpr.REFERENTIEL)
+@Tag(name = "terrain")
 @RestController
 @RequestMapping("/api/terrain/sites-clients")
 @RequiredArgsConstructor
@@ -34,6 +36,7 @@ public class SitesClientsController {
     private final EffectifSiteService effectifSiteService;
     private final ObjectMapper objectMapper;
 
+    @Operation(operationId = "listerSitesClients")
     @GetMapping
     public PageResponse<SiteClientDto> list(
             @RequestParam(defaultValue = "0") int page,
@@ -45,16 +48,19 @@ public class SitesClientsController {
         return service.list(page, size, q, ville, frequencePassage, actif);
     }
 
+    @Operation(operationId = "listerSitesClientsActifs")
     @GetMapping("/actifs")
     public List<SiteClientDto> listActifs() {
         return service.listActifs();
     }
 
+    @Operation(operationId = "lireSiteClient")
     @GetMapping("/{id}")
     public SiteClientDto getById(@PathVariable String id) {
         return service.getById(id);
     }
 
+    @Operation(operationId = "effectifSiteClient")
     @GetMapping("/{id}/effectif")
     public EffectifSiteDto effectif(
             @PathVariable String id,
@@ -65,6 +71,7 @@ public class SitesClientsController {
     }
 
     @PreAuthorize("@droits.peut('terrain.sitesClients')")
+    @Operation(operationId = "creerSiteClient")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<SiteClientDto> create(
             @RequestPart("site") String siteJson,
@@ -75,6 +82,7 @@ public class SitesClientsController {
     }
 
     @PreAuthorize("@droits.peut('terrain.sitesClients')")
+    @Operation(operationId = "modifierSiteClient")
     @PutMapping(value = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public SiteClientDto update(
             @PathVariable String id,
@@ -103,6 +111,7 @@ public class SitesClientsController {
     public record MotifRequest(String motif) {
     }
 
+    @Operation(operationId = "cahierChargesSiteClient")
     @GetMapping("/{id}/cahier-charges")
     public ResponseEntity<byte[]> cahierCharges(@PathVariable String id) {
         SiteClient site = service.getCahierCharges(id);

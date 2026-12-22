@@ -972,6 +972,15 @@ Chaque sous-branche est créée depuis `refonte/v3` et fusionnée dans `refonte/
   - aucun nouveau document avec fournisseur ou client en texte seul (test de service).
 - **Taille** : M.
 - **Bloquée par** : aucune (Q11, Q15 tranchées par le CDC). La saisie des contrats réels attend la liste validée par la Direction (CDC §16), pas le développement.
+- **Réalisation (17/12 au 21/12, backend ; écarts acceptés au fil des étapes)** — compte rendu `docs/refonte/1f-tiers.md` :
+  - **reprise** : une fiche par raison sociale normalisée distincte ; deux fiches proches ouvrent un cas `TIERS_PROCHE` **non bloquant** (LIER = fusion, DISTINCTS) ; une raison sociale déjà portée par plusieurs fiches laisse le document sans tiers (`TIERS_AMBIGU`) ; une fiche désignée par un contrat client ne se fusionne pas (409 `TIERS_UTILISE`) ; `CREER` refusé dans les fichiers de décisions des tiers ; aucun fichier de décisions livré (pas d'accès aux données) : les cas se tranchent à l'écran après le basculement ;
+  - **texte jamais lu** : le texte client ou fournisseur d'une requête est ignoré partout (bon de sortie CLIENT sans `clientId` → 400 ; achat sans `fournisseurId` → 400), la raison sociale du site aussi (recopiée de la fiche client) ; matière première et produit phyto n'ont plus de fournisseur propre, il est lu dans l'article ;
+  - **contrat client** : contrat refusé à la création du site, posé ensuite, et le contrat doit lister le site (400 `SITE_HORS_CONTRAT`) ; `terrain.site.contratObligatoire` ne peut pas passer à `true` avant le lot 5 (voir D8) ; terminer un contrat publie `PIECE_MODIFIEE` ; montant mensuel facultatif jusqu'au lot 5 ;
+  - **référentiels** : `/api/referentiels/clients` sans filtre de périmètre (un client n'a pas de site propre) ; la liste des conditions de paiement s'appelle `entreprise.conditionsPaiement`, livrée vide (la Direction la remplit), et la condition reste facultative ;
+  - **droits** : aucun profil de départ ne reçoit `CA_SITES` (droits sensibles jamais par défaut, 1g) : le montant du contrat est masqué au Responsable Commercial tant que la Direction ne le lui donne pas ; la case « grille salariale » d'avant 1g donne TOUT sur `rh.grilleSalariale` (`ConversionDroitsAvant1g`, règle de 1g : un compte migré garde ses décisions, donc aussi l'annulation d'une version future) ;
+  - **grille datée** : le `PUT` refuse (400) une rémunération différente de la version en vigueur ; une grille créée reçoit sa première version au 1er du mois courant (du mois suivant s'il est verrouillé) ; prêts, avances et retenues ne sont pas datés (lot Paie) ;
+  - **champs de paie** (`0052`) : motif et 409 `AUCUN_EMPLOYE` en plus de `PLUSIEURS_EMPLOYES` ; une ligne de fichier refusée ne fait pas échouer le démarrage (rejet au rapport, cas rouvert avec le motif) ;
+  - **scripts du prestataire** : en production, matières premières et produits phyto n'ont pas encore d'article au moment du rapport à blanc ; les lignes de reprise sur les articles peuvent donc dépasser le rapport à blanc d'au plus `extensionsSansArticle` (annexe 1f de `basculement-v3.md`).
 
 ### 1i — Fichiers et pièces jointes
 
