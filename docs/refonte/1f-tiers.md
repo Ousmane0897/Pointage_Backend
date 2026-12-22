@@ -1,6 +1,6 @@
 # Lot 1 — Sous-branche 1f : référentiels client et fournisseur, contrat client, grille des salaires datée
 
-Branche `refonte/v3-1f-tiers` (backend depuis `2f5f670`, front depuis `9a8845b`). Plan validé le 17/12/2026. Ce compte rendu couvre le **backend (B1 à B10)**, jusqu'au point d'arrêt prévu ; les écrans (F1 à F6) viennent après accord.
+Branche `refonte/v3-1f-tiers` (backend depuis `2f5f670`, front depuis `9a8845b`). Plan validé le 17/12/2026. Ce compte rendu couvre le **backend (B1 à B10)** et les **écrans (F1 à F6, §9)**.
 
 ### Résumé en 10 lignes
 
@@ -13,7 +13,7 @@ Branche `refonte/v3-1f-tiers` (backend depuis `2f5f670`, front depuis `9a8845b`)
 7. Champs de paie des grilles (`0052`) : rien n'est appliqué sans décision. Un RIB ne va jamais à plusieurs employés, et aucune valeur déjà présente n'est remplacée.
 8. Trois écrans serveur « Cas à trancher » (Commercial, Finances, Paie). La décision est appliquée en rejouant la migration, dans une transaction auditée.
 9. Scripts du prestataire `rapport-a-blanc-1f.js` / `controles-apres-1f.js`, alignés sur les migrations par un test. L'annexe 1f de la procédure de basculement est écrite.
-10. Suite complète verte à chaque étape (1 352 tests à B9) ; jeu e2e `9106` prêt pour les parcours du front.
+10. Suite complète verte à chaque étape (1 353 tests à B10) ; écrans F1 à F6 faits, 13 parcours e2e nouveaux (70 au total) : 3 passages complets à lancer.
 
 ## 0. Décisions prises pendant la sous-branche
 
@@ -183,23 +183,7 @@ La liste des résultats à renvoyer est complétée.
 - **Lot 5** : montant mensuel obligatoire à la validation (facturation), avenants, puis `contratObligatoire = true`.
 - **Lot Paie** : écran de calcul du bulletin, qui calcule dans le navigateur et appelle une route absente ; datation des prêts, avances et retenues.
 - **Doublon signalé** : `app-selecteur-site` existe en deux exemplaires côté front (Terrain et Stock).
-- **Front (F1 à F6)**, après accord : client généré, menus Commercial et Finances, sélecteurs de client et de fournisseur, grille datée et mode de paiement, cas à trancher. Parcours e2e prévus :
-  - `referentiel-client` ;
-  - `referentiel-fournisseur` ;
-  - `contrat-client` ;
-  - `grille-salariale` ;
-  - `cas-a-trancher-tiers`.
-
-  Le jeu `9106` les prépare :
-  - comptes `commercial@` et `finances@`, mot de passe `E2E_STOCK_PASSWORD` ;
-  - client sous contrat et prospect ;
-  - deux fournisseurs ;
-  - contrat en brouillon listant `E2E-S1` ;
-  - grille `E2E-GRILLE` à deux versions, dont une future annulable ;
-  - cas `TIERS_PROCHE` clients et fournisseurs ;
-  - trois champs de paie à trancher par `rh@` (un seul employé actif sur `E2E-GRILLE-REPRISE`).
-
-  La `0049` rejouée rattache aussi le site d'essai du Stock à une fiche client. **Les écrans actuels des bons d'achat et de sortie CLIENT échouent jusqu'à F3** : à couvrir par les parcours.
+- **Front** : fait (§9). Reste à poser la mention « — masqué » sur les champs `@Sensible` des écrans de paie (bulletins, déclarations), comme prévu en 1g écran par écran.
 
 ## 8. Commits et suite complète
 
@@ -218,3 +202,65 @@ Suite complète lancée par l'utilisateur (`./gradlew test --rerun-tasks`), puis
 | B10 | 1 353 | 0 (221 classes, 0 ignoré) |
 
 Aucun push, aucune fusion. Rien sur `main` ni `master`.
+
+## 9. Phase F : écrans (front)
+
+### 9.1 Étapes
+
+| Étape | Contenu |
+|---|---|
+| F1 | Contrat `openapi/pointic-api.json` réexporté (`ContratOpenApiExportIT`) et commité ; client généré étendu aux tags `commercial` et `finances` (`paie` et `stock` y étaient). `operationId` explicites ajoutés côté serveur sur `ComptesController` et `ProfilsController` (§9.2). |
+| F2 | Commercial › **Clients** et Finances › **Fournisseurs** (un composant, nature par la route) : recherche serveur, filtre de statut, fiche avec contacts, code jamais saisi, désactivation motivée en TOUT (`desactivation-dialog`, 409 `TIERS_UTILISE` affiché), réactivation. Commercial › **Contrats clients** : liste, brouillon modifiable, sites du client, valider (enregistre puis valide), terminer et annuler motivés, abandonner ; montant envoyé seulement avec `CA_SITES`. Menus et garde (`commercial.clients`, `commercial.contrats`, `finances.fournisseurs`). |
+| F3 | Sélecteur commun `app-selecteur-tiers` (recherche serveur, id exposé) dans la fiche site (client, puis contrat en modification), les bons d'entrée d'achat (fournisseur obligatoire) et de sortie CLIENT, le chantier, l'article, la réception chimie ; import des sites : raison sociale résolue par `/api/referentiels/clients/resoudre` (aucune ou plusieurs fiches = ligne refusée) ; matière première et produit phyto : fournisseur lu dans l'article. **Les écrans du bon d'entrée d'achat et du bon de sortie CLIENT refonctionnent.** |
+| F4 | Grille des salaires : rémunération en lecture hors préparation d'une version datée (1er d'un mois, motif), historique des versions (en vigueur, programmée, remplacée, annulée), annulation d'une version future (VALIDATION), désactivation / réactivation ; champ `avancesSurSalaire` corrigé, `DELETE` et `PATCH /actif` retirés. Fiche employé : n° IPRES et CSS, mode de paiement (compte, banque), envoyés seulement avec `SALAIRES`. |
+| F5 | « Cas à trancher » clients et fournisseurs (fusion, tiers distincts, fournisseur divergent ; la fiche en cause n'est jamais proposée comme fiche gardée) et champs de paie des grilles (actions rendues par le serveur, valeur masquée sans `SALAIRES`). |
+| F6 | Cinq parcours e2e (§9.3), `docs/tests/e2e.md` et `CLAUDE.md` du front, ce compte rendu. |
+
+### 9.2 Corrections faites pendant la phase F
+
+- **`operationId` implicites** : la régénération du client renommait `creer6`, `modifier5`… des écrans Comptes et Profils (numérotation de springdoc décalée par les nouveaux contrôleurs). Noms explicites posés sur les 16 routes des deux contrôleurs (`listerComptes`, `creerProfil`…), appels du front renommés. Commit backend séparé, après la suite complète (§9.6).
+- **Grille, avances** : le formulaire envoyait `avances`, que le serveur ne lit pas (`avancesSurSalaire`) : les avances saisies étaient perdues. Le calcul de bulletin du navigateur lisait le même mauvais champ.
+- **Liste des grilles** : « Supprimer » et la bascule d'état appelaient `DELETE` et `PATCH /actif`, absents du serveur depuis 1f (404).
+- **Parcours des bons** : la création d'un bon d'achat (fournisseur obligatoire depuis B5) et d'un bon de sortie CLIENT (texte ignoré) échouait ; les parcours choisissent désormais « Fournisseur essai Chimie » et « Client essai Alpha » (jeu `9106`).
+- **Grille, salaire de base hors de la zone « Rémunération »** (passage e2e 1 du 22/12, `grille-salariale.spec.ts:46`, « élément introuvable ») : l'écran était ouvert et le salaire visible (grisé), mais le champ était rangé dans « Informations générales », loin du bouton « Programmer une nouvelle version » qui le déverrouille. Champ déplacé dans la carte « Rémunération » (même contrôle, même `id`), sans attente fixe ; fichier rejoué seul sur une base neuve : 3/3. `--repeat-each` impossible : le parcours 1 annule la seule version programmée du jeu, le parcours 2 ajouterait une seconde version au même mois.
+- **Lint strict des fichiers touchés** : 35 problèmes anciens corrigés (labels reliés à leurs champs dans la fiche site, la réception chimie et le chantier, `any` retirés).
+
+### 9.3 Parcours e2e
+
+| Fichier | Vérifie |
+|---|---|
+| `referentiel-client.spec.ts` | client créé avec un code `CLI-` du serveur, retrouvé par la recherche ; raison sociale déjà prise (casse et espaces ignorés) refusée ; prospect désactivé avec un motif puis réactivé |
+| `referentiel-fournisseur.spec.ts` | fournisseur créé (`FRS-`), NINEA déjà pris refusé ; désactivé (motif), visible avec les inactifs, réactivé |
+| `contrat-client.spec.ts` | Responsable Commercial (sans `CA_SITES`) : montant masqué, brouillon validé, « En cours », numéro `CTR-<année>-NNNN` ; Directrice : nouveau contrat avec montant, enregistré puis abandonné |
+| `grille-salariale.spec.ts` | revalorisation programmée annulée avec un motif, version en vigueur sans « Annuler » ; nouvelle version au 1er d'un mois futur ; grille reprise non désactivable (409 `GRILLE_UTILISEE`) |
+| `cas-a-trancher-tiers.spec.ts` | Commercial : hôtels proches fusionnés, listés dans « Traités » ; Finances : fournisseurs proches distincts ; RH : n° IPRES → employeur (« employé » non offert), RIB → le seul employé rattaché |
+
+Parcours existants portés : `bon-entree`, `bon-sortie-annulation`, `abandon-brouillon`, `motif-trop-court` (aide `e2e/parcours/bons.ts`).
+
+### 9.4 Contrats d'API
+
+Seul changement serveur : les `operationId` explicites de `ComptesController` et `ProfilsController` (noms seulement, chemins et corps inchangés).
+
+### 9.5 Écarts avec le plan
+
+- **Un seul sélecteur** `app-selecteur-tiers` (`nature="client|fournisseur"`) au lieu de `app-selecteur-client` et `app-selecteur-fournisseur` : même code, testids internes communs avec le sélecteur d'article (`selecteur-recherche`, `selecteur-option`).
+- **Approvisionnement automatique** non touché : il ne fait que filtrer et imprimer, et le serveur accepte encore le filtre texte.
+- **Import des articles** non touché : le serveur y résout déjà le fournisseur par sa raison sociale.
+- **Fiche employé** : pas de parcours e2e pour le mode de paiement (fiche `E2E-P01` minimale dans le jeu) ; couvert par Jest (envoi avec et sans `SALAIRES`).
+
+### 9.6 Mesures
+
+| Mesure | Résultat (22/12/2026) |
+|---|---|
+| `npm run e2e` | passage 1 : 69/70 (salaire hors de la zone « Rémunération », §9.2, corrigé) ; `grille-salariale.spec.ts` seul après correction : 3/3 ; **3 passages complets à lancer** : 70 parcours dans 32 fichiers (57 + 13 nouveaux) |
+| `npm run test:ci` (Jest) | **77 suites, 512 tests, 0 échec** (468 avant 1f) |
+| `ng build` | vert |
+| `npm run lint:modifies` | vert |
+| `./gradlew test --rerun-tasks` (backend, `operationId` comptes et profils) | **221 classes, 1 353 tests, 0 échec, 0 ignoré** |
+
+**Commits de la phase F (front)** : `d9362ea` (F1), `1aad46d` (F2), `d4b8e56` (F3), `ce3a0cf` (F4), `ed6bbbe` (F5), `9996e6a` (F6), puis la correction du salaire dans la zone « Rémunération ». **Rien n'est fusionné ni poussé.**
+
+### 9.7 Écrans à retester (recette)
+
+Commercial › Clients, Contrats clients, Cas à trancher clients ; Finances › Fournisseurs, Cas à trancher fournisseurs ; fiche site (client et contrat) et import des sites ; bon d'entrée d'achat, bon de sortie CLIENT ; chantier ; fiche article ; réception chimie ; matière première et produit phyto (fournisseur en lecture) ; grille des salaires (versions, désactivation), champs de paie à trancher ; fiche employé (paie) avec et sans `SALAIRES` ; Paramètres › Comptes et Profils (noms d'opérations changés).
+
