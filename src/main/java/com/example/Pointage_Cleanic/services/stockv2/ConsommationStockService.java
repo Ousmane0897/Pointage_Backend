@@ -228,7 +228,8 @@ public class ConsommationStockService {
         return switch (d.getType()) {
             case SITE -> d.getSiteId();
             case AGENT -> d.getAgentId();
-            case CLIENT -> d.getClientNom();
+            // 1f : par fiche client ; un ancien bon sans clientId reste regroupé par son texte.
+            case CLIENT -> d.getClientId() != null ? d.getClientId() : d.getClientNom();
         };
     }
 

@@ -1,5 +1,6 @@
 package com.example.Pointage_Cleanic.controllers.comptes;
 
+import io.swagger.v3.oas.annotations.Operation;
 import com.example.Pointage_Cleanic.Dto.comptes.CompteDto;
 import com.example.Pointage_Cleanic.Dto.comptes.CreationCompteRequest;
 import com.example.Pointage_Cleanic.Dto.comptes.ModificationCompteRequest;
@@ -40,52 +41,61 @@ public class ComptesController {
     private final GestionComptesService service;
     private final ReferencesComptesService references;
 
+    @Operation(operationId = "listerComptes")
     @GetMapping
     public List<CompteDto> lister() {
         return service.lister();
     }
 
+    @Operation(operationId = "lireCompte")
     @GetMapping("/{id}")
     public CompteDto lire(@PathVariable String id) {
         return service.lire(id);
     }
 
     /** Fiches du Personnel qui n'ont pas encore de compte (création d'un compte INTERNE). */
+    @Operation(operationId = "fichesSansCompte")
     @GetMapping("/fiches-sans-compte")
     public List<ReferenceDto> fichesSansCompte(@RequestParam(required = false) String q) {
         return references.fichesSansCompte(q);
     }
 
     /** Sites, pour régler le périmètre d'un compte (vide = tous les sites). */
+    @Operation(operationId = "sitesDesComptes")
     @GetMapping("/sites")
     public List<ReferenceDto> sites() {
         return references.sites();
     }
 
+    @Operation(operationId = "creerCompte")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public CompteDto creer(@Valid @RequestBody CreationCompteRequest requete) {
         return service.creer(requete);
     }
 
+    @Operation(operationId = "modifierCompte")
     @PutMapping("/{id}")
     public CompteDto modifier(@PathVariable String id, @RequestBody ModificationCompteRequest requete) {
         return service.modifier(id, requete);
     }
 
     @PreAuthorize("@droits.peut('parametres.utilisateurs', 'SAISIE')")
+    @Operation(operationId = "desactiverCompte")
     @PostMapping("/{id}/desactiver")
     public CompteDto desactiver(@PathVariable String id, @Valid @RequestBody MotifRequest requete) {
         return service.desactiver(id, requete.motif().trim());
     }
 
     @PreAuthorize("@droits.peut('parametres.utilisateurs', 'SAISIE')")
+    @Operation(operationId = "reactiverCompte")
     @PostMapping("/{id}/reactiver")
     public CompteDto reactiver(@PathVariable String id) {
         return service.reactiver(id);
     }
 
     @PreAuthorize("@droits.peut('parametres.utilisateurs', 'SAISIE')")
+    @Operation(operationId = "reinitialiserMotDePasse")
     @PostMapping("/{id}/reinitialiser-mot-de-passe")
     public CompteDto reinitialiserMotDePasse(@PathVariable String id, @Valid @RequestBody MotDePasseRequest requete) {
         return service.reinitialiserMotDePasse(id, requete.motDePasse());

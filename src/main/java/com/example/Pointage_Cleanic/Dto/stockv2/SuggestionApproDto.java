@@ -19,6 +19,7 @@ public class SuggestionApproDto {
     private String produitCode;
     private String produitLibelle;
     private UniteStock unite;
+    private String fournisseurPrincipalId;
     private String fournisseurPrincipal;
     private double stockActuel;
     private double seuilAlerte;

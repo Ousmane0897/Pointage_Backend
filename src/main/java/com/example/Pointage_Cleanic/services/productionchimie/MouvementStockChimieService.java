@@ -34,6 +34,8 @@ public class MouvementStockChimieService {
     private final MouvementStockChimieMapper mapper;
     private final MatierePremiereService matierePremiereService;
     private final MongoTemplate mongoTemplate;
+    private final com.example.Pointage_Cleanic.services.referentiels.ReferentielFournisseurLecture fournisseurs;
+    private final com.example.Pointage_Cleanic.configurations.ExecuteurTransactionnel executeur;
 
     public PageResponse<MouvementStockChimieDto> list(int page, int size, String matierePremiereId,
                                                       TypeMouvementChimie type, String ordreFabricationId,
@@ -68,9 +70,22 @@ public class MouvementStockChimieService {
         return new PageResponse<>(content, total);
     }
 
+    /**
+     * Réception d'une matière première : mouvement et stock ensemble (transaction, D1). Fournisseur
+     * (1f, D8) : {@code fournisseurId} reçu (fiche active), sinon le fournisseur principal de
+     * l'article ; raison sociale recopiée par le serveur, jamais prise de la requête.
+     */
     public MouvementStockChimieDto createReception(ReceptionMpPayload payload) {
         MatierePremiere mp = matierePremiereService.loadOrThrow(payload.getMatierePremiereId());
+        com.example.Pointage_Cleanic.entities.finances.Fournisseur fournisseur =
+                payload.getFournisseurId() != null && !payload.getFournisseurId().isBlank()
+                        ? fournisseurs.chargerActif(payload.getFournisseurId().strip())
+                        : mp.getFournisseurId() == null ? null : fournisseurs.charger(mp.getFournisseurId());
+        return executeur.executer(() -> enregistrerReception(payload, mp, fournisseur));
+    }
 
+    private MouvementStockChimieDto enregistrerReception(ReceptionMpPayload payload, MatierePremiere mp,
+                                                         com.example.Pointage_Cleanic.entities.finances.Fournisseur fournisseur) {
         MouvementStockChimie mvt = MouvementStockChimie.builder()
                 .matierePremiereId(mp.getId())
                 .matierePremiereCode(mp.getCode())
@@ -79,7 +94,8 @@ public class MouvementStockChimieService {
                 .type(TypeMouvementChimie.ENTREE)
                 .quantite(payload.getQuantite())
                 .date(LocalDateTime.now())
-                .fournisseur(payload.getFournisseur())
+                .fournisseurId(fournisseur == null ? null : fournisseur.getId())
+                .fournisseur(fournisseur == null ? null : fournisseur.getRaisonSociale())
                 .lotFournisseur(payload.getLotFournisseur())
                 .datePeremption(payload.getDatePeremption())
                 .commentaire(payload.getCommentaire())

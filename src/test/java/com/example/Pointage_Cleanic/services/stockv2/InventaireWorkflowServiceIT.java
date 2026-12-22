@@ -147,7 +147,7 @@ class InventaireWorkflowServiceIT extends MongoTestContainer {
         BonEntreeDto bon = bonEntreeService.creer(BonEntreePayload.builder()
                 .type(TypeEntree.ACHAT_FOURNISSEUR)
                 .siteDestinationId(SITE_A)
-                .fournisseur("Fournisseur X")
+                .fournisseurId(com.example.Pointage_Cleanic.tiers.TiersDeTest.fournisseur(mongoTemplate, "Fournisseur X"))
                 .lignes(List.of(LignePayload.builder().produitId(produitId).quantite(20).build()))
                 .build());
         bonEntreeService.soumettre(bon.getId());

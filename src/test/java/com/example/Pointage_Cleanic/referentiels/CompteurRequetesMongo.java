@@ -1,45 +1,45 @@
 package com.example.Pointage_Cleanic.referentiels;
 
-import org.bson.Document;
+import com.example.Pointage_Cleanic.config.EcouteurCommandesMongo;
 import org.springframework.data.mongodb.core.MongoTemplate;
 
-import java.util.Date;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Compte les requêtes reçues par une collection, avec le profileur de MongoDB (niveau 2) : sans
- * contexte Spring dédié. Les tests sont exécutés un par un ({@code maxParallelForks = 1}) : seules
- * les requêtes du test en cours sont comptées. Sert à vérifier qu'une liste est résolue « en lot ».
+ * Compte les lectures ({@code find}, {@code aggregate}, {@code count}, {@code distinct}) envoyées à
+ * une collection par le fil courant, entre {@link #demarrer} et {@link #close}. Sert à vérifier
+ * qu'une liste est résolue « en lot ».
+ *
+ * <p>Mesure prise côté driver ({@link EcouteurCommandesMongo}), sans horloge : remplace le
+ * profileur du serveur (niveau 2, filtre {@code ts ≥ début}), qui perdait des lectures quand les
+ * horloges divergeaient (échecs « 0 au lieu de 3 » en suite complète, 18/12). Les {@code getMore}
+ * ne sont pas comptés, comme avant.
  */
 final class CompteurRequetesMongo implements AutoCloseable {
 
-    private final MongoTemplate mongoTemplate;
-    private final String collection;
-    private final Date debut;
+    private final AtomicLong lectures = new AtomicLong();
+    private final AutoCloseable abonnement;
 
     private CompteurRequetesMongo(MongoTemplate mongoTemplate, String collection) {
-        this.mongoTemplate = mongoTemplate;
-        this.collection = collection;
-        mongoTemplate.getDb().runCommand(new Document("profile", 0));
-        mongoTemplate.getDb().getCollection("system.profile").drop();
-        mongoTemplate.getDb().runCommand(new Document("profile", 2));
-        this.debut = new Date();
+        String base = mongoTemplate.getDb().getName();
+        this.abonnement = EcouteurCommandesMongo.abonner(l -> {
+            if (l.base().equals(base) && l.collection().equals(collection)) {
+                lectures.incrementAndGet();
+            }
+        });
     }
 
     static CompteurRequetesMongo demarrer(MongoTemplate mongoTemplate, String collection) {
         return new CompteurRequetesMongo(mongoTemplate, collection);
     }
 
-    /** Lectures ({@code find}, {@code aggregate}) reçues par la collection depuis le démarrage. */
+    /** Lectures reçues par la collection depuis le démarrage. */
     long lectures() {
-        String ns = mongoTemplate.getDb().getName() + "." + collection;
-        return mongoTemplate.getDb().getCollection("system.profile").countDocuments(new Document("ns", ns)
-                .append("op", new Document("$in", java.util.List.of("query", "command")))
-                .append("command.getMore", new Document("$exists", false))
-                .append("ts", new Document("$gte", debut)));
+        return lectures.get();
     }
 
     @Override
-    public void close() {
-        mongoTemplate.getDb().runCommand(new Document("profile", 0));
+    public void close() throws Exception {
+        abonnement.close();
     }
 }

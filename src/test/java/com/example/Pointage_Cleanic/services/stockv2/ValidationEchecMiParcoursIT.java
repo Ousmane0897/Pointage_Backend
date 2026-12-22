@@ -138,7 +138,7 @@ class ValidationEchecMiParcoursIT extends MongoTestContainer {
     @Test
     void entree_echec_au_deuxieme_mouvement_rien_n_est_ecrit() {
         String id = bonEntreeService.creer(BonEntreePayload.builder()
-                .type(TypeEntree.ACHAT_FOURNISSEUR).siteDestinationId(SITE_A).fournisseur("F")
+                .type(TypeEntree.ACHAT_FOURNISSEUR).siteDestinationId(SITE_A).fournisseurId(com.example.Pointage_Cleanic.tiers.TiersDeTest.fournisseur(mongoTemplate, "F"))
                 .lignes(deuxLignes(10, 3000L)).build()).getId();
         bonEntreeService.soumettre(id);
         List<Document> compteursAvant = compteurs();
@@ -169,13 +169,13 @@ class ValidationEchecMiParcoursIT extends MongoTestContainer {
     @Test
     void sortie_echec_au_deuxieme_mouvement_rien_n_est_debite() {
         String entree = bonEntreeService.creer(BonEntreePayload.builder()
-                .type(TypeEntree.ACHAT_FOURNISSEUR).siteDestinationId(SITE_A).fournisseur("F")
+                .type(TypeEntree.ACHAT_FOURNISSEUR).siteDestinationId(SITE_A).fournisseurId(com.example.Pointage_Cleanic.tiers.TiersDeTest.fournisseur(mongoTemplate, "F"))
                 .lignes(deuxLignes(10, null)).build()).getId();
         bonEntreeService.soumettre(entree);
         bonEntreeService.valider(entree, null);
         String sortie = bonSortieService.creer(BonSortiePayload.builder()
                 .type(TypeSortie.CONSOMMATION_INTERNE).siteSourceId(SITE_A)
-                .destinataire(DestinatairePayload.builder().type(TypeDestinataire.CLIENT).clientNom("C").build())
+                .destinataire(DestinatairePayload.builder().type(TypeDestinataire.CLIENT).clientId(com.example.Pointage_Cleanic.tiers.TiersDeTest.client(mongoTemplate, "C")).build())
                 .lignes(deuxLignes(4, null)).build()).getId();
         bonSortieService.soumettre(sortie);
         long mouvementsAvant = mongoTemplate.count(new Query(), MouvementStock.class);

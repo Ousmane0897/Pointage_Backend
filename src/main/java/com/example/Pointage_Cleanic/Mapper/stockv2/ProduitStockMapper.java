@@ -40,6 +40,7 @@ public interface ProduitStockMapper {
     @Mapping(target = "creePar", ignore = true)
     @Mapping(target = "modifiePar", ignore = true)
     @Mapping(target = "version", ignore = true)
+    @Mapping(target = "fournisseurPrincipal", ignore = true)
     ProduitStock toEntity(ProduitDto dto);
 
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
@@ -65,6 +66,7 @@ public interface ProduitStockMapper {
     @Mapping(target = "creePar", ignore = true)
     @Mapping(target = "modifiePar", ignore = true)
     @Mapping(target = "version", ignore = true)
+    @Mapping(target = "fournisseurPrincipal", ignore = true)
     void updateEntityFromDto(ProduitDto dto, @MappingTarget ProduitStock entity);
 
     @Named("photoUrl")

@@ -1,5 +1,7 @@
 package com.example.Pointage_Cleanic.controllers.stockv2;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 import com.example.Pointage_Cleanic.Dto.stockv2.ConsommationDestinataireDto;
@@ -18,6 +20,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 @PreAuthorize("@droits.peutUnParmi('stock.historiqueDestinataire', 'stock.rapportsConso')")
+@Tag(name = "stock")
 @RestController
 @RequestMapping("/api/stock/consommation")
 @RequiredArgsConstructor
@@ -26,6 +29,7 @@ public class ConsommationController {
     private final ConsommationStockService service;
 
     @PreAuthorize("@droits.peut('stock.historiqueDestinataire')")
+    @Operation(operationId = "consommationParDestinataire")
     @GetMapping("/par-destinataire")
     public ResponseEntity<List<ConsommationDestinataireDto>> parDestinataire(
             @RequestParam(required = false) String siteId,
@@ -36,6 +40,7 @@ public class ConsommationController {
     }
 
     @PreAuthorize("@droits.peut('stock.rapportsConso')")
+    @Operation(operationId = "rapportConsommation")
     @GetMapping("/rapport")
     public ResponseEntity<RapportConsommationDto> rapport(
             @RequestParam TypeRapportConsommation type,

@@ -13,6 +13,7 @@ import com.example.Pointage_Cleanic.Mapper.stockv2.BonEntreeMapper;
 import com.example.Pointage_Cleanic.configurations.ExecuteurTransactionnel;
 import com.example.Pointage_Cleanic.entities.pieces.Abandon;
 import com.example.Pointage_Cleanic.entities.pieces.PieceBase;
+import com.example.Pointage_Cleanic.entities.finances.Fournisseur;
 import com.example.Pointage_Cleanic.entities.stockv2.BonEntree;
 import com.example.Pointage_Cleanic.entities.stockv2.LigneBon;
 import com.example.Pointage_Cleanic.exception.ResourceNotFoundException;
@@ -60,6 +61,7 @@ public class BonEntreeService {
     private final ContrePassementStockService contrePassement;
     private final HabilitationStock habilitation;
     private final MongoTemplate mongoTemplate;
+    private final com.example.Pointage_Cleanic.services.referentiels.ReferentielFournisseurLecture fournisseurs;
 
     public PageResponse<BonEntreeDto> list(int page, int size, String q, StatutBon statut, TypeEntree type,
                                            String siteId, LocalDate dateDebut, LocalDate dateFin) {
@@ -88,6 +90,22 @@ public class BonEntreeService {
         return new PageResponse<>(results.stream().map(mapper::toDto).toList(), total);
     }
 
+    /**
+     * Fournisseur du bon (1f, D8) : lu par identifiant, obligatoire pour un achat ; un nouveau
+     * fournisseur doit être actif. Le texte {@code fournisseur} de la requête n'est plus lu.
+     */
+    private Fournisseur fournisseur(BonEntreePayload payload, String avant) {
+        String id = payload.getFournisseurId() == null || payload.getFournisseurId().isBlank()
+                ? null : payload.getFournisseurId().strip();
+        if (id == null) {
+            if (payload.getType() == TypeEntree.ACHAT_FOURNISSEUR) {
+                throw new IllegalArgumentException("Fournisseur obligatoire pour un achat (fournisseurId)");
+            }
+            return null;
+        }
+        return id.equals(avant) ? fournisseurs.charger(id) : fournisseurs.chargerActif(id);
+    }
+
     public BonEntreeDto getById(String id) {
         return mapper.toDto(loadOrThrow(id));
     }
@@ -102,6 +120,7 @@ public class BonEntreeService {
             throw new IllegalArgumentException("Le type d'entrée est obligatoire");
         }
         String siteNom = referentielSite.valideEtCharge(payload.getSiteDestinationId()).getNom();
+        Fournisseur fournisseur = fournisseur(payload, null);
         List<LigneBon> lignes = support.denormaliserLignes(payload.getLignes());
         DemandeurRef demandeur = support.resoudreDemandeur(payload.getDemandeurId());
 
@@ -113,7 +132,8 @@ public class BonEntreeService {
                     .date(payload.getDate() != null ? payload.getDate() : LocalDate.now())
                     .siteDestinationId(payload.getSiteDestinationId())
                     .siteDestinationNom(siteNom)
-                    .fournisseur(payload.getFournisseur())
+                    .fournisseurId(fournisseur == null ? null : fournisseur.getId())
+                    .fournisseur(fournisseur == null ? null : fournisseur.getRaisonSociale())
                     .referenceCommande(payload.getReferenceCommande())
                     .lignes(lignes)
                     .statut(StatutBon.BROUILLON)
@@ -144,6 +164,7 @@ public class BonEntreeService {
             exigerBrouillon(bon, "modifié");
             habilitation.exigerCreateurOuGestionnaire(bon.getCreeParEmail(), "Cette action");
             String siteNom = referentielSite.valideEtCharge(payload.getSiteDestinationId()).getNom();
+            Fournisseur fournisseur = fournisseur(payload, bon.getFournisseurId());
             List<LigneBon> lignes = support.denormaliserLignes(payload.getLignes());
             DemandeurRef demandeur = support.resoudreDemandeur(payload.getDemandeurId());
             Map<String, Object> avant = piecesBon.instantane(bon);
@@ -153,7 +174,8 @@ public class BonEntreeService {
             bon.setDate(payload.getDate() != null ? payload.getDate() : bon.getDate());
             bon.setSiteDestinationId(payload.getSiteDestinationId());
             bon.setSiteDestinationNom(siteNom);
-            bon.setFournisseur(payload.getFournisseur());
+            bon.setFournisseurId(fournisseur == null ? null : fournisseur.getId());
+            bon.setFournisseur(fournisseur == null ? null : fournisseur.getRaisonSociale());
             bon.setReferenceCommande(payload.getReferenceCommande());
             bon.setLignes(lignes);
             bon.setDemandeurId(demandeur.id());

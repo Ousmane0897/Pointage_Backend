@@ -32,6 +32,7 @@ public class MouvementStockChimieDto {
     private String ordreFabricationNumero;
 
     private String lotFournisseur;
+    private String fournisseurId;
     private String fournisseur;
     private LocalDate datePeremption;
 

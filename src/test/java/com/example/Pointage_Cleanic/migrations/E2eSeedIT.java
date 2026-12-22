@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Jeu de départ des essais de bout en bout (profil {@code e2e}, ChangeUnits 9101 à 9105) : créé sur
+ * Jeu de départ des essais de bout en bout (profil {@code e2e}, ChangeUnits 9101 à 9106) : créé sur
  * une base d'essai, refusé sur toute autre base, absent hors profil.
  */
 class E2eSeedIT {
@@ -158,6 +158,31 @@ class E2eSeedIT {
             assertThat(articles).isNotNull();
             assertThat(articles.getString("type")).isEqualTo("EXTERNE");
             assertThat(articles.get("dateExpiration")).as("un compte EXTERNE a une date de fin").isNotNull();
+            // 1f (9106) : comptes Commercial et Finances, tiers, contrat en brouillon, grille datée, cas à trancher
+            assertThat(executions(db, "9106-e2e-tiers")).isEqualTo(1);
+            for (String[] c : new String[][]{{E2eTiersSeed.EMAIL_COMMERCIAL, "RESPONSABLE_COMMERCIAL"},
+                    {E2eTiersSeed.EMAIL_FINANCES, "RESPONSABLE_FINANCES"}}) {
+                Document compte = db.getCollection("comptes").find(new Document("identifiants.email", c[0])).first();
+                assertThat(compte).as(c[0]).isNotNull();
+                assertThat(compte.getString("type")).isEqualTo("EXTERNE");
+                assertThat(codesProfils(db, compte)).containsExactly(c[1]);
+                assertThat(encodeur.matches(mdpStock, compte.getString("motDePasseHash"))).isTrue();
+            }
+            assertThat(db.getCollection("clients").countDocuments(new Document("_id",
+                    new Document("$in", List.of(E2eTiersSeed.CLIENT_ALPHA, E2eTiersSeed.CLIENT_PROSPECT))))).isEqualTo(2);
+            assertThat(db.getCollection("fournisseurs").countDocuments(new Document("_id",
+                    new Document("$in", List.of(E2eTiersSeed.FOURNISSEUR_CHIMIE, E2eTiersSeed.FOURNISSEUR_MATERIEL))))).isEqualTo(2);
+            Document contrat = db.getCollection("contrats_clients").find(new Document("_id", E2eTiersSeed.CONTRAT_BROUILLON)).first();
+            assertThat(contrat.getString("statut")).isEqualTo("BROUILLON");
+            assertThat(contrat.get("piece", Document.class).get("numero")).as("numéro attribué à la validation").isNull();
+            assertThat(db.getCollection("sites_clients").find(new Document("code", E2eStockSeed.CODE_SITE)).first()
+                    .getString("clientId")).as("site du Stock rattaché par la 0049 rejouée").isNotBlank();
+            assertThat(db.getCollection("categories_professionnelles").find(new Document("_id", E2eTiersSeed.GRILLE)).first()
+                    .getList("versions", Document.class)).hasSize(2);
+            assertThat(aTraiter(db, "CLIENT_TEXTE")).containsExactly("TIERS_PROCHE");
+            assertThat(aTraiter(db, "FOURNISSEUR_TEXTE")).contains("TIERS_PROCHE");
+            assertThat(aTraiter(db, "GRILLE_CHAMP_PAIE")).containsExactly("CHAMP_PAIE_A_TRANCHER",
+                    "CHAMP_PAIE_A_TRANCHER", "CHAMP_PAIE_A_TRANCHER");
         }
 
         assertThat(db.getCollection("sites_clients").countDocuments(new Document("code", E2eStockSeed.CODE_SITE)))

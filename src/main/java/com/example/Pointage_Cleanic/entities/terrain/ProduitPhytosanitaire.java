@@ -49,7 +49,14 @@ public class ProduitPhytosanitaire {
     private String doseRecommandee;
     private Integer delaiReentreeHeures;
     private Integer delaiAvantNouvelleApplicationJours;
+    /** Fournisseur principal de l'article (lot 1 / 1f), jamais stocké. */
+    @Transient
+    private String fournisseurId;
+    /** Raison sociale du fournisseur principal de l'article, jamais stockée (sinon : {@link #fournisseurOrigine}). */
+    @Transient
     private String fournisseur;
+    /** Ancien fournisseur saisi en texte (renommé par la migration 0050), historique seulement. */
+    private String fournisseurOrigine;
     private String fdsUrl;
 
     private boolean actif;

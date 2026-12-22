@@ -65,7 +65,7 @@ class MigrationDroitsIT extends SecuriteITBase {
 
     /**
      * Routes retirées après 1g et remplacées (rien ne se supprime) : la route de remplacement doit
-     * donner, compte par compte, la même décision que l'ancienne (lot 1 / 1d, puis 1e).
+     * donner, compte par compte, la même décision que l'ancienne (lot 1 / 1d, puis 1e et 1f).
      */
     static final Map<String, String> ROUTES_REMPLACEES = Map.ofEntries(
             Map.entry("DELETE /api/terrain/sites-clients/{id}", "POST /api/terrain/sites-clients/{id}/desactiver"),
@@ -77,7 +77,16 @@ class MigrationDroitsIT extends SecuriteITBase {
             Map.entry("DELETE /api/terrain/phytosanitaire/produits/{id}",
                     "POST /api/terrain/phytosanitaire/produits/{id}/desactiver"),
             Map.entry("DELETE /api/production-chimie/formats-conditionnement/{id}",
-                    "POST /api/production-chimie/formats-conditionnement/{id}/desactiver"));
+                    "POST /api/production-chimie/formats-conditionnement/{id}/desactiver"),
+            Map.entry("DELETE /api/paie/grille-salariale/{id}", "POST /api/paie/grille-salariale/{id}/desactiver"));
+
+    /**
+     * Routes nouvelles qui reprennent une route toujours présente (lot 1 / 1f) : clé = route
+     * nouvelle, valeur = route d'avant dont elle doit donner, compte par compte, la même décision.
+     * Programmer une version de la grille remplace la modification de sa rémunération par le PUT.
+     */
+    static final Map<String, String> ROUTES_EQUIVALENTES = Map.of(
+            "POST /api/paie/grille-salariale/{id}/versions", "PUT /api/paie/grille-salariale/{id}");
 
     /**
      * Module retiré sans remplacement route pour route (lot 1 / 1d, conception : suppression du
@@ -166,6 +175,19 @@ class MigrationDroitsIT extends SecuriteITBase {
             for (String email : comptes) {
                 if (avant.effective(route, email)) {
                     ecarts.add(route + "|" + email + " : route disparue alors qu'elle était ouverte");
+                }
+            }
+        }
+
+        for (Map.Entry<String, String> e : ROUTES_EQUIVALENTES.entrySet()) {
+            assertThat(apres.routes()).as("route nouvelle " + e.getKey()).containsKey(e.getKey());
+            assertThat(avant.routes()).as("route d'avant " + e.getValue()).containsKey(e.getValue());
+            for (String email : comptes) {
+                decisionsRoutes++;
+                boolean a = avant.effective(e.getValue(), email);
+                boolean b = apres.effective(e.getKey(), email);
+                if (a != b) {
+                    classer(e.getValue() + " ≡ " + e.getKey() + "|" + email, "avant " + a + ", après " + b, ecarts, admis);
                 }
             }
         }

@@ -66,6 +66,9 @@ public class ProduitStock {
     private String sousCategorie;
 
     private UniteStock unite;
+    /** Fournisseur principal (lot 1 / 1f, D8) : fiche {@code fournisseurs}. */
+    private String fournisseurPrincipalId;
+    /** Raison sociale du fournisseur principal : instantané écrit par le serveur (ancien texte avant la 0050). */
     private String fournisseurPrincipal;
 
     /** Seuil d'alerte global du produit (peut être surchargé par site dans StockParSite). */

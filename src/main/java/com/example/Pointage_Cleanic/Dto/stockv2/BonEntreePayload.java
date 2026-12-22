@@ -24,6 +24,9 @@ public class BonEntreePayload {
     private LocalDate date;
 
     private String siteDestinationId;
+    /** Fiche fournisseur (1f) ; obligatoire pour {@code ACHAT_FOURNISSEUR}. */
+    private String fournisseurId;
+    /** Ignoré depuis 1f : la raison sociale est lue dans la fiche fournisseur. */
     private String fournisseur;
     private String referenceCommande;
     private String demandeurId;

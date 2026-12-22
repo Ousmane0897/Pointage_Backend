@@ -144,7 +144,7 @@ class AnnulationConcurrenteIT extends MongoTestContainer {
 
     private String entreeEffective(String produitId, double qte) {
         String id = bonEntreeService.creer(BonEntreePayload.builder()
-                .type(TypeEntree.ACHAT_FOURNISSEUR).siteDestinationId(SITE_A).fournisseur("F")
+                .type(TypeEntree.ACHAT_FOURNISSEUR).siteDestinationId(SITE_A).fournisseurId(com.example.Pointage_Cleanic.tiers.TiersDeTest.fournisseur(mongoTemplate, "F"))
                 .lignes(List.of(LignePayload.builder().produitId(produitId).quantite(qte).build()))
                 .build()).getId();
         bonEntreeService.soumettre(id);
@@ -155,7 +155,7 @@ class AnnulationConcurrenteIT extends MongoTestContainer {
     private String sortieSoumise(String produitId, double qte) {
         String id = bonSortieService.creer(BonSortiePayload.builder()
                 .type(TypeSortie.CONSOMMATION_INTERNE).siteSourceId(SITE_A)
-                .destinataire(DestinatairePayload.builder().type(TypeDestinataire.CLIENT).clientNom("C").build())
+                .destinataire(DestinatairePayload.builder().type(TypeDestinataire.CLIENT).clientId(com.example.Pointage_Cleanic.tiers.TiersDeTest.client(mongoTemplate, "C")).build())
                 .lignes(List.of(LignePayload.builder().produitId(produitId).quantite(qte).build()))
                 .build()).getId();
         bonSortieService.soumettre(id);

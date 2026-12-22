@@ -33,8 +33,9 @@ import static com.example.Pointage_Cleanic.Enum.comptes.NiveauDroit.VALIDATION;
  * Direction ou à un administrateur qu'elle désigne » ; §5.7 : paramétrage d'entreprise « réservé à
  * l'administrateur »), AUCUN ailleurs, aucun droit sensible, jamais valideur.
  *
- * <p>Profils des modules pas encore livrés (Finances, Commercial) : seulement leurs droits sensibles
- * et la double authentification ; leurs sous-rubriques viendront avec leur lot. Les valeurs « selon
+ * <p>Profils des modules pas encore livrés (Finances, Commercial) : depuis 1f, leurs fiches minimales
+ * (fournisseurs ; clients et contrats clients), plus leurs droits sensibles et la double
+ * authentification ; leurs autres sous-rubriques viendront avec leur lot. Les valeurs « selon
  * le choix de la Direction » ou « ses clients » de la matrice valent <b>non</b> au départ.
  */
 public final class ProfilsDeDepart {
@@ -62,6 +63,9 @@ public final class ProfilsDeDepart {
         // CDC §6.4 : une alerte Terrain non prise en charge « remonte à la Direction » ; le destinataire
         // la traite ou la justifie (point d'arrêt 2 de 1g, 02/12). Ajouté aux bases existantes par la 0027.
         m.put("terrain.alertes", SAISIE);
+        // Lot 1 / 1f (décision du 17/12) : la Direction valide un contrat client, comme le Responsable
+        // Commercial ; le circuit de 1h dira quand elle est obligatoire. Bases existantes : 0054.
+        m.put("commercial.contrats", VALIDATION);
         return Map.copyOf(m);
     }
 
@@ -82,18 +86,22 @@ public final class ProfilsDeDepart {
                                 "rh.pointageCentralise", LECTURE, "rh.absences", LECTURE, "rh.conges", LECTURE,
                                 "rh.heuresSupplementaires", LECTURE, "rh.recapitulatif", LECTURE,
                                 "referentiels.employes", LECTURE, "referentiels.sites", LECTURE,
-                                "referentiels.articles", LECTURE)),
+                                "referentiels.articles", LECTURE, "referentiels.clients", LECTURE,
+                                "referentiels.fournisseurs", LECTURE)),
                         EnumSet.noneOf(DroitSensible.class), false),
                 profil("RESPONSABLE_CHIMIE", "Responsable Industrie",
                         "Son module en entier (production chimie), lecture des référentiels.",
                         module(catalogue, "productionChimie", TOUT, referentiels(catalogue)),
                         EnumSet.noneOf(DroitSensible.class), false),
                 profil("RESPONSABLE_FINANCES", "Responsable Finances",
-                        "Module Finances (lot 4) ; droits sensibles de la matrice du CDC §13.1.",
-                        Map.of(), EnumSet.of(DroitSensible.SALAIRES, DroitSensible.CA_SITES,
+                        "Fournisseurs (1f), le reste du module Finances au lot 4 ; lecture des référentiels ; "
+                                + "droits sensibles de la matrice du CDC §13.1.",
+                        module(catalogue, "finances", TOUT, referentiels(catalogue)), EnumSet.of(DroitSensible.SALAIRES, DroitSensible.CA_SITES,
                                 DroitSensible.PRIX_ACHAT, DroitSensible.EXPORTER), true),
-                profil("RESPONSABLE_COMMERCIAL", "Responsable Commercial", "Module Commercial (lot à venir).",
-                        Map.of(), EnumSet.noneOf(DroitSensible.class), false),
+                profil("RESPONSABLE_COMMERCIAL", "Responsable Commercial",
+                        "Clients et contrats clients (1f), le reste du module Commercial à son lot ; lecture des référentiels.",
+                        module(catalogue, "commercial", TOUT, referentiels(catalogue)),
+                        EnumSet.noneOf(DroitSensible.class), false),
                 profil("SUPERVISEUR_TERRAIN", "Superviseur terrain",
                         "Ses sites et ses agents : planning, pointages, régularisations, contrôles qualité.",
                         droits("terrain.planning", SAISIE, "terrain.pointage", SAISIE, "terrain.alertes", SAISIE,
@@ -116,15 +124,18 @@ public final class ProfilsDeDepart {
                                 "stock.mouvements", SAISIE, "stock.catalogue", LECTURE, "stock.etatStock", LECTURE,
                                 "stock.historiqueDestinataire", LECTURE),
                         EnumSet.noneOf(DroitSensible.class), false),
-                profil("COMMERCIAL", "Commercial", "Ses prospects, devis et clients (module Commercial à venir).",
-                        Map.of(), EnumSet.noneOf(DroitSensible.class), false),
+                profil("COMMERCIAL", "Commercial", "Ses prospects et clients, contrats en saisie (1f) ; devis à venir.",
+                        droits("commercial.clients", SAISIE, "commercial.contrats", SAISIE,
+                                "referentiels.clients", LECTURE, "referentiels.sites", LECTURE),
+                        EnumSet.noneOf(DroitSensible.class), false),
                 profil("CAISSIER", "Caissier", "Paiement des bons validés, caisse (module Finances, lot 4). Aucune validation.",
                         Map.of(), EnumSet.noneOf(DroitSensible.class), true),
-                profil("COMPTABLE", "Comptable", "Finances en entier, sauf validation des paiements (lot 4).",
-                        Map.of(), EnumSet.of(DroitSensible.SALAIRES, DroitSensible.CA_SITES,
+                profil("COMPTABLE", "Comptable", "Finances en entier, sauf validation des paiements (lot 4) ; "
+                                + "fournisseurs en saisie (1f).",
+                        droits("finances.fournisseurs", SAISIE, "referentiels.fournisseurs", LECTURE), EnumSet.of(DroitSensible.SALAIRES, DroitSensible.CA_SITES,
                                 DroitSensible.PRIX_ACHAT, DroitSensible.EXPORTER), true),
                 profil("EXPERT_COMPTABLE", "Expert-comptable ou auditeur", "Lecture seule sur les Finances, avec exports.",
-                        Map.of(), EnumSet.of(DroitSensible.EXPORTER), false));
+                        droits("finances.fournisseurs", LECTURE), EnumSet.of(DroitSensible.EXPORTER), false));
     }
 
     public static Profil direction(CatalogueDroits catalogue) {

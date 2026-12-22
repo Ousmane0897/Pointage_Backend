@@ -35,6 +35,7 @@ public class BonEntreeDto {
 
     private String siteDestinationId;
     private String siteDestinationNom;
+    private String fournisseurId;
     private String fournisseur;
     private String referenceCommande;
     private List<LigneBonDto> lignes;

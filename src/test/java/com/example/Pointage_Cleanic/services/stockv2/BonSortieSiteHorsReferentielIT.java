@@ -79,7 +79,7 @@ class BonSortieSiteHorsReferentielIT extends MongoTestContainer {
                 .date(JOUR)
                 .siteSourceId(siteId)
                 .siteSourceNom(siteNom)
-                .destinataire(DestinatairePayload.builder().type(TypeDestinataire.CLIENT).clientNom("C").build())
+                .destinataire(DestinatairePayload.builder().type(TypeDestinataire.CLIENT).clientId(com.example.Pointage_Cleanic.tiers.TiersDeTest.client(mongoTemplate, "C")).build())
                 .lignes(List.of(LignePayload.builder().produitId(produitId).quantite(qte).build()))
                 .build();
     }

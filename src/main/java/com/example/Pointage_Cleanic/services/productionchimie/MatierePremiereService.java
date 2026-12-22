@@ -136,11 +136,16 @@ public class MatierePremiereService {
             mp.setCode(mp.getCodeOrigine());
             mp.setNom(mp.getNomOrigine());
             mp.setUnite(mp.getUniteOrigine());
+            mp.setFournisseur(mp.getFournisseurOrigine());
             return;
         }
         mp.setCode(article.getCode());
         mp.setNom(article.getLibelle());
         mp.setUnite(uniteChimie(article));
+        // 1f : le fournisseur est celui de l'article ; l'ancien texte ne s'affiche qu'à défaut.
+        mp.setFournisseurId(article.getFournisseurPrincipalId());
+        mp.setFournisseur(article.getFournisseurPrincipal() != null
+                ? article.getFournisseurPrincipal() : mp.getFournisseurOrigine());
     }
 
     /** Unité de l'article en unité chimie, {@code null} si elle n'en a pas d'équivalent. */

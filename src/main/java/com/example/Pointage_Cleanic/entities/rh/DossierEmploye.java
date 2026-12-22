@@ -136,6 +136,6 @@ public class DossierEmploye {
     private String categorieCode;
     private String numeroIpres;
     private String numeroCss;
-    private String rib;
-    private String banque;
+    /** Lot 1 / 1f : remplace {@code rib} et {@code banque} (migration 0053). */
+    private ModePaiement modePaiement;
 }

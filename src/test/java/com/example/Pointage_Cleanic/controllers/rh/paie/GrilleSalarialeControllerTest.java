@@ -18,7 +18,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -48,7 +47,7 @@ class GrilleSalarialeControllerTest {
 
     @Test
     void get_all_ok() throws Exception {
-        when(categorieProfessionnelleService.getAll(any(), any(), any()))
+        when(categorieProfessionnelleService.getAll(any(), any(), any(), any()))
                 .thenReturn(List.of(buildDto("cat-1", "CADRE")));
 
         mockMvc.perform(get("/api/paie/grille-salariale"))
@@ -58,7 +57,7 @@ class GrilleSalarialeControllerTest {
 
     @Test
     void get_all_with_filters_ok() throws Exception {
-        when(categorieProfessionnelleService.getAll(eq("cad"), eq(RegimeIpres.REGIME_COMPLEMENTAIRE), eq(true)))
+        when(categorieProfessionnelleService.getAll(eq("cad"), eq(RegimeIpres.REGIME_COMPLEMENTAIRE), eq(true), any()))
                 .thenReturn(List.of(buildDto("cat-1", "CADRE")));
 
         mockMvc.perform(get("/api/paie/grille-salariale")
@@ -71,7 +70,7 @@ class GrilleSalarialeControllerTest {
 
     @Test
     void get_by_id_ok() throws Exception {
-        when(categorieProfessionnelleService.getById("cat-1"))
+        when(categorieProfessionnelleService.getById(eq("cat-1"), any()))
                 .thenReturn(buildDto("cat-1", "CADRE"));
 
         mockMvc.perform(get("/api/paie/grille-salariale/cat-1"))
@@ -105,10 +104,16 @@ class GrilleSalarialeControllerTest {
     }
 
     @Test
-    void delete_ok() throws Exception {
-        doNothing().when(categorieProfessionnelleService).delete("cat-1");
+    void plus_de_suppression_desactivation_motivee() throws Exception {
+        when(categorieProfessionnelleService.desactiver(eq("cat-1"), eq("Grille remplacée par CADRE-2")))
+                .thenReturn(buildDto("cat-1", "CADRE"));
 
         mockMvc.perform(delete("/api/paie/grille-salariale/cat-1"))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isMethodNotAllowed());
+        mockMvc.perform(post("/api/paie/grille-salariale/cat-1/desactiver")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"motif\":\"Grille remplacée par CADRE-2\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("CADRE"));
     }
 }

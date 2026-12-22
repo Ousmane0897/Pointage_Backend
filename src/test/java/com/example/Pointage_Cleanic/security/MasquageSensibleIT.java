@@ -42,7 +42,11 @@ class MasquageSensibleIT extends SecuriteITBase {
     private String grille(String code, long salaire) {
         mongoTemplate.remove(new Query(Criteria.where("code").is(code)), CategorieProfessionnelle.class);
         return mongoTemplate.save(CategorieProfessionnelle.builder().code(code).libelle("Catégorie " + code)
-                .salaireBase(salaire).rib("SN-RIB-123").actif(true).build()).getId();
+                .versions(new java.util.ArrayList<>(java.util.List.of(com.example.Pointage_Cleanic.entities.rh.VersionGrille.builder()
+                        .numero(1).dateEffet(java.time.LocalDate.of(2000, 1, 1)).salaireBase(salaire)
+                        .primes(java.util.List.of(com.example.Pointage_Cleanic.entities.rh.PrimeCategorie.builder()
+                                .libelle("Transport").montant(20_000L).build())).build())))
+                .actif(true).build()).getId();
     }
 
     // ─── Lecture (MasquageSerialisation) ─────────────────────────────────────────────────────
@@ -56,12 +60,15 @@ class MasquageSensibleIT extends SecuriteITBase {
 
         JsonNode masque = lire("/api/paie/grille-salariale/" + id, sans);
         assertThat(masque.get("salaireBase").isNull()).isTrue();
-        assertThat(masque.get("rib").isNull()).isTrue();
+        assertThat(masque.get("primes").isNull()).as("primes sous SALAIRES (1f)").isTrue();
+        assertThat(masque.get("versions").get(0).get("salaireBase").isNull()).as("versions masquées").isTrue();
         assertThat(masque.get("libelle").asText()).isEqualTo("Catégorie MASQ-1");
-        assertThat(masque.get("_masques").toString()).contains("salaireBase", "rib");
+        assertThat(masque.get("_masques").toString()).contains("salaireBase", "primes", "indemnites");
+        assertThat(masque.toString()).doesNotContain("250000").doesNotContain("20000");
 
         JsonNode visible = lire("/api/paie/grille-salariale/" + id, avec);
         assertThat(visible.get("salaireBase").asLong()).isEqualTo(250_000);
+        assertThat(visible.get("versions").get(0).get("salaireBase").asLong()).isEqualTo(250_000);
         assertThat(visible.has("_masques")).isFalse();
     }
 
@@ -79,8 +86,7 @@ class MasquageSensibleIT extends SecuriteITBase {
         assertThat(ok.getStatus()).as(ok.getContentAsString()).isEqualTo(200);
         CategorieProfessionnelle enBase = mongoTemplate.findById(id, CategorieProfessionnelle.class);
         assertThat(enBase.getLibelle()).isEqualTo("Libellé modifié");
-        assertThat(enBase.getSalaireBase()).as("salaire inchangé en base").isEqualTo(300_000L);
-        assertThat(enBase.getRib()).isEqualTo("SN-RIB-123");
+        assertThat(enBase.getVersions().get(0).getSalaireBase()).as("salaire inchangé en base").isEqualTo(300_000L);
 
         MockHttpServletResponse refuse = mockMvc.perform(avec(put("/api/paie/grille-salariale/{id}", id), sans)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -88,7 +94,9 @@ class MasquageSensibleIT extends SecuriteITBase {
                 .andReturn().getResponse();
         assertThat(refuse.getStatus()).isEqualTo(403);
         assertThat(refuse.getContentAsString()).contains("CHAMP_SENSIBLE").doesNotContain("300000");
-        assertThat(mongoTemplate.findById(id, CategorieProfessionnelle.class).getSalaireBase()).isEqualTo(300_000L);
+        assertThat(mongoTemplate.findById(id, CategorieProfessionnelle.class).getVersions()).hasSize(1);
+        assertThat(mongoTemplate.findById(id, CategorieProfessionnelle.class).getVersions().get(0).getSalaireBase())
+                .isEqualTo(300_000L);
     }
 
     // ─── Exports (C7) ────────────────────────────────────────────────────────────────────────

@@ -52,7 +52,14 @@ public class MatierePremiere {
     private String nomOrigine;
     private UniteChimie uniteOrigine;
     private Double seuilCritique;
+    /** Fournisseur principal de l'article (lot 1 / 1f), jamais stocké. */
+    @Transient
+    private String fournisseurId;
+    /** Raison sociale du fournisseur principal de l'article, jamais stockée (sinon : {@link #fournisseurOrigine}). */
+    @Transient
     private String fournisseur;
+    /** Ancien fournisseur saisi en texte (renommé par la migration 0050), historique seulement. */
+    private String fournisseurOrigine;
 
     /** Concentration en matière active (%, 0–100). Nombre, jamais texte. Null si non renseignée. */
     private Double matiereActivePct;

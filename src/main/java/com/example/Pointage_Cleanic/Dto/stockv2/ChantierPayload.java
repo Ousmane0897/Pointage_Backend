@@ -19,6 +19,9 @@ public class ChantierPayload {
     private String reference;
     private String nom;
     private String siteId;
+    /** Fiche client (1f), facultative ; "" la retire. */
+    private String clientId;
+    /** Ignoré depuis 1f : la raison sociale est lue dans la fiche client. */
     private String client;
     private String description;
 

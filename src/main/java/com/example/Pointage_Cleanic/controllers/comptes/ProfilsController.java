@@ -1,5 +1,6 @@
 package com.example.Pointage_Cleanic.controllers.comptes;
 
+import io.swagger.v3.oas.annotations.Operation;
 import com.example.Pointage_Cleanic.Dto.comptes.CatalogueDroitsDto;
 import com.example.Pointage_Cleanic.Dto.comptes.ProfilDto;
 import com.example.Pointage_Cleanic.Dto.comptes.ProfilRequest;
@@ -35,40 +36,47 @@ public class ProfilsController {
     private final GestionProfilsService service;
 
     @PreAuthorize("@droits.peutUnParmi('parametres.profils', 'parametres.utilisateurs')")
+    @Operation(operationId = "listerProfils")
     @GetMapping
     public List<ProfilDto> lister() {
         return service.lister();
     }
 
     @PreAuthorize("@droits.peutUnParmi('parametres.profils', 'parametres.utilisateurs')")
+    @Operation(operationId = "catalogueDroits")
     @GetMapping("/catalogue")
     public CatalogueDroitsDto catalogue() {
         return service.catalogue();
     }
 
+    @Operation(operationId = "lireProfil")
     @GetMapping("/{id}")
     public ProfilDto lire(@PathVariable String id) {
         return service.lire(id);
     }
 
+    @Operation(operationId = "creerProfil")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ProfilDto creer(@Valid @RequestBody ProfilRequest requete) {
         return service.creer(requete);
     }
 
+    @Operation(operationId = "modifierProfil")
     @PutMapping("/{id}")
     public ProfilDto modifier(@PathVariable String id, @Valid @RequestBody ProfilRequest requete) {
         return service.modifier(id, requete);
     }
 
     @PreAuthorize("@droits.peut('parametres.profils', 'SAISIE')")
+    @Operation(operationId = "desactiverProfil")
     @PostMapping("/{id}/desactiver")
     public ProfilDto desactiver(@PathVariable String id) {
         return service.changerEtat(id, false);
     }
 
     @PreAuthorize("@droits.peut('parametres.profils', 'SAISIE')")
+    @Operation(operationId = "reactiverProfil")
     @PostMapping("/{id}/reactiver")
     public ProfilDto reactiver(@PathVariable String id) {
         return service.changerEtat(id, true);

@@ -42,8 +42,8 @@ class DroitsPersonnelSecuriteIT extends SecuriteITBase {
         d.setAdresse("Adresse factice");
         d.setNumeroIpres("IPRES-FACTICE");
         d.setNumeroCss("CSS-FACTICE");
-        d.setRib(RIB);
-        d.setBanque("Banque factice");
+        d.setModePaiement(com.example.Pointage_Cleanic.entities.rh.ModePaiement.builder()
+                .type(com.example.Pointage_Cleanic.Enum.rh.TypePaiement.VIREMENT).compte(RIB).banque("Banque factice").build());
         idDossier = mongoTemplate.save(d).getId();
     }
 
@@ -77,13 +77,13 @@ class DroitsPersonnelSecuriteIT extends SecuriteITBase {
                 .andExpect(content().string(not(containsString("moussa.perso"))))
                 .andExpect(content().string(not(containsString("Adresse factice"))))
                 .andExpect(content().string(not(containsString("4321"))))
-                .andExpect(jsonPath("$.content[0].rib").doesNotExist())
-                .andExpect(jsonPath("$.content[0].banque").doesNotExist());
+                .andExpect(content().string(not(containsString("Banque factice"))))
+                .andExpect(jsonPath("$.content[0].modePaiement").doesNotExist());
 
         mockMvc.perform(avec(get("/api/gestion-personnel/employes/{id}", idDossier), jeton))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.prenom").value("Moussa"))
-                .andExpect(jsonPath("$.rib").doesNotExist())
+                .andExpect(jsonPath("$.modePaiement").doesNotExist())
                 .andExpect(jsonPath("$.numeroIpres").doesNotExist())
                 .andExpect(jsonPath("$.numeroCss").doesNotExist())
                 .andExpect(jsonPath("$.telephone").doesNotExist())
@@ -95,7 +95,7 @@ class DroitsPersonnelSecuriteIT extends SecuriteITBase {
     void lecture_avec_drapeau_dossier_vue_complete() throws Exception {
         mockMvc.perform(avec(get("/api/gestion-personnel/employes/{id}", idDossier), jetonAvec(DOSSIER)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.rib").value(RIB))
+                .andExpect(jsonPath("$.modePaiement.compte").value(RIB))
                 .andExpect(jsonPath("$.telephone").value(TEL));
     }
 

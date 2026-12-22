@@ -33,7 +33,10 @@ public class ProduitPhytoDto {
     private String doseRecommandee;
     private Integer delaiReentreeHeures;
     private Integer delaiAvantNouvelleApplicationJours;
+    /** Lecture seule (1f) : fournisseur principal de l'article ; il se choisit dans le catalogue des articles. */
+    private String fournisseurId;
     private String fournisseur;
+    private String fournisseurOrigine;
     private String fdsUrl;
     private boolean actif;
     private String motifDesactivation;
@@ -45,7 +48,8 @@ public class ProduitPhytoDto {
                 .numeroHomologation(p.getNumeroHomologation()).doseRecommandee(p.getDoseRecommandee())
                 .delaiReentreeHeures(p.getDelaiReentreeHeures())
                 .delaiAvantNouvelleApplicationJours(p.getDelaiAvantNouvelleApplicationJours())
-                .fournisseur(p.getFournisseur()).fdsUrl(p.getFdsUrl()).actif(p.isActif())
+                .fournisseurId(p.getFournisseurId()).fournisseur(p.getFournisseur())
+                .fournisseurOrigine(p.getFournisseurOrigine()).fdsUrl(p.getFdsUrl()).actif(p.isActif())
                 .motifDesactivation(p.getMotifDesactivation()).createdAt(p.getCreatedAt()).build();
     }
 }

@@ -33,6 +33,9 @@ public class Chantier {
     private String siteId;
     private String siteNom;
 
+    /** Client (1f, D8), facultatif. */
+    private String clientId;
+    /** Raison sociale du client : instantané écrit par le serveur (ancien texte avant la 0049). */
     private String client;
     private String description;
 

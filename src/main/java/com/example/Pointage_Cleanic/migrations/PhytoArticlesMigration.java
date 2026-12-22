@@ -71,6 +71,7 @@ public class PhytoArticlesMigration {
     private final DecisionsMigration decisions;
     private final RapprochementsEnAttente attente;
     private final Clock clock;
+    private final RepriseTiers reprise;
 
     public void executer() {
         executer(decisions.charger(ID));
@@ -195,7 +196,6 @@ public class PhytoArticlesMigration {
                 .append("famille", FAMILLE_CREATION)
                 .append("nature", NatureArticle.CONSOMMABLE.name())
                 .append("unite", UNITE_CREATION)
-                .append("fournisseurPrincipal", p.getString("fournisseur"))
                 .append("seuilAlerte", 0.0)
                 .append("prixUnitaire", 0L)
                 .append("suiviParLot", false)
@@ -207,6 +207,7 @@ public class PhytoArticlesMigration {
         if (!actif) {
             article.append("motifDesactivation", "Produit phyto inactif repris (" + ID + ")");
         }
+        reprise.fournisseurPourArticle(p, article);
         mongoTemplate.getCollection(ProduitStock.COLLECTION).insertOne(article);
         index.ajouter(article);
         c.compter("uniteParDefaut");

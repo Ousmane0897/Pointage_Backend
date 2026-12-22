@@ -23,6 +23,9 @@ public class ReceptionMpPayload {
     @Positive
     private Double quantite;
 
+    /** Fiche fournisseur (1f) ; absente : le fournisseur principal de l'article. */
+    private String fournisseurId;
+    /** Ignoré depuis 1f : la raison sociale est lue dans la fiche fournisseur. */
     private String fournisseur;
     private String lotFournisseur;
     private LocalDate datePeremption;

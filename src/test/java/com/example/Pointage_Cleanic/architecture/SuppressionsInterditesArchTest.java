@@ -52,9 +52,7 @@ class SuppressionsInterditesArchTest {
     static final Map<String, String> EN_SURSIS = Map.ofEntries(
             // 1d — référentiels employé et site
             entry(RACINE + ".services.rh.DossierEmployeService", "1d"),
-            // 1e — référentiel article unique
-            // 1f — grille des salaires
-            entry(RACINE + ".services.rh.CategorieProfessionnelleService", "1f"),
+            // 1e — référentiel article unique ; 1f — grille des salaires : sursis levés
             // Modules métier, dans le lot de leur module (lot-1-conception.md §4, sous 1b) :
             // RH lot 6, Terrain lot 2, Stock lot 3, Production chimie lot 8
             entry(RACINE + ".services.rh.BesoinFormationService", "lot 6"),

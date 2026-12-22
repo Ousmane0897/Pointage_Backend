@@ -137,6 +137,8 @@ class SuperieurHierarchiqueIT extends SecuriteITBase {
                 fiche("sh-c0", "SH-C0", "Chef", "Zéro", null),
                 fiche("sh-l0", "SH-L0", "Liste", "Zéro", "sh-c0")));
         long uneFiche = lecturesDeLaListe();
+        // Garde : une mesure de base nulle rendrait la comparaison sans objet (0 = 0).
+        assertThat(uneFiche).as("lectures de la liste comptées pour une seule fiche").isPositive();
 
         List<Document> fiches = new ArrayList<>();
         for (int i = 1; i < 60; i++) {

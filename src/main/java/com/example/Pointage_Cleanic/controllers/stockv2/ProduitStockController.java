@@ -52,11 +52,12 @@ public class ProduitStockController {
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String famille,
             @RequestParam(required = false) String categorieId,
+            @RequestParam(required = false) String fournisseurId,
             @RequestParam(required = false) String fournisseur,
             @RequestParam(required = false) Boolean sousSeuil,
             @RequestParam(required = false) Boolean actif
     ) {
-        return ResponseEntity.ok(service.list(page, size, q, famille, categorieId, fournisseur, sousSeuil, actif));
+        return ResponseEntity.ok(service.list(page, size, q, famille, categorieId, fournisseurId, fournisseur, sousSeuil, actif));
     }
 
     @GetMapping("/actifs")

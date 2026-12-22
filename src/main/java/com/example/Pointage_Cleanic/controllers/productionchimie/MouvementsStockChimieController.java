@@ -1,5 +1,7 @@
 package com.example.Pointage_Cleanic.controllers.productionchimie;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 import com.example.Pointage_Cleanic.Dto.productionchimie.AjustementMpPayload;
@@ -22,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.LocalDate;
 
 @PreAuthorize("@droits.peutUnParmi('productionChimie.*')")
+@Tag(name = "production-chimie")
 @RestController
 @RequestMapping("/api/production-chimie/stock-chimie/mouvements")
 @RequiredArgsConstructor
@@ -29,6 +32,7 @@ public class MouvementsStockChimieController {
 
     private final MouvementStockChimieService service;
 
+    @Operation(operationId = "listerMouvementsChimie")
     @GetMapping
     public ResponseEntity<PageResponse<MouvementStockChimieDto>> list(
             @RequestParam(defaultValue = "0") int page,
@@ -43,12 +47,14 @@ public class MouvementsStockChimieController {
     }
 
     @PreAuthorize("@droits.peut('productionChimie.matieresPremieres')")
+    @Operation(operationId = "receptionMatierePremiere")
     @PostMapping("/reception")
     public ResponseEntity<MouvementStockChimieDto> reception(@Valid @RequestBody ReceptionMpPayload payload) {
         return ResponseEntity.status(201).body(service.createReception(payload));
     }
 
     @PreAuthorize("@droits.peut('productionChimie.matieresPremieres')")
+    @Operation(operationId = "ajustementMatierePremiere")
     @PostMapping("/ajustement")
     public ResponseEntity<MouvementStockChimieDto> ajustement(@Valid @RequestBody AjustementMpPayload payload) {
         return ResponseEntity.status(201).body(service.createAjustement(payload));

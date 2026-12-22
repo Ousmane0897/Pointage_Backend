@@ -1,5 +1,7 @@
 package com.example.Pointage_Cleanic.migrations.index;
 
+import com.example.Pointage_Cleanic.entities.commercial.Client;
+import com.example.Pointage_Cleanic.entities.commercial.ContratClient;
 import com.example.Pointage_Cleanic.entities.comptes.CodeUsageUnique;
 import com.example.Pointage_Cleanic.entities.comptes.Compte;
 import com.example.Pointage_Cleanic.entities.comptes.EntreeAcces;
@@ -9,6 +11,7 @@ import com.example.Pointage_Cleanic.entities.comptes.TentativeConnexion;
 import com.example.Pointage_Cleanic.entities.audit.EntreeAudit;
 import com.example.Pointage_Cleanic.entities.evenements.EvenementConsomme;
 import com.example.Pointage_Cleanic.entities.evenements.EvenementDomaine;
+import com.example.Pointage_Cleanic.entities.finances.Fournisseur;
 import com.example.Pointage_Cleanic.entities.parametres.ElementListe;
 import com.example.Pointage_Cleanic.entities.parametres.Parametre;
 import com.example.Pointage_Cleanic.entities.pieces.LignePieceRegistre;
@@ -94,6 +97,7 @@ public final class IndexesAttendus {
     public static final String COMPTES = "comptes";
     public static final String REFERENTIELS = "referentiels";
     public static final String ARTICLES = "articles";
+    public static final String TIERS = "tiers";
 
     private static final List<IndexAttendu> TOUS = construire();
 
@@ -273,6 +277,24 @@ public final class IndexesAttendus {
         l.add(simple(ARTICLES, Materiel.class, "articleId", cles("articleId", 1)));
         l.add(uniqueTexte(ARTICLES, Magasin.class, "code_unique", "code"));
         l.add(simple(ARTICLES, Magasin.class, "siteId", cles("siteId", 1)));
+
+        // Lot 1 / 1f : clients, fournisseurs, contrats clients et identifiants de tiers posés par les
+        // reprises 0049 et 0050 (ChangeUnit 0115, après elles). La raison sociale normalisée n'est pas
+        // unique (une valeur portée par plusieurs fiches est un cas TIERS_AMBIGU).
+        for (Class<?> tiers : List.of(Client.class, Fournisseur.class)) {
+            l.add(uniqueTexte(TIERS, tiers, "code_unique", "code"));
+            l.add(uniqueTexte(TIERS, tiers, "ninea_unique", "ninea"));
+            l.add(simple(TIERS, tiers, "raisonSocialeNormalisee", cles("raisonSocialeNormalisee", 1)));
+            l.add(simple(TIERS, tiers, "actif", cles("actif", 1)));
+        }
+        l.add(uniqueTexte(TIERS, ContratClient.class, "numero_unique", "piece.numero"));
+        l.add(simple(TIERS, ContratClient.class, "clientId", cles("clientId", 1)));
+        l.add(simple(TIERS, ContratClient.class, "sites_siteId", cles("sites.siteId", 1)));
+        l.add(simple(TIERS, ContratClient.class, "statut", cles("statut", 1)));
+        l.add(simple(TIERS, BonEntree.class, "fournisseurId", cles("fournisseurId", 1)));
+        l.add(simple(TIERS, MouvementStockChimie.class, "fournisseurId", cles("fournisseurId", 1)));
+        l.add(simple(TIERS, BonSortie.class, "destinataire_clientId", cles("destinataire.clientId", 1)));
+        l.add(simple(TIERS, Chantier.class, "clientId", cles("clientId", 1)));
 
         return List.copyOf(l);
     }

@@ -29,12 +29,20 @@ public class ApprovisionnementService {
 
     /** {@code nMois} absent : paramètre {@code stock.appro.nbMoisConsommation} en vigueur aujourd'hui (1c). */
     public List<SuggestionApproDto> suggestions(Integer nMois, String siteId, String categorieId, String fournisseur) {
+        return suggestions(nMois, siteId, categorieId, null, fournisseur);
+    }
+
+    /** {@code fournisseurId} (1f) : filtre par fiche fournisseur ; {@code fournisseur} : texte de l'instantané. */
+    public List<SuggestionApproDto> suggestions(Integer nMois, String siteId, String categorieId,
+                                                String fournisseurId, String fournisseur) {
         int horizon = (nMois == null || nMois < 1) ? seuils.nbMoisAppro(null) : nMois;
         String site = (siteId == null || siteId.isBlank()) ? null : siteId;
         LocalDate debut = LocalDate.now().minusMonths(horizon);
 
         List<ProduitStock> produits = produitRepository.findAll().stream()
                 .filter(p -> categorieId == null || categorieId.isBlank() || categorieId.equals(p.getCategorieId()))
+                .filter(p -> fournisseurId == null || fournisseurId.isBlank()
+                        || fournisseurId.equals(p.getFournisseurPrincipalId()))
                 .filter(p -> fournisseur == null || fournisseur.isBlank()
                         || (p.getFournisseurPrincipal() != null
                         && p.getFournisseurPrincipal().toLowerCase().contains(fournisseur.toLowerCase())))
@@ -71,6 +79,7 @@ public class ApprovisionnementService {
                     .produitCode(p.getCode())
                     .produitLibelle(p.getLibelle())
                     .unite(p.getUnite())
+                    .fournisseurPrincipalId(p.getFournisseurPrincipalId())
                     .fournisseurPrincipal(p.getFournisseurPrincipal())
                     .stockActuel(stockActuel)
                     .seuilAlerte(p.getSeuilAlerte())

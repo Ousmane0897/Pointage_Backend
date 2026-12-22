@@ -102,7 +102,6 @@ public class PhytosanitaireService {
         p.setDoseRecommandee(dto.getDoseRecommandee());
         p.setDelaiReentreeHeures(dto.getDelaiReentreeHeures());
         p.setDelaiAvantNouvelleApplicationJours(dto.getDelaiAvantNouvelleApplicationJours());
-        p.setFournisseur(dto.getFournisseur());
         p.setFdsUrl(dto.getFdsUrl());
     }
 
@@ -169,6 +168,10 @@ public class PhytosanitaireService {
             // Pas encore rattaché (cas en attente de la migration 0044) : ancien nom montré.
             p.setNomCommercial(a == null ? p.getNomCommercialOrigine() : a.getLibelle());
             p.setArticleCode(a == null ? null : a.getCode());
+            // 1f : le fournisseur est celui de l'article ; l'ancien texte ne s'affiche qu'à défaut.
+            p.setFournisseurId(a == null ? null : a.getFournisseurPrincipalId());
+            p.setFournisseur(a != null && a.getFournisseurPrincipal() != null
+                    ? a.getFournisseurPrincipal() : p.getFournisseurOrigine());
         }
         return produits;
     }

@@ -219,7 +219,7 @@ class AnnulationBonIT extends MongoTestContainer {
 
     private BonEntreeDto entreeEffective(double qte) {
         BonEntreeDto bon = bonEntreeService.creer(BonEntreePayload.builder()
-                .type(TypeEntree.ACHAT_FOURNISSEUR).siteDestinationId(SITE_A).fournisseur("Fournisseur X")
+                .type(TypeEntree.ACHAT_FOURNISSEUR).siteDestinationId(SITE_A).fournisseurId(com.example.Pointage_Cleanic.tiers.TiersDeTest.fournisseur(mongoTemplate, "Fournisseur X"))
                 .lignes(List.of(LignePayload.builder().produitId(produitId).quantite(qte).build()))
                 .build());
         bonEntreeService.soumettre(bon.getId());
@@ -229,7 +229,7 @@ class AnnulationBonIT extends MongoTestContainer {
     private BonSortiePayload sortiePayload(double qte) {
         return BonSortiePayload.builder()
                 .type(TypeSortie.CONSOMMATION_INTERNE).siteSourceId(SITE_A)
-                .destinataire(DestinatairePayload.builder().type(TypeDestinataire.CLIENT).clientNom("Client A").build())
+                .destinataire(DestinatairePayload.builder().type(TypeDestinataire.CLIENT).clientId(com.example.Pointage_Cleanic.tiers.TiersDeTest.client(mongoTemplate, "Client A")).build())
                 .lignes(List.of(LignePayload.builder().produitId(produitId).quantite(qte).build()))
                 .build();
     }

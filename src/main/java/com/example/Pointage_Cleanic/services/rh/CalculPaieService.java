@@ -46,12 +46,13 @@ public class CalculPaieService {
     private static final double HEURES_PAR_JOUR_STANDARD = 8.0;
 
     // Source de vérité RH : l'employé est résolu depuis DossierEmploye, qui porte
-    // les champs paie nécessaires (categorieCode, numeroIpres, numeroCss, rib, banque).
+    // les champs paie nécessaires (numeroIpres, numeroCss, modePaiement ; lot 1 / 1f).
     private final DossierEmployeRepository dossierEmployeRepository;
     private final CategorieProfessionnelleRepository categorieProfessionnelleRepository;
     private final ParametresPaieService parametresPaieService;
     private final HeureSupplementaireRepository heureSupplementaireRepository;
     private final RecapitulatifMensuelService recapitulatifMensuelService;
+    private final com.example.Pointage_Cleanic.services.parametres.ParametreService parametreService;
 
     // ─── Composantes du brut ────────────────────────────────────────────
 
@@ -191,6 +192,16 @@ public class CalculPaieService {
         CategorieProfessionnelle cat = categorieProfessionnelleRepository.findByCode(categorieCode)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Catégorie introuvable : " + categorieCode));
+        if (!cat.isActif()) {
+            throw new IllegalArgumentException("Grille désactivée : " + categorieCode);
+        }
+
+        // Grille datée (lot 1 / 1f, critère 4) : la version en vigueur au 1er du mois de paie, figée
+        // dans le bulletin (grilleDateEffet) ; un bulletin d'un mois passé garde le salaire de ce mois.
+        java.time.LocalDate debutMois = YearMonth.of(annee, mois).atDay(1);
+        com.example.Pointage_Cleanic.entities.rh.VersionGrille versionGrille = cat.versionA(debutMois)
+                .orElseThrow(() -> new IllegalArgumentException("Aucune version de la grille " + categorieCode
+                        + " en vigueur au " + debutMois + "."));
 
         // Taux en vigueur sur la période du bulletin (paramètres datés, lot 1 / 1c, CDC §5.7) :
         // un bulletin recalculé plus tard garde les taux de son mois.
@@ -215,7 +226,7 @@ public class CalculPaieService {
 
         int joursOuvrablesStandard = params.getJoursOuvrablesStandardMois() != null
                 ? params.getJoursOuvrablesStandardMois() : 22;
-        long salaireBase = cat.getSalaireBase() != null ? cat.getSalaireBase() : 0L;
+        long salaireBase = versionGrille.getSalaireBase() != null ? versionGrille.getSalaireBase() : 0L;
 
         List<LigneBulletin> lignes = new ArrayList<>();
 
@@ -227,8 +238,8 @@ public class CalculPaieService {
                 .base(salaireBase).montantSalarial(salaireBaseProrata).build());
 
         long totalPrimes = 0L, primesImposables = 0L, primesSoumisesIpres = 0L, primesSoumisesCss = 0L;
-        if (cat.getPrimes() != null) {
-            for (PrimeCategorie pr : cat.getPrimes()) {
+        if (versionGrille.getPrimes() != null) {
+            for (PrimeCategorie pr : versionGrille.getPrimes()) {
                 long montant = pr.getMontant() != null ? pr.getMontant() : 0L;
                 totalPrimes += montant;
                 if (pr.isImposable()) primesImposables += montant;
@@ -242,8 +253,8 @@ public class CalculPaieService {
         }
 
         long totalIndemnites = 0L, indemnitesImposables = 0L;
-        if (cat.getIndemnites() != null) {
-            for (IndemniteCategorie in : cat.getIndemnites()) {
+        if (versionGrille.getIndemnites() != null) {
+            for (IndemniteCategorie in : versionGrille.getIndemnites()) {
                 long montant = in.getMontant() != null ? in.getMontant() : 0L;
                 totalIndemnites += montant;
                 if (in.isImposable()) indemnitesImposables += montant;
@@ -365,10 +376,18 @@ public class CalculPaieService {
                 .poste(emp.getPoste())
                 .departement(emp.getDepartement())
                 .categorieCode(cat.getCode())
-                .numeroIpres(cat.getNumeroIpres())
-                .numeroCss(cat.getNumeroCss())
-                .rib(cat.getRib())
-                .banque(cat.getBanque())
+                .grilleDateEffet(versionGrille.getDateEffet())
+                // Q15 (lot 1 / 1f) : n° et mode de paiement de la personne, n° de l'employeur au mois de paie.
+                .numeroIpres(emp.getNumeroIpres())
+                .numeroCss(emp.getNumeroCss())
+                .modePaiement(emp.getModePaiement() == null || emp.getModePaiement().getType() == null
+                        ? null : emp.getModePaiement().getType().name())
+                .rib(emp.getModePaiement() == null ? null : emp.getModePaiement().getCompte())
+                .banque(emp.getModePaiement() == null ? null : emp.getModePaiement().getBanque())
+                .numeroIpresEmployeur(parametreService.texteA(
+                        com.example.Pointage_Cleanic.services.parametres.DefinitionsParametres.Entreprise.NUMERO_IPRES_EMPLOYEUR, debutMois))
+                .numeroCssEmployeur(parametreService.texteA(
+                        com.example.Pointage_Cleanic.services.parametres.DefinitionsParametres.Entreprise.NUMERO_CSS_EMPLOYEUR, debutMois))
                 .periode(PeriodePaie.builder().mois(mois).annee(annee).build())
                 .joursTravailles(recap.getJoursPresents())
                 .joursAbsence(recap.getJoursAbsents())

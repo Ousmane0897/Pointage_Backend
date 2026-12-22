@@ -18,5 +18,6 @@ public class DestinataireDto {
     private String siteNom;
     private String agentId;
     private String agentNom;
+    private String clientId;
     private String clientNom;
 }

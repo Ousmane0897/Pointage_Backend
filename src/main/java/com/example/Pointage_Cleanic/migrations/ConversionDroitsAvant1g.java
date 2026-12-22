@@ -29,7 +29,8 @@ import static com.example.Pointage_Cleanic.Enum.comptes.NiveauDroit.VALIDATION;
  *       analyses, synthèses) ;</li>
  *   <li>{@link #NIVEAU_DU_DRAPEAU} : sous-rubriques dont une route de décision (valider, annuler,
  *       clôturer…) était ouverte à tout porteur du drapeau, sans contrôle de rôle : le drapeau
- *       donne le niveau explicite de cette route ;</li>
+ *       donne le niveau explicite de cette route (ou de sa remplaçante : {@code rh.grilleSalariale}
+ *       donne TOUT depuis 1f, la désactivation d'une grille remplaçant son DELETE) ;</li>
  *   <li>rôle {@code RH} : TOUT sur les sous-rubriques RH (avant : tout drapeau {@code rh.*}) ;</li>
  *   <li>rôle {@code CONTROLEUR_STOCK} : clôture d'inventaire (VALIDATION), suppression d'un
  *       article ou d'une catégorie (catalogue TOUT), documents de tous les auteurs
@@ -50,6 +51,9 @@ public final class ConversionDroitsAvant1g {
             "terrain.planning", VALIDATION,
             "stock.chantiers", VALIDATION,
             "rh.calculBulletin", TOUT,
+            // 1f : DELETE de la grille remplacé par la désactivation (TOUT) ; contrepartie : le porteur
+            // annule aussi une version future (VALIDATION). La revue des MIGRE-* (0028) permet de resserrer.
+            "rh.grilleSalariale", TOUT,
             "rh.evaluations", VALIDATION,
             "rh.documents", VALIDATION,
             "rh.heuresSupplementaires", VALIDATION);

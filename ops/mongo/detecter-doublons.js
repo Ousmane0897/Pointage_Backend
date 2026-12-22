@@ -48,6 +48,11 @@ const UNIQUES = [
   ['production_chimie_matieres_premieres', 'articleId_unique', { articleId: 1 }, { articleId: { $type: 'string' } }],
   ['produits_phyto', 'articleId_unique', { articleId: 1 }, { articleId: { $type: 'string' } }],
   ['magasins', 'code_unique', { code: 1 }, { code: { $type: 'string' } }],
+  ['clients', 'code_unique', { code: 1 }, { code: { $type: 'string' } }],
+  ['clients', 'ninea_unique', { ninea: 1 }, { ninea: { $type: 'string' } }],
+  ['fournisseurs', 'code_unique', { code: 1 }, { code: { $type: 'string' } }],
+  ['fournisseurs', 'ninea_unique', { ninea: 1 }, { ninea: { $type: 'string' } }],
+  ['contrats_clients', 'numero_unique', { 'piece.numero': 1 }, { 'piece.numero': { $type: 'string' } }],
 ];
 
 // Index dont les doublons sont résolus au démarrage par une migration qui passe avant sa création
