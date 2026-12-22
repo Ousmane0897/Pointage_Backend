@@ -13,7 +13,7 @@ Branche `refonte/v3-1f-tiers` (backend depuis `2f5f670`, front depuis `9a8845b`)
 7. Champs de paie des grilles (`0052`) : rien n'est appliqué sans décision. Un RIB ne va jamais à plusieurs employés, et aucune valeur déjà présente n'est remplacée.
 8. Trois écrans serveur « Cas à trancher » (Commercial, Finances, Paie). La décision est appliquée en rejouant la migration, dans une transaction auditée.
 9. Scripts du prestataire `rapport-a-blanc-1f.js` / `controles-apres-1f.js`, alignés sur les migrations par un test. L'annexe 1f de la procédure de basculement est écrite.
-10. Suite complète verte à chaque étape (1 353 tests à B10) ; écrans F1 à F6 faits, 13 parcours e2e nouveaux (70 au total) : 3 passages complets à lancer.
+10. Suite complète verte à chaque étape (1 353 tests à B10) ; écrans F1 à F6 faits, 13 parcours e2e nouveaux (70 au total) : 3 passages complets verts (70 passed ×3).
 
 ## 0. Décisions prises pendant la sous-branche
 
@@ -73,7 +73,7 @@ Tous les jeux sont construits dans les tests (Testcontainers) ; aucun ne dépend
 - **Rapport à blanc** : `ops/mongo/rapport-a-blanc-1f.js` rejoue en mémoire, dans l'ordre du basculement et sans rien écrire, les règles de `0049` à `0053`. Par exemple, le fournisseur qu'une matière première donne à son article est vu par la reprise des articles.
   - Il sort des comptages, des motifs et cinq références `[avant]` : valeur du stock, nombre de bulletins, sommes des bruts et des nets, bulletins avec un RIB.
   - Ses lignes `[0052]` aident à préparer les décisions (un employé actif, plusieurs, aucun ; nombre de valeurs IPRES et CSS distinctes).
-- **Contrôles d'après** : `ops/mongo/controles-apres-1f.js` vérifie 7 lignes à 0, dont aucune référence vers une fiche inexistante et aucun site hors de la liste de son contrat. Il vérifie aussi 16 lignes égales au rapport à blanc.
+- **Contrôles d'après** : `ops/mongo/controles-apres-1f.js` vérifie 7 lignes à 0, dont aucune référence vers une fiche inexistante et aucun site hors de la liste de son contrat. Il vérifie aussi 17 lignes égales au rapport à blanc, dont `grillesSansRegimeIpres` (grilles que l'écran refusera d'enregistrer, à compléter par les RH avant ou juste après le basculement).
 - **Test d'alignement** : `RapportABlanc1fScriptIT` joue les deux scripts par `mongosh`, et les migrations entre les deux, sur un jeu qui exerce chaque règle. Il compare ligne par ligne au rapport de chaque migration et refuse une clé de rapport inconnue du rapport à blanc.
   - Cette garde a trouvé un défaut pendant l'écriture : le script annonçait `paieOrigineNumeroIpres` là où le rapport écrit `paieOrigineNumeroipres`, et les deux côtés valaient 0 sans erreur.
   - Sorties : `build/rapports-1f/`.
@@ -165,7 +165,7 @@ Annexe 1f de `docs/exploitation/basculement-v3.md` :
 - les migrations `0049` à `0054` et l'index `0115` ;
 - les fichiers de décisions facultatifs ;
 - ce qui est attendu dans `rapports-migrations.txt` ;
-- après le démarrage : `controles-apres-1f.js` (7 lignes à 0 ; 16 lignes égales au rapport à blanc, dont la valeur du stock et les quatre lignes des bulletins, qui ne doivent pas bouger) ;
+- après le démarrage : `controles-apres-1f.js` (7 lignes à 0 ; 17 lignes égales au rapport à blanc, dont les grilles sans régime IPRES, la valeur du stock et les quatre lignes des bulletins, qui ne doivent pas bouger) ;
 - la vérification fonctionnelle et le passage de `clientObligatoire` à « oui » quand `sitesActifsSansClient` vaut 0 ;
 - le retour arrière par la sauvegarde complète.
 
@@ -252,7 +252,7 @@ Seul changement serveur : les `operationId` explicites de `ComptesController` et
 
 | Mesure | Résultat (22/12/2026) |
 |---|---|
-| `npm run e2e` | passage 1 : 69/70 (salaire hors de la zone « Rémunération », §9.2, corrigé) ; `grille-salariale.spec.ts` seul après correction : 3/3 ; **3 passages complets à lancer** : 70 parcours dans 32 fichiers (57 + 13 nouveaux) |
+| `npm run e2e` | passage 1 : 69/70 (salaire hors de la zone « Rémunération », §9.2, corrigé) ; `grille-salariale.spec.ts` seul après correction : 3/3 ; puis, sur front `6716733` / back `38e4e50`, 70 parcours dans 32 fichiers (57 + 13 nouveaux) : **passage 1 « 70 passed », passage 2 « 70 passed », passage 3 « 70 passed »** |
 | `npm run test:ci` (Jest) | **77 suites, 512 tests, 0 échec** (468 avant 1f) |
 | `ng build` | vert |
 | `npm run lint:modifies` | vert |

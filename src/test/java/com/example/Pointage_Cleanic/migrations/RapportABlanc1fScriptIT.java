@@ -128,14 +128,16 @@ class RapportABlanc1fScriptIT extends MongoTestContainer {
         mongoTemplate.getCollection("production_chimie_mouvements_stock").insertOne(new Document("fournisseur", "Socochim"));
 
         // Grilles et employés : un employé actif (RIB et banque recopiables), plusieurs, aucun ;
-        // deux numéros IPRES différents ; une grille déjà datée
+        // deux numéros IPRES différents ; une grille déjà datée ; deux grilles sans régime IPRES (absent, vide)
         mongoTemplate.getCollection("categories_professionnelles").insertMany(List.of(
-                new Document("code", "RB1F-A").append("salaireBase", 150_000L).append("numeroIpres", "IPRES-RB1F-1")
+                new Document("code", "RB1F-A").append("salaireBase", 150_000L).append("regimeIpres", "REGIME_GENERAL")
+                        .append("numeroIpres", "IPRES-RB1F-1")
                         .append("numeroCss", "CSS-RB1F-1").append("rib", "SN-RIB-RB1F-G1").append("banque", "CBAO"),
-                new Document("code", "RB1F-B").append("salaireBase", 200_000L).append("numeroIpres", "IPRES-RB1F-2")
+                new Document("code", "RB1F-B").append("salaireBase", 200_000L).append("regimeIpres", "REGIME_COMPLEMENTAIRE")
+                        .append("numeroIpres", "IPRES-RB1F-2")
                         .append("rib", "SN-RIB-RB1F-G2"),
                 new Document("code", "RB1F-C").append("salaireBase", 90_000L).append("banque", "BHS"),
-                new Document("code", "RB1F-D").append("versions", List.of()).append("version", 0L)));
+                new Document("code", "RB1F-D").append("regimeIpres", "").append("versions", List.of()).append("version", 0L)));
         mongoTemplate.getCollection("dossiers_employes").insertMany(List.of(
                 employe("RB1F-A", "ACTIF").append("rib", "SN-RIB-RB1F-E1").append("banque", "SGBS"),
                 employe("RB1F-B", "ACTIF").append("banque", "BICIS"),
@@ -214,7 +216,7 @@ class RapportABlanc1fScriptIT extends MongoTestContainer {
                 .containsEntry("0053.modePaiementDejaPresent", 1).containsEntry("0053.banqueSansRib", 1)
                 .containsEntry("avant.valeurStock", 1550).containsEntry("avant.bulletinsNombre", 2)
                 .containsEntry("avant.bulletinsSommeSalaireBrut", 465_000).containsEntry("avant.bulletinsSommeNetAPayer", 423_680)
-                .containsEntry("avant.bulletinsAvecRib", 1);
+                .containsEntry("avant.bulletinsAvecRib", 1).containsEntry("avant.grillesSansRegimeIpres", 2);
         assertThat(blanc.get("0050.divergents")).isEqualTo((int) mongoTemplate.getCollection("rapprochements")
                 .countDocuments(new Document("motif", FournisseursRepriseMigration.FOURNISSEUR_DIVERGENT)));
 
@@ -243,7 +245,7 @@ class RapportABlanc1fScriptIT extends MongoTestContainer {
             assertThat(Integer.parseInt(e.group(4))).as(e.group(1)).isEqualTo(blanc.get(e.group(2) + "." + e.group(3)));
             nEgaux++;
         }
-        assertThat(nEgaux).isEqualTo(16);
+        assertThat(nEgaux).isEqualTo(17);
 
         // Le contrôle des sites hors contrat voit un site retiré de la liste de son contrat
         mongoTemplate.getCollection("contrats_clients").updateOne(new Document("_id", contrat),

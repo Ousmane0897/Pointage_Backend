@@ -81,4 +81,8 @@ ligne('employesModePaiementVirement [0053 modePaiementVirement]', compter('dossi
   ligne('bulletinsSommeNetAPayer [avant bulletinsSommeNetAPayer]', bulletins.reduce((s, b) => s + Number(b.netAPayer || 0), 0));
   ligne('bulletinsAvecRib [avant bulletinsAvecRib]', bulletins.filter(b => nonVide(b.rib)).length);
 }
+
+// 8. Grilles sans régime IPRES valide (l'écran refuse de les enregistrer) : à compléter par les RH
+ligne('grillesSansRegimeIpres [avant grillesSansRegimeIpres]', docs('categories_professionnelles', {}, { regimeIpres: 1 })
+  .filter(g => !['REGIME_GENERAL', 'REGIME_COMPLEMENTAIRE'].includes(g.regimeIpres)).length);
 print('Fin des contrôles 1f (lecture seule, aucune raison sociale, aucun RIB ni numéro affiché).');

@@ -12,6 +12,7 @@ import com.example.Pointage_Cleanic.entities.comptes.Profil;
 import com.example.Pointage_Cleanic.entities.finances.Fournisseur;
 import com.example.Pointage_Cleanic.entities.pieces.AuteurInstantane;
 import com.example.Pointage_Cleanic.entities.pieces.PieceBase;
+import com.example.Pointage_Cleanic.Enum.rh.RegimeIpres;
 import com.example.Pointage_Cleanic.entities.rh.CategorieProfessionnelle;
 import com.example.Pointage_Cleanic.entities.rh.VersionGrille;
 import com.example.Pointage_Cleanic.entities.stockv2.Chantier;
@@ -113,6 +114,7 @@ public class E2eTiersSeed {
 
         LocalDate moisCourant = aujourdhui.withDayOfMonth(1);
         mongoTemplate.insert(CategorieProfessionnelle.builder().id(GRILLE).code(CODE_GRILLE).libelle("Grille essai datée")
+                .regimeIpres(RegimeIpres.REGIME_GENERAL)
                 .versions(new ArrayList<>(List.of(
                         version(1, moisCourant.minusMonths(12), 150_000L, "Grille d'essai en vigueur"),
                         version(2, moisCourant.plusMonths(1), 165_000L, "Revalorisation d'essai programmée"))))

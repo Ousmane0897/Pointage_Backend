@@ -153,6 +153,10 @@ const sourceArticles = existe('articles') ? 'articles' : 'stockv2_produits';
   resultat('avant', 'bulletinsSommeSalaireBrut', bulletins.reduce((s, b) => s + Number(b.salaireBrut || 0), 0));
   resultat('avant', 'bulletinsSommeNetAPayer', bulletins.reduce((s, b) => s + Number(b.netAPayer || 0), 0));
   resultat('avant', 'bulletinsAvecRib', bulletins.filter(b => nonVide(b.rib)).length);
+  // Grilles sans régime IPRES valide : l'écran refuse de les enregistrer ; les RH le complètent
+  // avant ou juste après le basculement (aucune migration n'y touche).
+  resultat('avant', 'grillesSansRegimeIpres', docs('categories_professionnelles')
+    .filter(g => !['REGIME_GENERAL', 'REGIME_COMPLEMENTAIRE'].includes(g.regimeIpres)).length);
 }
 
 // --- 0049 : clients --------------------------------------------------------------------------------
