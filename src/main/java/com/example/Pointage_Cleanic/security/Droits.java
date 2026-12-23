@@ -99,12 +99,13 @@ public class Droits {
 
     /**
      * Lecture des paramètres d'un module (lot 1 / 1c) : l'identité de l'entreprise est lue par tout
-     * compte actif ; les réglages de sécurité et la liste complète (module absent), par
+     * compte actif, comme les règles des fichiers (1i : taille maximale, utile à tout écran qui
+     * dépose une pièce) ; les réglages de sécurité et la liste complète (module absent), par
      * l'administration ({@code parametres.seuils}) ; les autres modules, par un compte qui a au
      * moins une sous-rubrique du module en lecture.
      */
     public boolean peutLireParametres(String module) {
-        if ("entreprise".equals(module)) {
+        if ("entreprise".equals(module) || "fichiers".equals(module)) {
             return connecte();
         }
         if (module == null || "securite".equals(module)

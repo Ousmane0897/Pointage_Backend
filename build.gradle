@@ -49,6 +49,13 @@ dependencies {
 	implementation 'io.mongock:mongodb-springdata-v4-driver'
 
 	// =========================
+	// FICHIERS (lot 1 / 1i, D12) : type reconnu par la signature du contenu, pas par l'extension.
+	// tika-core seul : la détection, sans les analyseurs de contenu. Branche 4.x (maintenue), prise
+	// avant la mise en service de la V3 (docs/refonte/outillage.md §8).
+	// =========================
+	implementation 'org.apache.tika:tika-core:4.3.0'
+
+	// =========================
 	// SWAGGER / OPENAPI
 	// =========================
 	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.3.0'

@@ -75,6 +75,20 @@ public class JournalAcces {
                 .motif(motif), false);
     }
 
+    /**
+     * Consultation d'un fichier sensible par le compte connecté (lot 1 / 1i) : identifiant du fichier,
+     * type de son propriétaire et catégorie, jamais le nom du fichier.
+     */
+    public void consultationFichier(String fichierId, String typeProprietaire, String categorie) {
+        ecrire(EntreeAcces.builder()
+                .type(TypeEvenementAcces.CONSULTATION_FICHIER)
+                .compteId(currentUserProvider.currentUserId())
+                .auteurId(currentUserProvider.currentUserId())
+                .auteurNom(currentUserProvider.currentUserNom())
+                .motif(categorie)
+                .details(Map.of("fichierId", fichierId, "proprietaireType", typeProprietaire, "categorie", categorie)), false);
+    }
+
     /** Refus d'accès (403) du compte connecté. */
     public void refus(String chemin) {
         ecrire(EntreeAcces.builder()

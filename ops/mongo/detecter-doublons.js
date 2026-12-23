@@ -53,6 +53,8 @@ const UNIQUES = [
   ['fournisseurs', 'code_unique', { code: 1 }, { code: { $type: 'string' } }],
   ['fournisseurs', 'ninea_unique', { ninea: 1 }, { ninea: { $type: 'string' } }],
   ['contrats_clients', 'numero_unique', { 'piece.numero': 1 }, { 'piece.numero': { $type: 'string' } }],
+  // 1i : index du pilote GridFS (morceaux d'un fichier) ; la collection n'existe pas sur l'ancienne base.
+  ['fs.chunks', 'files_id_1_n_1', { files_id: 1, n: 1 }, null],
 ];
 
 // Index dont les doublons sont résolus au démarrage par une migration qui passe avant sa création

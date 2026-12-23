@@ -12,6 +12,7 @@ import org.springframework.data.mongodb.config.EnableMongoAuditing;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.convert.MongoCustomConversions;
 import org.springframework.data.mongodb.core.mapping.MongoMappingContext;
+import org.springframework.data.mongodb.gridfs.GridFsTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
@@ -51,6 +52,15 @@ public class MongoConfigurations {
                 .writeConcern(WriteConcern.MAJORITY)
                 .build();
         return new MongoTransactionManager(databaseFactory, options);
+    }
+
+    /**
+     * Contenu des fichiers (lot 1 / 1i, D12) : GridFS dans la même base, seau par défaut {@code fs}
+     * ({@code fs.files}, {@code fs.chunks}, index déclarés dans {@code IndexesAttendus}).
+     */
+    @Bean
+    public GridFsTemplate gridFsTemplate(MongoDatabaseFactory databaseFactory, MongoTemplate mongoTemplate) {
+        return new GridFsTemplate(databaseFactory, mongoTemplate.getConverter());
     }
 
     /** Transactions programmatiques ; préférer {@code ExecuteurTransactionnel}, qui rejoue les conflits. */

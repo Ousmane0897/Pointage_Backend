@@ -21,5 +21,7 @@ public enum TypeEvenementAcces {
     CREATION_PROFIL,
     EXPORT,
     /** Compte sans fiche tranché à l'écran de rapprochement (lot 1 / 1d) : lié, externe ou technique. */
-    RAPPROCHEMENT_COMPTE
+    RAPPROCHEMENT_COMPTE,
+    /** Consultation d'un fichier sensible (lot 1 / 1i, D6) : justificatif, document RH, contrat, pièce de sanction. */
+    CONSULTATION_FICHIER
 }

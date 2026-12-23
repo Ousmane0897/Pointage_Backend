@@ -224,6 +224,7 @@ Le fichier `.env` local du backend, ignoré par git, contient des valeurs réell
    - `ng build --configuration production` : vert. Les avertissements sont déjà connus : modules CommonJS `html2canvas` et `ts-luxon`, et 8 sélecteurs CSS `%` ignorés.
    - `npm run test:ci` : **294 / 294**.
    - `npm run lint:modifies` : vert, 25 fichiers modifiés depuis `origin/refonte/v3`, 0 avertissement.
+8. **Apache Tika en 4.x** (ajout du 22/12, sous-branche 1i). `tika-core` reconnaît le type d'un fichier déposé par sa signature (D12). La 1i prend directement la **4.3.0**, dernière version de Maven Central, avant la mise en service de la V3 : la 2.x n'est plus maintenue depuis avril 2025 et la 3.x ne l'est que jusqu'en mars 2027. **Plus de changement de branche à prévoir.** Aucune adaptation de code : `Tika.detect(InputStream)` et `detect(byte[])` existent toujours (classes compilées pour Java 17). Effets sur les dépendances, sans conflit : `commons-io` passe de 2.18.0 à 2.22.0 (Apache POI compris), `slf4j-api` reste à la 2.0.16 du BOM Spring Boot (Tika demande 2.0.20, API compatible). Vérification : `StockageFichiersIT` et `FichiersSecuriteIT` (détection par signature) ; une montée de Tika les rejoue.
 
 ## 9. Écart avec la conception, à reporter
 
