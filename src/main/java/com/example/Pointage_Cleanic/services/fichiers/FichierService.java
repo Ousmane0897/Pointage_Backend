@@ -53,8 +53,11 @@ import java.util.stream.Stream;
 public class FichierService {
 
     public static final String ORIGINE_SAISIE = "SAISIE";
+    /** Anciens octets copiés au premier accès à leur place (élément que la 0055 n'a pas repris). */
+    public static final String ORIGINE_REPRISE_AU_PREMIER_ACCES = "REPRISE_AU_PREMIER_ACCES";
     public static final int MOTIF_MINIMUM = 10;
     private static final long MO = 1024L * 1024L;
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(FichierService.class);
 
     private final StockageFichiers stockage;
     private final FichierRepository repository;
@@ -86,8 +89,11 @@ public class FichierService {
     public record ContenuPrepare(StockageFichiers.ResultatDepot depot, String nomOriginal, String mimeTypeDeclare) {
     }
 
-    /** Contenu d'un fichier à servir. */
-    public record Contenu(Fichier fichier, InputStream flux) {
+    /**
+     * Contenu d'un fichier à servir : {@code fichier} nul pour des octets d'avant 1i (place fixe pas
+     * encore reprise par la 0055).
+     */
+    public record Contenu(Fichier fichier, InputStream flux, long taille) {
     }
 
     // ─── Socle, pour les routes des propriétaires (droit déjà vérifié par l'appelant) ─────────────────
@@ -166,8 +172,202 @@ public class FichierService {
                 .filter(f -> f.getStatut() == StatutFichier.ACTIF)
                 .map(f -> {
                     journaliser(f);
-                    return new Contenu(f, stockage.lire(f.getStockageRef()));
+                    return new Contenu(f, stockage.lire(f.getStockageRef()), f.getTaille());
                 });
+    }
+
+    /** Fichier reçu pour une place fixe, déposé hors transaction ; {@code null} si rien n'est envoyé. */
+    public ContenuPrepare preparerSiPresent(MultipartFile fichier, CategorieFichier categorie) {
+        return fichier == null || fichier.isEmpty() ? null : preparer(fichier, categorie);
+    }
+
+    /** Fichier reçu sous forme d'octets (signature en data URL), déposé hors transaction. */
+    public ContenuPrepare preparer(byte[] octets, String nomOriginal, String mimeTypeDeclare, CategorieFichier categorie) {
+        if (octets == null || octets.length == 0) {
+            throw FichierException.vide();
+        }
+        long max = tailleMaxOctets();
+        StockageFichiers.ResultatDepot depot = stockage.deposer(new java.io.ByteArrayInputStream(octets), max);
+        if (!categorie.admet(depot.mimeType())) {
+            throw FichierException.typeNonAdmis(depot.mimeType(), categorie.name());
+        }
+        return new ContenuPrepare(depot, nom(nomOriginal), DetectionType.normaliser(mimeTypeDeclare));
+    }
+
+    /**
+     * Place fixe : métadonnée du nouveau fichier et ancien passé en {@code REMPLACE}, à appeler
+     * <b>dans la transaction</b> qui pose {@code fichierId} sur le propriétaire.
+     */
+    public Fichier poser(ContenuPrepare contenu, TypeProprietaireFichier type, String proprietaireId,
+                         CategorieFichier categorie, String emplacement, String ancienId) {
+        Fichier f = enregistrer(contenu, type, proprietaireId, categorie, emplacement);
+        if (ancienId != null) {
+            f.setRemplace(ancienId);
+            f = repository.save(f);
+            marquerRemplace(ancienId, f.getId());
+        }
+        return f;
+    }
+
+    /** Changement d'une place fixe, préparé hors transaction : nouveau contenu, retrait, ou rien. */
+    public record ChangementPlace(ContenuPrepare nouveau, boolean retrait) {
+        public static final ChangementPlace AUCUN = new ChangementPlace(null, false);
+
+        public boolean aucun() {
+            return nouveau == null && !retrait;
+        }
+    }
+
+    /**
+     * Place fixe après {@link #appliquer} : {@code fichierId} nul après un retrait ; nom et type à
+     * recopier sur le propriétaire (ses routes de flux les lisent).
+     */
+    public record PlaceAppliquee(boolean change, String fichierId, String nomOriginal, String mimeType, long taille) {
+    }
+
+    /**
+     * Changement demandé par une route de propriétaire (hors transaction) : un fichier envoyé l'emporte
+     * sur la demande de retrait.
+     */
+    public ChangementPlace changement(MultipartFile fichier, boolean retirer, CategorieFichier categorie) {
+        ContenuPrepare c = preparerSiPresent(fichier, categorie);
+        return c != null ? new ChangementPlace(c, false) : retirer ? new ChangementPlace(null, true) : ChangementPlace.AUCUN;
+    }
+
+    /**
+     * Applique un changement de place fixe <b>dans la transaction</b> du propriétaire : nouveau fichier
+     * (l'ancien passe en {@code REMPLACE}) ou retrait motivé (l'ancien passe en {@code RETIRE}). Les
+     * octets d'avant 1i du propriétaire sont alors à vider : leur contenu reste dans le fichier remplacé
+     * ou retiré, ou dans la copie faite au premier accès ({@link #preparerReprise},
+     * {@link #reprendreEtVider}).
+     */
+    public PlaceAppliquee appliquer(ChangementPlace changement, String ancienId, TypeProprietaireFichier type,
+                                    String proprietaireId, CategorieFichier categorie, String emplacement,
+                                    String motifRetrait) {
+        if (changement == null || changement.aucun()) {
+            return new PlaceAppliquee(false, ancienId, null, null, 0);
+        }
+        if (changement.retrait()) {
+            marquerRetire(ancienId, motifRetrait);
+            return new PlaceAppliquee(true, null, null, null, 0);
+        }
+        Fichier f = poser(changement.nouveau(), type, proprietaireId, categorie, emplacement, ancienId);
+        return new PlaceAppliquee(true, f.getId(), f.getNomOriginal(), f.getMimeType(), f.getTaille());
+    }
+
+    /**
+     * Anciens octets d'une place qu'on remplace ou retire, <b>hors transaction</b> : si aucun fichier du
+     * propriétaire n'a leur empreinte (élément que la 0055 n'a pas repris), ils sont déposés dans GridFS,
+     * sans contrôle de taille ni de type (Q2 : l'existant est conservé), et l'empreinte du dépôt est
+     * vérifiée. {@code null} s'il n'y a rien à copier (vides, déjà gardés, ou même contenu que le
+     * nouveau fichier). Un dépôt dont la transaction échoue reste orphelin (job hebdomadaire).
+     */
+    public ContenuPrepare preparerReprise(byte[] octets, String nomOriginal, String mimeTypeDeclare,
+                                          TypeProprietaireFichier type, String proprietaireId,
+                                          ChangementPlace changement) {
+        if (octets == null || octets.length == 0) {
+            return null;
+        }
+        String empreinte = StockageFichiersGridFs.sha256Hex(octets);
+        if (changement != null && changement.nouveau() != null
+                && empreinte.equals(changement.nouveau().depot().sha256())) {
+            return null;
+        }
+        if (proprietaireId != null
+                && repository.existsByProprietaireTypeAndProprietaireIdAndSha256(type, proprietaireId, empreinte)) {
+            return null;
+        }
+        StockageFichiers.ResultatDepot depot = stockage.deposer(new java.io.ByteArrayInputStream(octets), 0);
+        if (!empreinte.equals(depot.sha256())) {
+            throw new IllegalStateException("Copie des anciens octets divergente (empreinte du dépôt différente)");
+        }
+        return new ContenuPrepare(depot, nom(nomOriginal), DetectionType.normaliser(mimeTypeDeclare));
+    }
+
+    /**
+     * Après {@link #appliquer}, <b>dans la transaction</b> du propriétaire : métadonnée de la copie
+     * préparée par {@link #preparerReprise} ({@code REMPLACE} au remplacement, {@code RETIRE} au retrait,
+     * rattachée au fichier en place), puis règle de vidage : les anciens octets ne quittent le document
+     * que si un fichier de la place (ancien, nouveau ou copie) a une métadonnée et leur empreinte. Sinon
+     * ils restent, et le cas est écrit au journal applicatif, sans nom de fichier.
+     *
+     * @return {@code true} si les anciens octets peuvent être vidés du document
+     */
+    public boolean reprendreEtVider(byte[] octets, ContenuPrepare reprise, PlaceAppliquee place, String ancienId,
+                                    TypeProprietaireFichier type, String proprietaireId, CategorieFichier categorie,
+                                    String emplacement, String motifRetrait) {
+        if (octets == null || octets.length == 0) {
+            return true;
+        }
+        String enPlace = place == null ? ancienId : place.fichierId();
+        String copie = null;
+        if (reprise != null) {
+            boolean retrait = enPlace == null || (place != null && place.change() && place.fichierId() == null);
+            Fichier f = Fichier.builder()
+                    .stockageRef(reprise.depot().stockageRef())
+                    .nomOriginal(reprise.nomOriginal())
+                    .mimeType(reprise.depot().mimeType())
+                    .mimeTypeDeclare(reprise.mimeTypeDeclare())
+                    .taille(reprise.depot().taille())
+                    .sha256(reprise.depot().sha256())
+                    .proprietaire(new Fichier.Proprietaire(type, proprietaireId))
+                    .emplacement(emplacement)
+                    .categorie(categorie)
+                    .statut(retrait ? StatutFichier.RETIRE : StatutFichier.REMPLACE)
+                    .remplacePar(retrait ? ancienId : enPlace)
+                    .origine(ORIGINE_REPRISE_AU_PREMIER_ACCES)
+                    .creeLe(clock.instant())
+                    .build();
+            if (retrait) {
+                f.setMotifRetrait(motifRetrait != null && motifRetrait.trim().length() >= MOTIF_MINIMUM
+                        ? motifRetrait.trim() : "Place retirée avant sa reprise");
+                f.setRetireParCompteId(currentUser.currentUserId());
+                f.setRetireLe(clock.instant());
+            }
+            copie = repository.save(f).getId();
+        }
+        String empreinte = StockageFichiersGridFs.sha256Hex(octets);
+        boolean garde = Stream.of(ancienId, enPlace, copie).filter(Objects::nonNull).distinct()
+                .map(repository::findById).flatMap(java.util.Optional::stream)
+                .anyMatch(f -> empreinte.equals(f.getSha256()));
+        if (!garde) {
+            LOG.warn("Fichiers 1i : octets d'avant la reprise conservés, aucun fichier de même empreinte "
+                    + "(propriétaire {} {}, place {})", type, proprietaireId, emplacement);
+        }
+        return garde;
+    }
+
+    /** Octets d'un fichier actif, pour un document produit par le serveur (signature d'un PDF). */
+    public java.util.Optional<byte[]> octetsActifs(String fichierId) {
+        if (fichierId == null) {
+            return java.util.Optional.empty();
+        }
+        return repository.findById(fichierId).filter(f -> f.getStatut() == StatutFichier.ACTIF).map(f -> {
+            try (InputStream in = stockage.lire(f.getStockageRef())) {
+                return in.readAllBytes();
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
+    }
+
+    /**
+     * Contenu d'une place fixe pour sa route de flux : le fichier GridFS si {@code fichierId} est posé
+     * (vide s'il n'est plus actif, même si les anciens octets restent jusqu'à la phase 2), sinon les
+     * octets d'avant 1i. Lecture d'une catégorie sensible inscrite au journal des accès.
+     */
+    public java.util.Optional<Contenu> place(String fichierId, byte[] octets, TypeProprietaireFichier type,
+                                             CategorieFichier categorie) {
+        if (fichierId != null) {
+            return contenuActif(fichierId);
+        }
+        if (octets == null || octets.length == 0) {
+            return java.util.Optional.empty();
+        }
+        if (categorie.sensible()) {
+            journal.consultationFichier(null, type.name(), categorie.name());
+        }
+        return java.util.Optional.of(new Contenu(null, new java.io.ByteArrayInputStream(octets), octets.length));
     }
 
     /** Fichier connu par son identifiant (place fixe d'un propriétaire), sans contrôle de droit. */
@@ -248,7 +448,7 @@ public class FichierService {
             throw new ResourceNotFoundException("Fichier retiré");
         }
         journaliser(f);
-        return new Contenu(f, stockage.lire(f.getStockageRef()));
+        return new Contenu(f, stockage.lire(f.getStockageRef()), f.getTaille());
     }
 
     // ─── Outils ──────────────────────────────────────────────────────────────────────────────────

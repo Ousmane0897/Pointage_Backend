@@ -1,5 +1,6 @@
 package com.example.Pointage_Cleanic.controllers.rh.gestionpersonnel;
 
+import com.example.Pointage_Cleanic.controllers.fichiers.ReponseFichier;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 import com.example.Pointage_Cleanic.Dto.rh.DocumentEmployeDto;
@@ -97,13 +98,14 @@ public class DocumentEmployeController {
 
     @PreAuthorize("@droits.peutUnParmi('rh.documents', 'rh.dossierEmploye')")
     @GetMapping("/{id}/telecharger")
-    public ResponseEntity<byte[]> telecharger(@PathVariable String id) {
+    @io.swagger.v3.oas.annotations.Operation(operationId = "telechargerDocumentEmploye",
+            responses = @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
+                    content = @io.swagger.v3.oas.annotations.media.Content(mediaType = "application/octet-stream",
+                            schema = @io.swagger.v3.oas.annotations.media.Schema(type = "string", format = "binary"))))
+    public ResponseEntity<org.springframework.core.io.InputStreamResource> telecharger(@PathVariable String id) {
         DocumentEmploye doc = service.getFichier(id);
         String mime = doc.getTypeMime() != null ? doc.getTypeMime() : "application/octet-stream";
         String nom = doc.getFichierNom() != null ? doc.getFichierNom() : "document.bin";
-        return ResponseEntity.ok()
-                .header("Content-Type", mime)
-                .header("Content-Disposition", "attachment; filename=\"" + nom + "\"")
-                .body(doc.getFichier());
+        return ReponseFichier.de(service.contenuFichier(doc), nom, mime, true);
     }
 }

@@ -52,7 +52,7 @@ class RhAbsenceServiceScopeTest {
 
     @BeforeEach
     void setUp() {
-        service = new RhAbsenceService(rhAbsenceRepository, dossierEmployeRepository, identite);
+        service = new RhAbsenceService(rhAbsenceRepository, dossierEmployeRepository, identite, null, null);
         when(identite.perimetreLecture())
                 .thenReturn(new PerimetreConges(false, MOI, Set.of(MOI, SUBORDONNE)));
     }

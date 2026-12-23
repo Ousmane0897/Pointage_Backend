@@ -88,6 +88,15 @@ public class StockageFichiersGridFs implements StockageFichiers {
         }
     }
 
+    /** Empreinte sha256 en hexadécimal, comme celle d'un dépôt (comparaison d'un contenu déjà connu). */
+    public static String sha256Hex(byte[] octets) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(octets));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     @Override
     public InputStream lire(String stockageRef) {
         GridFSFile fichier = trouver(stockageRef);

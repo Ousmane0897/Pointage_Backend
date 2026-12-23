@@ -138,7 +138,7 @@ class DossierEmployeControllerTest {
 
     @Test
     void get_photo_not_found_ok() throws Exception {
-        Mockito.when(service.getPhoto("1")).thenReturn(null);
+        Mockito.when(service.contenuPhoto("1")).thenReturn(java.util.Optional.empty());
 
         mockMvc.perform(get("/api/gestion-personnel/employes/1/photo"))
                 .andExpect(status().isNotFound());

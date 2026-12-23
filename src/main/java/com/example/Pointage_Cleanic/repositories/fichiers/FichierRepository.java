@@ -14,4 +14,8 @@ public interface FichierRepository extends MongoRepository<Fichier, String> {
             TypeProprietaireFichier type, String proprietaireId, Collection<StatutFichier> statuts);
 
     boolean existsByStockageRef(String stockageRef);
+
+    /** Un fichier du propriétaire garde-t-il déjà ce contenu (reprise au premier accès, 1i) ? */
+    boolean existsByProprietaireTypeAndProprietaireIdAndSha256(TypeProprietaireFichier type, String proprietaireId,
+                                                               String sha256);
 }

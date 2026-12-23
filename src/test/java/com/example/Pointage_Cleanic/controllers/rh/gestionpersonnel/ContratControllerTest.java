@@ -152,6 +152,7 @@ class ContratControllerTest {
     void get_fichier_not_found_ok() throws Exception {
         Contrat contrat = Contrat.builder().id("c1").build();
         Mockito.when(contratService.getFichier("c1")).thenReturn(contrat);
+        Mockito.when(contratService.contenuFichier(contrat)).thenReturn(java.util.Optional.empty());
 
         mockMvc.perform(get("/api/gestion-personnel/contrats/c1/fichier"))
                 .andExpect(status().isNotFound());
@@ -166,6 +167,9 @@ class ContratControllerTest {
                 .fichierContratMimeType("application/pdf")
                 .build();
         Mockito.when(contratService.getFichier("c1")).thenReturn(contrat);
+        Mockito.when(contratService.contenuFichier(contrat)).thenReturn(java.util.Optional.of(
+                new com.example.Pointage_Cleanic.services.fichiers.FichierService.Contenu(null,
+                        new java.io.ByteArrayInputStream(new byte[]{1, 2, 3}), 3)));
 
         mockMvc.perform(get("/api/gestion-personnel/contrats/c1/fichier"))
                 .andExpect(status().isOk())
@@ -173,10 +177,12 @@ class ContratControllerTest {
     }
 
     @Test
-    void delete_fichier_ok() throws Exception {
-        mockMvc.perform(delete("/api/gestion-personnel/contrats/c1/fichier"))
-                .andExpect(status().isNoContent());
-        Mockito.verify(contratService).deleteFichier("c1");
+    void retirer_fichier_ok() throws Exception {
+        // 1i (D4) : le fichier se retire avec un motif, il n'est plus supprimé.
+        mockMvc.perform(post("/api/gestion-personnel/contrats/c1/fichier/retirer")
+                        .contentType("application/json").content("{\"motif\":\"Version erronée du contrat\"}"))
+                .andExpect(status().isOk());
+        Mockito.verify(contratService).retirerFichier("c1", "Version erronée du contrat");
     }
 
     @Test

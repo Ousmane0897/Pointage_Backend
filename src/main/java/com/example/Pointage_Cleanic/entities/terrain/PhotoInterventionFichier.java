@@ -22,4 +22,6 @@ public class PhotoInterventionFichier {
 
     @JsonIgnore
     private byte[] contenu;
+    /** Fichier en GridFS (lot 1 / 1i, D12) ; posé, il fait foi et les octets d'avant 1i ne sont plus lus. */
+    private String fichierId;
 }

@@ -98,11 +98,15 @@ public class ProduitStock {
     private byte[] photo;
     private String photoNom;
     private String photoMimeType;
+    /** Fichier en GridFS (lot 1 / 1i, D12) ; posé, il fait foi et les octets d'avant 1i ne sont plus lus. */
+    private String photoFichierId;
 
     @JsonIgnore
     private byte[] ficheTechnique;
     private String ficheTechniqueNom;
     private String ficheTechniqueMimeType;
+    /** Fichier en GridFS (lot 1 / 1i, D12) ; posé, il fait foi et les octets d'avant 1i ne sont plus lus. */
+    private String ficheTechniqueFichierId;
 
     private boolean actif;
     /** Motif de la dernière désactivation (plus de suppression, lot 1 / 1e). */

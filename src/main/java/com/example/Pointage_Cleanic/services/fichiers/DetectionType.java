@@ -23,6 +23,8 @@ public final class DetectionType {
             "application/x-pdf", "application/pdf");
 
     private static final Tika TIKA = new Tika();
+    /** Octets que la détection peut lire avant le rembobinage (les signatures tiennent bien en deçà). */
+    private static final int LIMITE_LECTURE = 1024 * 1024;
 
     private DetectionType() {
     }
@@ -35,8 +37,14 @@ public final class DetectionType {
         if (!flux.markSupported()) {
             throw new IllegalArgumentException("Le flux doit accepter mark/reset");
         }
-        String type = TIKA.detect(flux);
-        return type == null || type.isBlank() ? INCONNU : type;
+        // Marque posée ici et flux rembobiné ici : Tika 4 ne le garantit plus lui-même.
+        flux.mark(LIMITE_LECTURE);
+        try {
+            String type = TIKA.detect(flux);
+            return type == null || type.isBlank() ? INCONNU : type;
+        } finally {
+            flux.reset();
+        }
     }
 
     public static String detecter(byte[] contenu) {

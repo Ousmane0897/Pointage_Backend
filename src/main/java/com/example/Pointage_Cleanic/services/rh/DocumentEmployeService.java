@@ -1,5 +1,8 @@
 package com.example.Pointage_Cleanic.services.rh;
 
+import com.example.Pointage_Cleanic.Enum.fichiers.CategorieFichier;
+import com.example.Pointage_Cleanic.Enum.fichiers.TypeProprietaireFichier;
+import com.example.Pointage_Cleanic.services.fichiers.FichierService;
 import com.example.Pointage_Cleanic.Dto.rh.DocumentEmployeDto;
 import com.example.Pointage_Cleanic.Dto.rh.ModifierDocumentRequest;
 import com.example.Pointage_Cleanic.Dto.rh.ValiderDocumentRequest;
@@ -34,6 +37,8 @@ public class DocumentEmployeService {
     private final DocumentEmployeRepository repository;
     private final DocumentEmployeMapper mapper;
     private final DossierEmployeRepository dossierEmployeRepository;
+    private final FichierService fichiers;
+    private final com.example.Pointage_Cleanic.configurations.ExecuteurTransactionnel executeur;
 
     public Page<DocumentEmployeDto> list(int page, int size, String employeId, String categorieStr) {
         Pageable pageable = PageRequest.of(page, size, Sort.by("dateUpload").descending());
@@ -78,6 +83,8 @@ public class DocumentEmployeService {
         DossierEmploye employe = dossierEmployeRepository.findById(dto.getEmployeId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Dossier employé introuvable : " + dto.getEmployeId()));
+        // 1i : contenu dans GridFS (hors transaction), type reconnu par la signature.
+        FichierService.ContenuPrepare contenu = fichiers.preparer(fichier, CategorieFichier.DOCUMENT_RH);
 
         DocumentEmploye doc = DocumentEmploye.builder()
                 .employeId(employe.getId())
@@ -87,15 +94,19 @@ public class DocumentEmployeService {
                 .categorie(dto.getCategorie())
                 .dateExpiration(dto.getDateExpiration())
                 .commentaire(dto.getCommentaire())
-                .fichierNom(fichier.getOriginalFilename())
-                .typeMime(fichier.getContentType() != null ? fichier.getContentType() : "application/octet-stream")
-                .tailleFichier(fichier.getSize())
-                .fichier(fichier.getBytes())
+                .fichierNom(contenu.nomOriginal())
+                .typeMime(contenu.depot().mimeType())
+                .tailleFichier(contenu.depot().taille())
                 .dateUpload(LocalDateTime.now())
                 .statut(StatutDocument.EN_ATTENTE)
                 .build();
+        doc.setId(new org.bson.types.ObjectId().toHexString());
 
-        return toDto(repository.save(doc));
+        return toDto(executeur.executer(() -> {
+            doc.setFichierId(fichiers.poser(contenu, TypeProprietaireFichier.DOCUMENT_EMPLOYE, doc.getId(),
+                    CategorieFichier.DOCUMENT_RH, "fichier", null).getId());
+            return repository.save(doc);
+        }));
     }
 
     public DocumentEmployeDto modifier(String id, ModifierDocumentRequest request) {
@@ -142,11 +153,13 @@ public class DocumentEmployeService {
     }
 
     public DocumentEmploye getFichier(String id) {
-        DocumentEmploye doc = requireById(id);
-        if (doc.getFichier() == null || doc.getFichier().length == 0) {
-            throw new ResourceNotFoundException("Aucun fichier attaché au document : " + id);
-        }
-        return doc;
+        return requireById(id);
+    }
+
+    /** Fichier du document (lot 1 / 1i : GridFS, ou octets d'avant la reprise 0055) ; vide sans fichier. */
+    public java.util.Optional<FichierService.Contenu> contenuFichier(DocumentEmploye doc) {
+        return fichiers.place(doc.getFichierId(), doc.getFichier(), TypeProprietaireFichier.DOCUMENT_EMPLOYE,
+                CategorieFichier.DOCUMENT_RH);
     }
 
     private DocumentEmploye requireById(String id) {

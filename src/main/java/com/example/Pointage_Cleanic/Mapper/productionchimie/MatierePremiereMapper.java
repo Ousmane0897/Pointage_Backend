@@ -19,6 +19,7 @@ public interface MatierePremiereMapper {
     @Mapping(target = "ficheSecuriteNom", ignore = true)
     @Mapping(target = "ficheSecuriteMimeType", ignore = true)
     @Mapping(target = "ficheSecuriteTaille", ignore = true)
+    @Mapping(target = "ficheSecuriteFichierId", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "code", ignore = true)
@@ -40,6 +41,7 @@ public interface MatierePremiereMapper {
     @Mapping(target = "ficheSecuriteNom", ignore = true)
     @Mapping(target = "ficheSecuriteMimeType", ignore = true)
     @Mapping(target = "ficheSecuriteTaille", ignore = true)
+    @Mapping(target = "ficheSecuriteFichierId", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "code", ignore = true)
@@ -59,7 +61,7 @@ public interface MatierePremiereMapper {
 
     @Named("buildUrl")
     default String buildFicheSecuriteUrl(MatierePremiere entity) {
-        if (entity == null || entity.getFicheSecurite() == null || entity.getId() == null) {
+        if (entity == null || (entity.getFicheSecurite() == null && entity.getFicheSecuriteFichierId() == null) || entity.getId() == null) {
             return null;
         }
         return "/api/production-chimie/stock-chimie/matieres-premieres/" + entity.getId() + "/fiche-securite";

@@ -1,5 +1,6 @@
 package com.example.Pointage_Cleanic.controllers.rh.gestionpersonnel;
 
+import com.example.Pointage_Cleanic.controllers.fichiers.ReponseFichier;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -110,16 +111,26 @@ public class DossierEmployeController {
     }
 
     @PreAuthorize(DroitsExpr.REFERENTIEL)
-    @Operation(operationId = "getPhotoDossierEmploye")
+    @Operation(operationId = "getPhotoDossierEmploye", responses = @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "200", content = @io.swagger.v3.oas.annotations.media.Content(mediaType = "image/*",
+            schema = @io.swagger.v3.oas.annotations.media.Schema(type = "string", format = "binary"))))
     @GetMapping("/{id}/photo")
-    public ResponseEntity<byte[]> getPhoto(@PathVariable String id) {
-        byte[] photo = service.getPhoto(id);
-        if (photo == null || photo.length == 0) {
-            return ResponseEntity.notFound().build();
+    public ResponseEntity<org.springframework.core.io.InputStreamResource> getPhoto(@PathVariable String id) {
+        // 1i : type réel du contenu (toujours « image/jpeg » avant), nom neutre.
+        return service.contenuPhoto(id)
+                .map(c -> ReponseFichier.de(c, "photo", c.fichier() != null ? c.fichier().getMimeType()
+                        : typeReel(c), false))
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    /** Octets d'avant la reprise 0055 : type reconnu par la signature, comme après la reprise. */
+    private static String typeReel(com.example.Pointage_Cleanic.services.fichiers.FichierService.Contenu c) {
+        try {
+            // Flux en mémoire (ByteArrayInputStream) : la détection le rembobine.
+            return com.example.Pointage_Cleanic.services.fichiers.DetectionType.detecter(c.flux());
+        } catch (java.io.IOException e) {
+            return MediaType.IMAGE_JPEG_VALUE;
         }
-        return ResponseEntity.ok()
-                .contentType(MediaType.IMAGE_JPEG)
-                .body(photo);
     }
 
     /**

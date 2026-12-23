@@ -1,5 +1,6 @@
 package com.example.Pointage_Cleanic.controllers.terrain;
 
+import com.example.Pointage_Cleanic.controllers.fichiers.ReponseFichier;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -117,15 +118,14 @@ public class ControlesTerrainController {
         return ResponseEntity.status(201).body(service.create(dto, photos));
     }
 
-    @Operation(operationId = "photoControleTerrain")
+    @Operation(operationId = "photoControleTerrain", responses = @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "200", content = @io.swagger.v3.oas.annotations.media.Content(mediaType = "image/*",
+            schema = @io.swagger.v3.oas.annotations.media.Schema(type = "string", format = "binary"))))
     @GetMapping("/{id}/photos/{index}")
-    public ResponseEntity<byte[]> photo(@PathVariable String id, @PathVariable int index) {
+    public ResponseEntity<org.springframework.core.io.InputStreamResource> photo(@PathVariable String id, @PathVariable int index) {
         PhotoControleFichier photo = service.getPhoto(id, index);
         String mime = photo.getMimeType() == null ? MediaType.IMAGE_JPEG_VALUE : photo.getMimeType();
         String nom = photo.getNomFichier() == null ? "photo-" + index : photo.getNomFichier();
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_TYPE, mime)
-                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + nom + "\"")
-                .body(photo.getContenu());
+        return ReponseFichier.de(service.contenuPhoto(photo), nom, mime, false);
     }
 }

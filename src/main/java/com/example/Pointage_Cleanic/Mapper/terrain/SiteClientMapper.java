@@ -18,6 +18,7 @@ public interface SiteClientMapper {
     @Mapping(target = "cahierDesChargesFichier", ignore = true)
     @Mapping(target = "cahierDesChargesNomFichier", ignore = true)
     @Mapping(target = "cahierDesChargesMimeType", ignore = true)
+    @Mapping(target = "cahierDesChargesFichierId", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "motifDesactivation", ignore = true)
@@ -31,6 +32,7 @@ public interface SiteClientMapper {
     @Mapping(target = "cahierDesChargesFichier", ignore = true)
     @Mapping(target = "cahierDesChargesNomFichier", ignore = true)
     @Mapping(target = "cahierDesChargesMimeType", ignore = true)
+    @Mapping(target = "cahierDesChargesFichierId", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "motifDesactivation", ignore = true)
@@ -42,7 +44,7 @@ public interface SiteClientMapper {
 
     @Named("buildCahierUrl")
     default String buildCahierUrl(SiteClient entity) {
-        if (entity == null || entity.getCahierDesChargesFichier() == null || entity.getId() == null) {
+        if (entity == null || (entity.getCahierDesChargesFichier() == null && entity.getCahierDesChargesFichierId() == null) || entity.getId() == null) {
             return null;
         }
         return "/api/terrain/sites-clients/" + entity.getId() + "/cahier-charges";

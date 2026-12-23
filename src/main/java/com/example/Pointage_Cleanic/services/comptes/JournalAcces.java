@@ -86,7 +86,9 @@ public class JournalAcces {
                 .auteurId(currentUserProvider.currentUserId())
                 .auteurNom(currentUserProvider.currentUserNom())
                 .motif(categorie)
-                .details(Map.of("fichierId", fichierId, "proprietaireType", typeProprietaire, "categorie", categorie)), false);
+                // Octets d'avant 1i pas encore repris (0055) : pas encore d'identifiant de fichier.
+                .details(Map.of("fichierId", fichierId == null ? "AVANT_REPRISE" : fichierId,
+                        "proprietaireType", typeProprietaire, "categorie", categorie)), false);
     }
 
     /** Refus d'accès (403) du compte connecté. */

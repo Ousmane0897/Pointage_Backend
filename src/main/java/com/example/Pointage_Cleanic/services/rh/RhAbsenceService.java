@@ -1,5 +1,9 @@
 package com.example.Pointage_Cleanic.services.rh;
 
+import com.example.Pointage_Cleanic.Enum.fichiers.CategorieFichier;
+import com.example.Pointage_Cleanic.Enum.fichiers.TypeProprietaireFichier;
+import com.example.Pointage_Cleanic.entities.fichiers.Fichier;
+import com.example.Pointage_Cleanic.services.fichiers.FichierService;
 import com.example.Pointage_Cleanic.Dto.rh.PieceJustificativeDto;
 import com.example.Pointage_Cleanic.Dto.rh.RhAbsenceDto;
 import com.example.Pointage_Cleanic.Enum.rh.StatutAbsence;
@@ -34,6 +38,8 @@ public class RhAbsenceService {
     private final RhAbsenceRepository rhAbsenceRepository;
     private final DossierEmployeRepository dossierEmployeRepository;
     private final CongeIdentiteService identite;
+    private final FichierService fichiers;
+    private final com.example.Pointage_Cleanic.configurations.ExecuteurTransactionnel executeur;
 
     public RhAbsenceDto create(RhAbsenceDto dto) {
         exigerVisibilite(dto.getEmployeId());
@@ -157,29 +163,47 @@ public class RhAbsenceService {
         return toDto(rhAbsenceRepository.save(absence));
     }
 
+    /**
+     * Justificatif d'une absence (lot 1 / 1i) : contenu dans GridFS (hors transaction), métadonnée et
+     * absence en une transaction ; l'ancien justificatif passe en {@code REMPLACE}.
+     */
     public RhAbsenceDto uploadJustificatif(String id, MultipartFile file) throws IOException {
         RhAbsence absence = requireById(id);
+        FichierService.ContenuPrepare contenu = fichiers.preparer(file, CategorieFichier.JUSTIFICATIF);
+        PieceJustificative avant = absence.getPieceJustificative();
+        String ancien = avant == null ? null : avant.getFichierId();
+        byte[] anciensOctets = avant == null ? null : avant.getData();
+        FichierService.ContenuPrepare reprise = avant == null ? null : fichiers.preparerReprise(anciensOctets,
+                avant.getNom(), avant.getMimeType(), TypeProprietaireFichier.ABSENCE, absence.getId(),
+                new FichierService.ChangementPlace(contenu, false));
 
-        PieceJustificative pj = PieceJustificative.builder()
-                .id(UUID.randomUUID().toString())
-                .nom(file.getOriginalFilename())
-                .mimeType(file.getContentType())
-                .taille(file.getSize())
-                .dateUpload(LocalDate.now())
-                .data(file.getBytes())
-                .build();
-
-        absence.setPieceJustificative(pj);
-        absence.setStatut(StatutAbsence.JUSTIFIEE);
-        return toDto(rhAbsenceRepository.save(absence));
+        return toDto(executeur.executer(() -> {
+            Fichier f = fichiers.poser(contenu, TypeProprietaireFichier.ABSENCE, absence.getId(),
+                    CategorieFichier.JUSTIFICATIF, "pieceJustificative", ancien);
+            boolean vider = fichiers.reprendreEtVider(anciensOctets, reprise, new FichierService.PlaceAppliquee(true,
+                    f.getId(), f.getNomOriginal(), f.getMimeType(), f.getTaille()), ancien, TypeProprietaireFichier.ABSENCE,
+                    absence.getId(), CategorieFichier.JUSTIFICATIF, "pieceJustificative", null);
+            absence.setPieceJustificative(PieceJustificative.builder()
+                    .data(vider ? null : anciensOctets)
+                    .id(UUID.randomUUID().toString())
+                    .nom(f.getNomOriginal())
+                    .mimeType(f.getMimeType())
+                    .taille(f.getTaille())
+                    .dateUpload(LocalDate.now())
+                    .fichierId(f.getId())
+                    .build());
+            absence.setStatut(StatutAbsence.JUSTIFIEE);
+            return rhAbsenceRepository.save(absence);
+        }));
     }
 
-    public byte[] downloadJustificatif(String id) {
-        RhAbsence absence = requireById(id);
-        if (absence.getPieceJustificative() == null || absence.getPieceJustificative().getData() == null) {
-            throw new ResourceNotFoundException("Aucun justificatif pour l'absence : " + id);
+    /** Justificatif (lot 1 / 1i : GridFS, ou octets d'avant la reprise 0055) ; vide sans justificatif. */
+    public java.util.Optional<FichierService.Contenu> contenuJustificatif(String id) {
+        PieceJustificative pj = requireById(id).getPieceJustificative();
+        if (pj == null) {
+            return java.util.Optional.empty();
         }
-        return absence.getPieceJustificative().getData();
+        return fichiers.place(pj.getFichierId(), pj.getData(), TypeProprietaireFichier.ABSENCE, CategorieFichier.JUSTIFICATIF);
     }
 
     /**

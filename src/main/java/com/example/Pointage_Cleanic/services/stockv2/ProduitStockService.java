@@ -10,6 +10,9 @@ import com.example.Pointage_Cleanic.Enum.stockv2.TypeMouvement;
 import com.example.Pointage_Cleanic.Enum.stockv2.NatureArticle;
 import com.example.Pointage_Cleanic.Enum.audit.ActionAudit;
 import com.example.Pointage_Cleanic.configurations.ExecuteurTransactionnel;
+import com.example.Pointage_Cleanic.Enum.fichiers.CategorieFichier;
+import com.example.Pointage_Cleanic.Enum.fichiers.TypeProprietaireFichier;
+import com.example.Pointage_Cleanic.services.fichiers.FichierService;
 import com.example.Pointage_Cleanic.exception.ReferentielArticleException;
 import com.example.Pointage_Cleanic.services.audit.JournalAudit;
 import com.example.Pointage_Cleanic.services.parametres.ListeChoixService;
@@ -68,6 +71,7 @@ public class ProduitStockService {
     private final JournalAudit journalAudit;
     private final LiensArticle liensArticle;
     private final com.example.Pointage_Cleanic.services.referentiels.ReferentielFournisseurLecture fournisseurs;
+    private final com.example.Pointage_Cleanic.services.fichiers.FichierService fichiers;
 
     /** Liste de choix des 6 familles du CDC §8.1 (1c, ChangeUnit 0023). */
     public static final String LISTE_FAMILLES = "stock.famillesArticles";
@@ -174,12 +178,13 @@ public class ProduitStockService {
         appliquerFournisseur(entity, null);
         controlerFamille(entity.getFamille());
         controlerNature(entity);
-        appliquerPhoto(entity, photo, false);
-        appliquerFiche(entity, ficheTechnique, false);
         LocalDateTime now = LocalDateTime.now();
         entity.setCreatedAt(now);
         entity.setUpdatedAt(now);
-        ProduitStock saved = repository.save(entity);
+        entity.setId(new org.bson.types.ObjectId().toHexString());
+        ProduitStock saved = enregistrerAvecFichiers(entity,
+                fichiers.changement(photo, false, CategorieFichier.PHOTO),
+                fichiers.changement(ficheTechnique, false, CategorieFichier.FICHE_TECHNIQUE));
         return toDto(saved, 0.0, libellesCategories(List.of(saved)), listesChoix.libelles(LISTE_FAMILLES));
     }
 
@@ -201,10 +206,10 @@ public class ProduitStockService {
             controlerFamille(entity.getFamille());
         }
         controlerNature(entity);
-        appliquerPhoto(entity, photo, supprimerPhoto);
-        appliquerFiche(entity, ficheTechnique, supprimerFicheTechnique);
         entity.setUpdatedAt(LocalDateTime.now());
-        ProduitStock saved = repository.save(entity);
+        ProduitStock saved = enregistrerAvecFichiers(entity,
+                fichiers.changement(photo, supprimerPhoto, CategorieFichier.PHOTO),
+                fichiers.changement(ficheTechnique, supprimerFicheTechnique, CategorieFichier.FICHE_TECHNIQUE));
         return toDto(saved, balanceService.quantiteTotale(id), libellesCategories(List.of(saved)),
                 listesChoix.libelles(LISTE_FAMILLES));
     }
@@ -322,20 +327,14 @@ public class ProduitStockService {
         return getById(id);
     }
 
-    public ProduitStock getPhoto(String id) {
-        ProduitStock p = loadOrThrow(id);
-        if (p.getPhoto() == null) {
-            throw new ResourceNotFoundException("Aucune photo pour le produit : " + id);
-        }
-        return p;
+    /** Photo de l'article (lot 1 / 1i : GridFS, ou octets d'avant la reprise 0055) ; vide sans photo. */
+    public java.util.Optional<FichierService.Contenu> contenuPhoto(ProduitStock p) {
+        return fichiers.place(p.getPhotoFichierId(), p.getPhoto(), TypeProprietaireFichier.ARTICLE, CategorieFichier.PHOTO);
     }
 
-    public ProduitStock getFicheTechnique(String id) {
-        ProduitStock p = loadOrThrow(id);
-        if (p.getFicheTechnique() == null) {
-            throw new ResourceNotFoundException("Aucune fiche technique pour le produit : " + id);
-        }
-        return p;
+    public java.util.Optional<FichierService.Contenu> contenuFicheTechnique(ProduitStock p) {
+        return fichiers.place(p.getFicheTechniqueFichierId(), p.getFicheTechnique(), TypeProprietaireFichier.ARTICLE,
+                CategorieFichier.FICHE_TECHNIQUE);
     }
 
     public ProduitStock loadOrThrow(String id) {
@@ -566,28 +565,49 @@ public class ProduitStockService {
 
     // ---------------------------------------------------------------- helpers
 
-    private void appliquerPhoto(ProduitStock entity, MultipartFile photo, boolean supprimer) throws IOException {
-        if (supprimer) {
-            entity.setPhoto(null);
-            entity.setPhotoNom(null);
-            entity.setPhotoMimeType(null);
-        } else if (photo != null && !photo.isEmpty()) {
-            entity.setPhoto(photo.getBytes());
-            entity.setPhotoNom(photo.getOriginalFilename());
-            entity.setPhotoMimeType(photo.getContentType());
-        }
-    }
-
-    private void appliquerFiche(ProduitStock entity, MultipartFile fiche, boolean supprimer) throws IOException {
-        if (supprimer) {
-            entity.setFicheTechnique(null);
-            entity.setFicheTechniqueNom(null);
-            entity.setFicheTechniqueMimeType(null);
-        } else if (fiche != null && !fiche.isEmpty()) {
-            entity.setFicheTechnique(fiche.getBytes());
-            entity.setFicheTechniqueNom(fiche.getOriginalFilename());
-            entity.setFicheTechniqueMimeType(fiche.getContentType());
-        }
+    /**
+     * Article et ses fichiers en une transaction (lot 1 / 1i) : les contenus sont déjà dans GridFS
+     * (déposés hors transaction), la transaction pose leurs métadonnées et l'article.
+     */
+    private ProduitStock enregistrerAvecFichiers(ProduitStock entity, FichierService.ChangementPlace photo,
+                                                 FichierService.ChangementPlace fiche) {
+        Long version = entity.getVersion();
+        String anciennePhoto = entity.getPhotoFichierId();
+        String ancienneFiche = entity.getFicheTechniqueFichierId();
+        FichierService.ContenuPrepare reprisePhoto = photo == null || photo.aucun() ? null
+                : fichiers.preparerReprise(entity.getPhoto(), entity.getPhotoNom(), entity.getPhotoMimeType(),
+                TypeProprietaireFichier.ARTICLE, entity.getId(), photo);
+        FichierService.ContenuPrepare repriseFiche = fiche == null || fiche.aucun() ? null
+                : fichiers.preparerReprise(entity.getFicheTechnique(), entity.getFicheTechniqueNom(),
+                entity.getFicheTechniqueMimeType(), TypeProprietaireFichier.ARTICLE, entity.getId(), fiche);
+        return executeur.executer(() -> {
+            entity.setVersion(version);
+            FichierService.PlaceAppliquee p = fichiers.appliquer(photo, anciennePhoto, TypeProprietaireFichier.ARTICLE,
+                    entity.getId(), CategorieFichier.PHOTO, "photo", "Photo retirée depuis la fiche de l'article");
+            if (p.change()) {
+                entity.setPhotoFichierId(p.fichierId());
+                if (fichiers.reprendreEtVider(entity.getPhoto(), reprisePhoto, p, anciennePhoto, TypeProprietaireFichier.ARTICLE,
+                        entity.getId(), CategorieFichier.PHOTO, "photo", "Photo retirée depuis la fiche de l'article")) {
+                    entity.setPhoto(null);
+                }
+                entity.setPhotoNom(p.nomOriginal());
+                entity.setPhotoMimeType(p.mimeType());
+            }
+            FichierService.PlaceAppliquee f = fichiers.appliquer(fiche, ancienneFiche, TypeProprietaireFichier.ARTICLE,
+                    entity.getId(), CategorieFichier.FICHE_TECHNIQUE, "ficheTechnique",
+                    "Fiche technique retirée depuis la fiche de l'article");
+            if (f.change()) {
+                entity.setFicheTechniqueFichierId(f.fichierId());
+                if (fichiers.reprendreEtVider(entity.getFicheTechnique(), repriseFiche, f, ancienneFiche,
+                        TypeProprietaireFichier.ARTICLE, entity.getId(), CategorieFichier.FICHE_TECHNIQUE, "ficheTechnique",
+                        "Fiche technique retirée depuis la fiche de l'article")) {
+                    entity.setFicheTechnique(null);
+                }
+                entity.setFicheTechniqueNom(f.nomOriginal());
+                entity.setFicheTechniqueMimeType(f.mimeType());
+            }
+            return repository.save(entity);
+        });
     }
 
     private Map<String, Double> totalsParProduit(Collection<String> produitIds) {

@@ -40,6 +40,15 @@ class ControleQualiteServiceTest {
     @Mock private MongoTemplate mongoTemplate;
     @Mock private com.example.Pointage_Cleanic.services.referentiels.ReferentielEmployeLecture referentielEmploye;
     @Mock private com.example.Pointage_Cleanic.services.terrain.CurrentUserProvider currentUser;
+    @Mock private com.example.Pointage_Cleanic.services.fichiers.FichierService fichiers;
+    /** 1i : contrôle, photos et lot en une transaction ; ici le traitement est joué tel quel. */
+    @Mock private com.example.Pointage_Cleanic.configurations.ExecuteurTransactionnel executeur;
+
+    @org.junit.jupiter.api.BeforeEach
+    void executeurDirect() {
+        org.mockito.Mockito.lenient().when(executeur.executer(org.mockito.ArgumentMatchers.<java.util.function.Supplier<Object>>any()))
+                .thenAnswer(inv -> inv.<java.util.function.Supplier<?>>getArgument(0).get());
+    }
 
     @InjectMocks
     private ControleQualiteService service;

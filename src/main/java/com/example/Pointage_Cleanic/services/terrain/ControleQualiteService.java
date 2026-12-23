@@ -1,5 +1,9 @@
 package com.example.Pointage_Cleanic.services.terrain;
 
+import com.example.Pointage_Cleanic.Enum.fichiers.CategorieFichier;
+import com.example.Pointage_Cleanic.Enum.fichiers.TypeProprietaireFichier;
+import com.example.Pointage_Cleanic.entities.fichiers.Fichier;
+import com.example.Pointage_Cleanic.services.fichiers.FichierService;
 import com.example.Pointage_Cleanic.Dto.terrain.ControleQualiteTerrainDto;
 import com.example.Pointage_Cleanic.Dto.terrain.EvolutionNotePoint;
 import com.example.Pointage_Cleanic.Dto.terrain.GrilleEvaluationTerrainDto;
@@ -46,6 +50,8 @@ public class ControleQualiteService {
     private final MongoTemplate mongoTemplate;
     private final SiteClientService siteService;
     private final CurrentUserProvider currentUser;
+    private final FichierService fichiers;
+    private final com.example.Pointage_Cleanic.configurations.ExecuteurTransactionnel executeur;
     private final com.example.Pointage_Cleanic.services.referentiels.ReferentielEmployeLecture referentielEmploye;
 
     // ───────────────────────── Grilles ─────────────────────────
@@ -178,9 +184,32 @@ public class ControleQualiteService {
         if (entity.getDateControle() == null) {
             entity.setDateControle(LocalDateTime.now());
         }
-        entity.setPhotos(construirePhotos(photos));
         entity.setCreatedAt(LocalDateTime.now());
-        return controleMapper.toDto(controleRepository.save(entity));
+        // 1i : contenus déposés dans GridFS hors transaction ; métadonnées et contrôle en une transaction.
+        List<FichierService.ContenuPrepare> contenus = new ArrayList<>();
+        if (photos != null) {
+            for (MultipartFile f : photos) {
+                FichierService.ContenuPrepare c = fichiers.preparerSiPresent(f, CategorieFichier.PHOTO);
+                if (c != null) {
+                    contenus.add(c);
+                }
+            }
+        }
+        entity.setId(new org.bson.types.ObjectId().toHexString());
+        return controleMapper.toDto(executeur.executer(() -> {
+            List<PhotoControleFichier> result = new ArrayList<>();
+            for (int i = 0; i < contenus.size(); i++) {
+                Fichier f = fichiers.poser(contenus.get(i), TypeProprietaireFichier.CONTROLE_TERRAIN, entity.getId(),
+                        CategorieFichier.PHOTO, "photos." + i, null);
+                result.add(PhotoControleFichier.builder()
+                        .nomFichier(f.getNomOriginal())
+                        .mimeType(f.getMimeType())
+                        .fichierId(f.getId())
+                        .build());
+            }
+            entity.setPhotos(result);
+            return controleRepository.save(entity);
+        }));
     }
 
     public PhotoControleFichier getPhoto(String id, int index) {
@@ -223,17 +252,9 @@ public class ControleQualiteService {
         return sommePoids == 0d ? 0d : sommeNotes / sommePoids;
     }
 
-    private List<PhotoControleFichier> construirePhotos(MultipartFile[] photos) throws IOException {
-        List<PhotoControleFichier> result = new ArrayList<>();
-        if (photos == null) return result;
-        for (MultipartFile f : photos) {
-            if (f == null || f.isEmpty()) continue;
-            result.add(PhotoControleFichier.builder()
-                    .nomFichier(f.getOriginalFilename())
-                    .mimeType(f.getContentType())
-                    .contenu(f.getBytes())
-                    .build());
-        }
-        return result;
+    /** Photo d'un contrôle (lot 1 / 1i : GridFS, ou octets d'avant la reprise 0055) ; vide sans contenu. */
+    public java.util.Optional<FichierService.Contenu> contenuPhoto(PhotoControleFichier photo) {
+        return fichiers.place(photo.getFichierId(), photo.getContenu(), TypeProprietaireFichier.CONTROLE_TERRAIN,
+                CategorieFichier.PHOTO);
     }
 }

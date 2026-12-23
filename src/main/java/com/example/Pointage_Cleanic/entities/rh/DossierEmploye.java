@@ -129,6 +129,8 @@ public class DossierEmploye {
 
     // Photo (stockée en byte[], exposée via endpoint dédié)
     private byte[] photo;
+    /** Fichier en GridFS (lot 1 / 1i, D12) ; posé, il fait foi et les octets d'avant 1i ne sont plus lus. */
+    private String photoFichierId;
 
     // Données paie (non présentes dans le modèle TS DossierEmploye, mais
     // nécessaires au module 6.3 pour générer le bulletin — saisies côté
