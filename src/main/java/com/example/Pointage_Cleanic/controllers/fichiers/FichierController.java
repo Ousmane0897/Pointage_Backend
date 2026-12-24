@@ -73,6 +73,8 @@ public class FichierController {
         return service.remplacer(id, fichier);
     }
 
+    /** Niveau SAISIE sur le module du propriétaire, vérifié par le registre {@code ControleAccesFichier}. */
+    @PreAuthorize("@droits.verifieParLeService('SAISIE')")
     @PostMapping("/{id}/retirer")
     @Operation(operationId = "retirerFichier")
     public FichierDto retirer(@PathVariable String id, @RequestBody(required = false) MotifPayload corps) {

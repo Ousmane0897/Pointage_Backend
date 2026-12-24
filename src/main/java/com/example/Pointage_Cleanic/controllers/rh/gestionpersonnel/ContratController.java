@@ -133,6 +133,7 @@ public class ContratController {
     }
 
     /** Lot 1 / 1i (D4) : remplace {@code DELETE /{id}/fichier} ; même droit, motif obligatoire. */
+    @PreAuthorize("@droits.peut('rh.contrats', 'SAISIE')")
     @PostMapping("/{id}/fichier/retirer")
     @io.swagger.v3.oas.annotations.Operation(operationId = "retirerFichierContratRh")
     public ResponseEntity<ContratDto> retirerFichier(@PathVariable String id,

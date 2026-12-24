@@ -99,7 +99,7 @@ public class FichiersGridFsMigration {
     public static final String TROP_VOLUMINEUX = "TROP_VOLUMINEUX";
     /** Empreinte du dépôt divergente deux fois : élément non copié, octets servis comme avant. */
     public static final String ECHEC_COPIE = "ECHEC_COPIE";
-    static final String COPIE_REUSSIE = "COPIE_REUSSIE";
+    public static final String COPIE_REUSSIE = "COPIE_REUSSIE";
     static final int ESSAIS_DEPOT = 2;
     static final String OBJET_DEPOT_FAUTIF = "depotFichierDivergent";
     static final List<String> MOTIFS = List.of(TYPE_INCONNU, TYPE_NON_ADMIS, TYPE_DIVERGENT, TROP_VOLUMINEUX);

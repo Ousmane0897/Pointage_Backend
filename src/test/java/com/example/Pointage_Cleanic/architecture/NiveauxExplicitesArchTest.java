@@ -84,6 +84,32 @@ class NiveauxExplicitesArchTest {
         assertThat(explicites).as("au moins les routes de décision recensées en 1g").hasSizeGreaterThan(25);
     }
 
+    static final Pattern RETRAIT = Pattern.compile("(^|/)retirer$");
+    static final Pattern NIVEAU_RETRAIT = Pattern.compile(
+            "@droits\\.(peut\\('[^']+',\\s*'(SAISIE|VALIDATION|TOUT)'\\)|verifieParLeService\\('(SAISIE|VALIDATION|TOUT)'\\))");
+
+    /**
+     * Lot 1 / 1i (B7) : un retrait (pièce jointe, fichier d'une place fixe) n'est pas une décision ; il
+     * garde le niveau de l'écriture qu'il remplace (SAISIE, comme l'ancien {@code DELETE}), mais le
+     * déclare explicitement, sans la déduction GET / POST.
+     */
+    @Test
+    void les_routes_de_retrait_declarent_leur_niveau() {
+        List<String> manquants = new ArrayList<>();
+        int retraits = 0;
+        for (Route r : routes()) {
+            if (r.verbe().equals("GET") || !RETRAIT.matcher(r.chemin()).find()) {
+                continue;
+            }
+            retraits++;
+            if (!NIVEAU_RETRAIT.matcher(expressionSource(r)).find()) {
+                manquants.add(r.cle() + " -> " + r.expression());
+            }
+        }
+        assertThat(retraits).as("routes de retrait de 1i (fichier, contrat, fiche de sécurité)").isGreaterThanOrEqualTo(3);
+        assertThat(manquants).as("routes de retrait sans niveau explicite").isEmpty();
+    }
+
     record Route(String verbe, String chemin, String expression, Method methode) {
         String cle() {
             return verbe + " " + chemin;

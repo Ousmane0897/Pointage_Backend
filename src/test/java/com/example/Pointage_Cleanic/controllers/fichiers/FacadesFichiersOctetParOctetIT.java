@@ -340,6 +340,56 @@ class FacadesFichiersOctetParOctetIT extends SecuriteITBase {
         assertThat((byte[]) lire(fiche.route(), stock).get("octets")).isEqualTo(troisieme);
     }
 
+    /** Consigne du 24/12 : la copie au premier accès ferme le cas ECHEC_COPIE de la place. */
+    @Test
+    void la_copie_au_premier_acces_ferme_le_cas_echec_copie_de_la_place() throws Exception {
+        migration.executer(Map.of()); // restes d'autres classes de test
+        List<Emplacement> jeu = emplacements();
+        migration.observer(new FichiersGridFsMigration.Observateur() {
+            @Override
+            public StockageFichiers.ResultatDepot depot(int element, int essai, StockageFichiers.ResultatDepot d) {
+                return new StockageFichiers.ResultatDepot(d.stockageRef(), d.mimeType(), d.taille(), "0".repeat(64));
+            }
+        });
+        try {
+            migration.executer(Map.of()); // toutes les copies du jeu échouent
+        } finally {
+            migration.observer(null);
+        }
+        Emplacement fiche = jeu.stream().filter(e -> e.categorie() == CategorieFichier.FICHE_TECHNIQUE).findFirst().orElseThrow();
+        Emplacement photo = jeu.stream().filter(e -> e.type() == TypeProprietaireFichier.ARTICLE
+                && e.categorie() == CategorieFichier.PHOTO).findFirst().orElseThrow();
+        String cleFiche = FichiersGridFsMigration.cleEchec(TypeProprietaireFichier.ARTICLE, fiche.id(), "ficheTechnique");
+        String clePhoto = FichiersGridFsMigration.cleEchec(TypeProprietaireFichier.ARTICLE, photo.id(), "photo");
+        try {
+            Document ouvert = mongoTemplate.getCollection("rapprochements").find(new Document("objetId", cleFiche)).first();
+            assertThat(ouvert.getString("motif")).isEqualTo(FichiersGridFsMigration.ECHEC_COPIE);
+            assertThat(ouvert.getString("statut")).isEqualTo("A_TRAITER");
+
+            String stock = jetonCompte("octets.stock3@test.sn", Map.of("stock.catalogue", NiveauDroit.SAISIE), Set.of());
+            byte[] nouvelle = pdf(6100);
+            nouvelle[100] = 'N';
+            remplacerFicheTechnique(fiche, nouvelle, stock);
+
+            assertThat(copiesVerifiees(fiche)).as("anciens octets copiés au premier accès").hasSize(1);
+            Document ferme = mongoTemplate.getCollection("rapprochements").find(new Document("objetId", cleFiche)).first();
+            assertThat(ferme.getString("statut")).isEqualTo("TRAITE");
+            Document decision = ferme.get("decision", Document.class);
+            assertThat(decision.getString("action")).isEqualTo(FichiersGridFsMigration.COPIE_REUSSIE);
+            assertThat(decision.getString("cibleId")).isEqualTo(copiesVerifiees(fiche).get(0).getId());
+            assertThat(mongoTemplate.getCollection("journal_audit").countDocuments(new Document("objetType", "Rapprochement")
+                    .append("objetId", ouvert.getObjectId("_id").toHexString()).append("action", "MODIFICATION")))
+                    .as("fermeture au journal d'audit").isEqualTo(1);
+            assertThat(mongoTemplate.getCollection("rapprochements").find(new Document("objetId", clePhoto)).first()
+                    .getString("statut")).as("le cas d'une autre place reste ouvert").isEqualTo("A_TRAITER");
+        } finally {
+            for (Emplacement e : jeu) {
+                mongoTemplate.getCollection("rapprochements").deleteMany(new Document("objetId",
+                        new Document("$regex", "^[A-Z_]+:" + e.id() + ":")));
+            }
+        }
+    }
+
     @Test
     void retirer_un_element_non_repris_copie_ses_anciens_octets_et_ne_les_sert_plus() throws Exception {
         Emplacement contrat = emplacements().stream().filter(e -> e.type() == TypeProprietaireFichier.CONTRAT_RH)

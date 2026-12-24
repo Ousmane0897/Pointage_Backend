@@ -1,19 +1,26 @@
 package com.example.Pointage_Cleanic.services.fichiers;
 
 import com.example.Pointage_Cleanic.Dto.fichiers.FichierDto;
+import com.example.Pointage_Cleanic.Enum.audit.ActionAudit;
 import com.example.Pointage_Cleanic.Enum.fichiers.CategorieFichier;
 import com.example.Pointage_Cleanic.Enum.fichiers.StatutFichier;
 import com.example.Pointage_Cleanic.Enum.fichiers.TypeProprietaireFichier;
+import com.example.Pointage_Cleanic.Enum.rapprochements.NatureRapprochement;
+import com.example.Pointage_Cleanic.Enum.rapprochements.StatutRapprochement;
 import com.example.Pointage_Cleanic.configurations.ExecuteurTransactionnel;
 import com.example.Pointage_Cleanic.entities.comptes.Compte;
 import com.example.Pointage_Cleanic.entities.fichiers.Fichier;
+import com.example.Pointage_Cleanic.entities.rapprochements.Rapprochement;
 import com.example.Pointage_Cleanic.entities.rh.DossierEmploye;
 import com.example.Pointage_Cleanic.exception.FichierException;
 import com.example.Pointage_Cleanic.exception.ResourceNotFoundException;
+import com.example.Pointage_Cleanic.migrations.FichiersGridFsMigration;
+import com.example.Pointage_Cleanic.migrations.rapprochement.RapprochementsEnAttente;
 import com.example.Pointage_Cleanic.repositories.comptes.CompteRepository;
 import com.example.Pointage_Cleanic.repositories.fichiers.FichierRepository;
 import com.example.Pointage_Cleanic.security.fichiers.ControleAccesFichier;
 import com.example.Pointage_Cleanic.security.fichiers.ControleAccesFichier.Action;
+import com.example.Pointage_Cleanic.services.audit.JournalAudit;
 import com.example.Pointage_Cleanic.services.comptes.IdentiteComptes;
 import com.example.Pointage_Cleanic.services.comptes.JournalAcces;
 import com.example.Pointage_Cleanic.services.parametres.DefinitionsParametres;
@@ -68,11 +75,14 @@ public class FichierService {
     private final CompteRepository comptes;
     private final IdentiteComptes identites;
     private final JournalAcces journal;
+    private final RapprochementsEnAttente attente;
+    private final JournalAudit audit;
     private final Clock clock;
 
     public FichierService(StockageFichiers stockage, FichierRepository repository, ControleAccesFichier controle,
                           ExecuteurTransactionnel executeur, ParametreService parametres, CurrentUserProvider currentUser,
-                          CompteRepository comptes, IdentiteComptes identites, JournalAcces journal, Clock clock) {
+                          CompteRepository comptes, IdentiteComptes identites, JournalAcces journal,
+                          RapprochementsEnAttente attente, JournalAudit audit, Clock clock) {
         this.stockage = stockage;
         this.repository = repository;
         this.controle = controle;
@@ -82,6 +92,8 @@ public class FichierService {
         this.comptes = comptes;
         this.identites = identites;
         this.journal = journal;
+        this.attente = attente;
+        this.audit = audit;
         this.clock = clock;
     }
 
@@ -291,6 +303,10 @@ public class FichierService {
      * que si un fichier de la place (ancien, nouveau ou copie) a une métadonnée et leur empreinte. Sinon
      * ils restent, et le cas est écrit au journal applicatif, sans nom de fichier.
      *
+     * <p>Les anciens octets désormais tenus par un fichier (copie de la reprise, ou fichier de même
+     * empreinte) : le cas {@code ECHEC_COPIE} ouvert par la migration 0055 pour cette place se ferme
+     * ({@code COPIE_REUSSIE}), avec une ligne au journal d'audit.
+     *
      * @return {@code true} si les anciens octets peuvent être vidés du document
      */
     public boolean reprendreEtVider(byte[] octets, ContenuPrepare reprise, PlaceAppliquee place, String ancienId,
@@ -330,11 +346,30 @@ public class FichierService {
         boolean garde = Stream.of(ancienId, enPlace, copie).filter(Objects::nonNull).distinct()
                 .map(repository::findById).flatMap(java.util.Optional::stream)
                 .anyMatch(f -> empreinte.equals(f.getSha256()));
-        if (!garde) {
+        if (garde) {
+            fermerEchecCopie(type, proprietaireId, emplacement, copie != null ? copie : enPlace);
+        } else {
             LOG.warn("Fichiers 1i : octets d'avant la reprise conservés, aucun fichier de même empreinte "
                     + "(propriétaire {} {}, place {})", type, proprietaireId, emplacement);
         }
         return garde;
+    }
+
+    /** Cas {@code ECHEC_COPIE} de la 0055 pour cette place, fermé dans la transaction du propriétaire. */
+    private void fermerEchecCopie(TypeProprietaireFichier type, String proprietaireId, String emplacement, String fichierId) {
+        String cle = FichiersGridFsMigration.cleEchec(type, proprietaireId, emplacement);
+        Rapprochement ferme = attente.cloreSiOuvert(NatureRapprochement.FICHIER_A_VERIFIER, ControleAccesFichier.collection(type),
+                cle, FichiersGridFsMigration.ECHEC_COPIE, Rapprochement.Decision.builder()
+                        .action(FichiersGridFsMigration.COPIE_REUSSIE).cibleId(fichierId)
+                        .motif("Anciens octets copiés au premier accès").auteurCompteId(currentUser.currentUserId())
+                        .le(clock.instant()).build());
+        if (ferme != null) {
+            audit.enregistrer(ActionAudit.MODIFICATION, "Rapprochement", ferme.getId(), null,
+                    Map.of("statut", StatutRapprochement.A_TRAITER.name(), "motif", FichiersGridFsMigration.ECHEC_COPIE),
+                    Map.of("statut", StatutRapprochement.TRAITE.name(), "action", FichiersGridFsMigration.COPIE_REUSSIE,
+                            "fichierId", String.valueOf(fichierId)),
+                    "Copie de la place au premier accès (" + type + ", " + emplacement + ")");
+        }
     }
 
     /** Octets d'un fichier actif, pour un document produit par le serveur (signature d'un PDF). */

@@ -122,7 +122,7 @@ public class MatieresPremieresController {
     }
 
     /** Lot 1 / 1i (D4) : remplace {@code DELETE /{id}/fiche-securite} ; même droit, motif obligatoire. */
-    @PreAuthorize("@droits.peut('productionChimie.matieresPremieres')")
+    @PreAuthorize("@droits.peut('productionChimie.matieresPremieres', 'SAISIE')")
     @PostMapping("/{id}/fiche-securite/retirer")
     @Operation(operationId = "retirerFicheSecuriteMatierePremiere")
     public MatierePremiereDto retirerFicheSecurite(@PathVariable String id,

@@ -73,6 +73,20 @@ public class RapprochementsEnAttente {
                 Rapprochement.class);
     }
 
+    /**
+     * Ferme le cas s'il est encore {@code A_TRAITER} et le renvoie tel qu'il était avant (identifiant,
+     * motif, version), ou {@code null} s'il n'y avait rien à fermer.
+     */
+    public Rapprochement cloreSiOuvert(NatureRapprochement nature, String collectionObjet, String objetId, String motif,
+                                       Rapprochement.Decision decision) {
+        return mongoTemplate.findAndModify(
+                cle(nature, collectionObjet, objetId).addCriteria(Criteria.where("statut").is(StatutRapprochement.A_TRAITER)
+                        .and("motif").is(motif)),
+                new Update().set("statut", StatutRapprochement.TRAITE).set("decision", decision)
+                        .set("majLe", clock.instant()).inc("version", 1),
+                Rapprochement.class);
+    }
+
     private static Query cle(NatureRapprochement nature, String collectionObjet, String objetId) {
         return new Query(Criteria.where("nature").is(nature).and("collectionObjet").is(collectionObjet)
                 .and("objetId").is(objetId));
