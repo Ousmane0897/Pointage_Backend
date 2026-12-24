@@ -5,6 +5,7 @@ import com.example.Pointage_Cleanic.Enum.fichiers.CategorieFichier;
 import com.example.Pointage_Cleanic.Enum.fichiers.StatutFichier;
 import com.example.Pointage_Cleanic.Enum.fichiers.TypeProprietaireFichier;
 import com.example.Pointage_Cleanic.entities.fichiers.Fichier;
+import com.example.Pointage_Cleanic.migrations.FichiersGridFsMigration;
 import com.example.Pointage_Cleanic.security.SecuriteITBase;
 import com.example.Pointage_Cleanic.services.fichiers.StockageFichiers;
 import org.bson.Document;
@@ -19,9 +20,7 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockMultipartFile;
 
-import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -38,13 +37,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Routes de flux des fichiers existants (lot 1 / 1i, D12) : <b>mêmes octets et mêmes en-têtes</b>
  * avant et après la reprise des octets dans GridFS, pour chacune des 11 routes (13 emplacements :
  * la signature est servie dans la fiche d'intervention, les pièces des sanctions n'ont pas de route).
- * La reprise est faite ici comme la 0055 la fera : contenu dans GridFS, métadonnée {@code fichiers},
+ * La reprise est faite par la vraie migration 0055 : contenu dans GridFS, métadonnée {@code fichiers},
  * {@code fichierId} posé à côté des octets, qui restent. Une écriture nouvelle ne va plus que dans
  * GridFS ; un fichier retiré n'est plus servi.
  */
 class FacadesFichiersOctetParOctetIT extends SecuriteITBase {
 
     @Autowired private StockageFichiers stockage;
+    @Autowired private FichiersGridFsMigration migration;
 
     private final List<String[]> crees = new ArrayList<>();
 
@@ -140,16 +140,15 @@ class FacadesFichiersOctetParOctetIT extends SecuriteITBase {
         return l;
     }
 
-    /** Ce que fera la 0055 : contenu dans GridFS, métadonnée, {@code fichierId} posé ; les octets restent. */
+    /** Reprise par la vraie migration 0055 ; renvoie le {@code fichierId} posé sur l'élément. */
     private String reprendre(Emplacement e) {
-        StockageFichiers.ResultatDepot depot = stockage.deposer(new ByteArrayInputStream(e.octets()), 0);
-        Fichier f = mongoTemplate.save(Fichier.builder().stockageRef(depot.stockageRef()).nomOriginal("repris")
-                .mimeType(depot.mimeType()).taille(depot.taille()).sha256(depot.sha256())
-                .proprietaire(new Fichier.Proprietaire(e.type(), e.id())).emplacement(e.cheminFichierId())
-                .categorie(e.categorie()).statut(StatutFichier.ACTIF).origine("MIGRATION").creeLe(Instant.now()).build());
-        mongoTemplate.getCollection(e.collection()).updateOne(new Document("_id", new ObjectId(e.id())),
-                new Document("$set", new Document(e.cheminFichierId(), f.getId())));
-        return f.getId();
+        migration.executer(Map.of());
+        Object v = mongoTemplate.getCollection(e.collection()).find(new Document("_id", new ObjectId(e.id()))).first();
+        for (String partie : e.cheminFichierId().split("\\.")) {
+            v = v instanceof Document d ? d.get(partie) : v instanceof List<?> l ? l.get(Integer.parseInt(partie)) : null;
+        }
+        assertThat(v).as(e.route() + " : fichierId posé par la 0055").isInstanceOf(String.class);
+        return (String) v;
     }
 
     private Map<String, Object> lire(String route, String jeton) throws Exception {
@@ -164,17 +163,86 @@ class FacadesFichiersOctetParOctetIT extends SecuriteITBase {
     @Test
     void chaque_route_sert_les_memes_octets_et_en_tetes_avant_et_apres_la_reprise() throws Exception {
         String jeton = jetonDirectrice();
-        for (Emplacement e : emplacements()) {
+        List<Emplacement> jeu = emplacements();
+        List<Map<String, Object>> avants = new ArrayList<>();
+        for (Emplacement e : jeu) {
             Map<String, Object> avant = lire(e.route(), jeton);
             assertThat((byte[]) avant.get("octets")).as(e.route() + " avant").isEqualTo(e.octets());
-
-            reprendre(e);
+            avants.add(avant);
+        }
+        migration.executer(Map.of());
+        for (int i = 0; i < jeu.size(); i++) {
+            Emplacement e = jeu.get(i);
+            Map<String, Object> avant = avants.get(i);
+            String fichierId = reprendre(e);
+            assertThat(mongoTemplate.findById(fichierId, Fichier.class).getOrigine()).isEqualTo(FichiersGridFsMigration.ID);
             Map<String, Object> apres = lire(e.route(), jeton);
             assertThat((byte[]) apres.get("octets")).as(e.route() + " après").isEqualTo(e.octets());
             assertThat(apres.get("type")).as(e.route() + " type").isEqualTo(avant.get("type"));
             assertThat(apres.get("disposition")).as(e.route() + " disposition").isEqualTo(avant.get("disposition"));
             assertThat(apres.get("taille")).as(e.route() + " taille").isEqualTo(String.valueOf(e.octets().length));
         }
+    }
+
+    @Test
+    void un_depot_corrompu_au_3e_element_n_arrete_pas_la_migration_et_l_element_reste_servi() throws Exception {
+        migration.executer(Map.of()); // restes d'autres classes de test : cette exécution ne voit que le jeu
+        String jeton = jetonDirectrice();
+        List<Emplacement> jeu = emplacements();
+        long depotsAvant = mongoTemplate.getCollection("fs.files").countDocuments();
+        migration.observer(new FichiersGridFsMigration.Observateur() {
+            @Override
+            public StockageFichiers.ResultatDepot depot(int element, int essai, StockageFichiers.ResultatDepot d) {
+                // 3e élément : dépôt corrompu aux deux essais.
+                return element == 3 ? new StockageFichiers.ResultatDepot(d.stockageRef(), d.mimeType(), d.taille(),
+                        "0".repeat(64)) : d;
+            }
+        });
+        try {
+            migration.executer(Map.of());
+        } finally {
+            migration.observer(null);
+        }
+
+        List<Emplacement> nonCopies = jeu.stream().filter(e -> fichierIdDe(e) == null).toList();
+        assertThat(nonCopies).as("seul le 3e élément reste sans fichierId").hasSize(1);
+        Emplacement fautif = nonCopies.get(0);
+        assertThat(fautif.type()).as("3e emplacement de la migration").isEqualTo(TypeProprietaireFichier.DOCUMENT_EMPLOYE);
+        assertThat((byte[]) lire(fautif.route(), jeton).get("octets")).as("octets toujours servis").isEqualTo(fautif.octets());
+        for (Emplacement e : jeu) {
+            if (e != fautif) {
+                assertThat((byte[]) lire(e.route(), jeton).get("octets")).as(e.route()).isEqualTo(e.octets());
+            }
+        }
+        assertThat(mongoTemplate.getCollection("fs.files").countDocuments() - depotsAvant)
+                .as("les deux dépôts fautifs retirés, les autres gardés").isEqualTo(jeu.size() - 1);
+        String cle = FichiersGridFsMigration.cleEchec(TypeProprietaireFichier.DOCUMENT_EMPLOYE, fautif.id(), "fichier");
+        Document cas = mongoTemplate.getCollection("rapprochements").find(new Document("objetId", cle)).first();
+        assertThat(cas.getString("motif")).isEqualTo(FichiersGridFsMigration.ECHEC_COPIE);
+        assertThat(cas.getString("statut")).isEqualTo("A_TRAITER");
+        Document rapport = mongoTemplate.getCollection("migration_rapports")
+                .find(new Document("migrationId", FichiersGridFsMigration.ID)).sort(new Document("le", -1)).first();
+        assertThat(rapport.get("comptages", Document.class).getInteger("echecsCopie")).isEqualTo(1);
+        assertThat(mongoTemplate.getCollection("journal_audit").countDocuments(new Document("objetType", "depotFichierDivergent")
+                .append("action", "PURGE").append("le", new Document("$gte", java.util.Date.from(java.time.Instant.now()
+                        .minusSeconds(120)))))).isGreaterThanOrEqualTo(2);
+
+        // Nouvelle exécution du bean, comme le ferait une ChangeUnit de rattrapage (pas un redémarrage
+        // Mongock : la 0055, terminée, ne repasse pas) : l'élément est copié et son cas se ferme.
+        migration.executer(Map.of());
+        assertThat(fichierIdDe(fautif)).isNotNull();
+        assertThat((byte[]) lire(fautif.route(), jeton).get("octets")).isEqualTo(fautif.octets());
+        Document ferme = mongoTemplate.getCollection("rapprochements").find(new Document("objetId", cle)).first();
+        assertThat(ferme.getString("statut")).isEqualTo("TRAITE");
+        mongoTemplate.getCollection("rapprochements").deleteOne(new Document("objetId", cle));
+    }
+
+    private String fichierIdDe(Emplacement e) {
+        Object v = mongoTemplate.getCollection(e.collection()).find(new Document("_id", new ObjectId(e.id()))).first();
+        for (String partie : e.cheminFichierId().split("\\.")) {
+            v = v instanceof Document d ? d.get(partie) : v instanceof List<?> l ? l.get(Integer.parseInt(partie)) : null;
+        }
+        return v instanceof String s ? s : null;
     }
 
     @Test

@@ -182,28 +182,13 @@ public class InterventionService {
         return result;
     }
 
-    /**
-     * Signature du client (lot 1 / 1i) : l'écran envoie une data URL ; elle va dans GridFS et la fiche
-     * ne garde que {@code fichierId}. La même signature renvoyée telle quelle (même empreinte) ne crée
-     * pas de nouveau fichier.
-     */
-    /** Type annoncé par une data URL ({@code data:image/png;base64,…}), ou {@code null}. */
     private static String typeDataUrl(String dataUrl) {
-        int virgule = dataUrl == null ? -1 : dataUrl.indexOf(',');
-        return dataUrl != null && dataUrl.startsWith("data:") && virgule > 5 ? dataUrl.substring(5, virgule).split(";")[0] : null;
+        return com.example.Pointage_Cleanic.services.fichiers.DataUrl.type(dataUrl);
     }
 
     /** Octets d'une data URL enregistrée ; {@code null} si vide ou illisible (rien à vider ni à garder). */
     private static byte[] decoderDataUrl(String dataUrl) {
-        if (dataUrl == null || dataUrl.isBlank()) {
-            return null;
-        }
-        int virgule = dataUrl.indexOf(',');
-        try {
-            return java.util.Base64.getDecoder().decode(virgule >= 0 ? dataUrl.substring(virgule + 1) : dataUrl);
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
+        return com.example.Pointage_Cleanic.services.fichiers.DataUrl.decoder(dataUrl);
     }
 
     private FichierService.ChangementPlace preparerSignature(SignatureClient signature, String ancienId) {
@@ -241,7 +226,7 @@ public class InterventionService {
             List<PhotoInterventionFichier> finales = new ArrayList<>(base);
             for (PhotoPreparee p : nouvelles) {
                 Fichier f = fichiers.poser(p.contenu(), TypeProprietaireFichier.INTERVENTION, entity.getId(),
-                        CategorieFichier.PHOTO, "photos", null);
+                        CategorieFichier.PHOTO, "photos." + finales.size(), null);
                 finales.add(PhotoInterventionFichier.builder()
                         .nomFichier(f.getNomOriginal())
                         .mimeType(f.getMimeType())

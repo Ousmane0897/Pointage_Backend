@@ -175,7 +175,9 @@ class FichiersSecuriteIT extends SecuriteITBase {
         mockMvc.perform(avec(get("/api/fichiers/" + f.getId()), conges)).andExpect(status().isForbidden());
 
         long avant = mongoTemplate.count(new Query(Criteria.where("type").is(TypeEvenementAcces.CONSULTATION_FICHIER)), "journal_acces");
-        String absences = jetonDe("fichiers.absences@test.sn", Map.of("rh.absences", NiveauDroit.LECTURE));
+        // Périmètre des congés (route d'avant 1i) : la RH des congés voit toutes les absences.
+        String absences = jetonDe("fichiers.absences@test.sn", Map.of("rh.absences", NiveauDroit.LECTURE,
+                "rh.conges", NiveauDroit.VALIDATION));
         MvcResult lu = mockMvc.perform(avec(get("/api/fichiers/" + f.getId()), absences)).andExpect(status().isOk()).andReturn();
         assertThat(lu.getResponse().getContentAsByteArray()).isEqualTo(PDF);
         List<Document> journal = mongoTemplate.find(new Query(Criteria.where("type").is(TypeEvenementAcces.CONSULTATION_FICHIER))
@@ -184,6 +186,24 @@ class FichiersSecuriteIT extends SecuriteITBase {
         assertThat(journal.get(0).toJson()).contains(f.getId()).contains("JUSTIFICATIF").doesNotContain("certificat");
         // Le justificatif se dépose par l'absence, pas par l'API.
         deposer(absences, TypeProprietaireFichier.ABSENCE, absence, CategorieFichier.JUSTIFICATIF, PDF, 400);
+    }
+
+    @Test
+    void rh_absences_seul_hors_perimetre_des_conges_ne_lit_pas_le_justificatif() throws Exception {
+        StockageFichiers.ResultatDepot depot = stockage.deposer(new ByteArrayInputStream(PDF), 0);
+        Fichier f = mongoTemplate.save(Fichier.builder().stockageRef(depot.stockageRef()).nomOriginal("certificat.pdf")
+                .mimeType(depot.mimeType()).taille(depot.taille()).sha256(depot.sha256())
+                .proprietaire(new Fichier.Proprietaire(TypeProprietaireFichier.ABSENCE, absence))
+                .emplacement("pieceJustificative").categorie(CategorieFichier.JUSTIFICATIF).statut(StatutFichier.ACTIF)
+                .origine("SAISIE").creeLe(Instant.now()).build());
+        // rh.absences au plus haut niveau, sans être RH des congés ni Direction, et l'absence n'est ni la
+        // sienne ni celle d'un subordonné : la route d'avant 1i refuse, le registre aussi.
+        String absencesSeul = jetonDe("fichiers.absences.seul@test.sn", Map.of("rh.absences", NiveauDroit.TOUT));
+        mockMvc.perform(avec(get("/api/temps-presences/absences/" + absence + "/justificatif"), absencesSeul))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(avec(get("/api/fichiers/" + f.getId()), absencesSeul)).andExpect(status().isForbidden());
+        mockMvc.perform(avec(get("/api/fichiers").param("proprietaireType", "ABSENCE").param("proprietaireId", absence),
+                absencesSeul)).andExpect(status().isForbidden());
     }
 
     @Test

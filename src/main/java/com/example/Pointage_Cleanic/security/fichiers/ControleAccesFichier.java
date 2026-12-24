@@ -8,6 +8,7 @@ import com.example.Pointage_Cleanic.exception.FichierException;
 import com.example.Pointage_Cleanic.exception.ResourceNotFoundException;
 import com.example.Pointage_Cleanic.security.Droits;
 import com.example.Pointage_Cleanic.security.FiltrePerimetre;
+import com.example.Pointage_Cleanic.services.rh.CongeIdentiteService;
 import com.example.Pointage_Cleanic.services.terrain.CurrentUserProvider;
 import org.bson.Document;
 import org.bson.types.ObjectId;
@@ -42,7 +43,10 @@ import static com.example.Pointage_Cleanic.Enum.fichiers.CategorieFichier.SIGNAT
  * {@code /api/fichiers} ; les autres ont une place fixe sur leur propriétaire et passent par sa route).
  *
  * <p>En plus du droit : le <b>périmètre</b> (sites et employés, écart admis le 22/12, absent des routes
- * d'avant), et la règle fixe <b>SANTE</b> pour le justificatif d'absence (la RH, {@code rh.absences}).
+ * d'avant), et pour le justificatif d'absence, la règle de sa route d'avant 1i, sans rien ouvrir de plus
+ * (correction du 24/12) : le <b>périmètre des congés</b> ({@code CongeIdentiteService.perimetreLecture} :
+ * RH des congés ou Direction pour tous, sinon soi-même et ses subordonnés), pour toute action, puis la
+ * règle fixe <b>SANTE</b> en lecture ({@code rh.absences} ou la personne concernée).
  * Les pièces des sanctions sont réservées à la RH et à la Direction ({@code rh.sanctions}, CDC §5.10).
  */
 @Component
@@ -57,6 +61,11 @@ public class ControleAccesFichier {
     private record Regle(String collection, String[] lecture, Map<CategorieFichier, String[]> lectureParCategorie,
                          String ecriture, Set<CategorieFichier> categories, Set<CategorieFichier> libres,
                          Perimetre perimetre, boolean sante) {
+
+        /** Justificatif d'absence : périmètre des congés de la route d'avant 1i, en plus du reste. */
+        boolean perimetreConges() {
+            return sante;
+        }
     }
 
     private static final Map<TypeProprietaireFichier, Regle> REGLES = new EnumMap<>(TypeProprietaireFichier.class);
@@ -95,13 +104,15 @@ public class ControleAccesFichier {
     private final FiltrePerimetre perimetre;
     private final MongoTemplate mongoTemplate;
     private final CurrentUserProvider currentUserProvider;
+    private final CongeIdentiteService congeIdentite;
 
     public ControleAccesFichier(Droits droits, FiltrePerimetre perimetre, MongoTemplate mongoTemplate,
-                                CurrentUserProvider currentUserProvider) {
+                                CurrentUserProvider currentUserProvider, CongeIdentiteService congeIdentite) {
         this.droits = droits;
         this.perimetre = perimetre;
         this.mongoTemplate = mongoTemplate;
         this.currentUserProvider = currentUserProvider;
+        this.congeIdentite = congeIdentite;
     }
 
     /** Catégories admises pour ce propriétaire. */
@@ -154,9 +165,37 @@ public class ControleAccesFichier {
         if (!droitSeul(type, categorie, action)) {
             throw new AccessDeniedException("Droit insuffisant sur ce fichier");
         }
+        if (r.perimetreConges() && !dansPerimetreConges(proprietaire)) {
+            throw new AccessDeniedException("Absence hors de votre périmètre (règle des congés et absences)");
+        }
         if (r.sante() && action == Action.LIRE && !voitLaSante(proprietaire)) {
             throw new AccessDeniedException("Donnée de santé : réservée à la RH et à la personne concernée");
         }
+    }
+
+    /**
+     * Décision sur un fichier à vérifier de la reprise 0055 (écran « Fichiers à vérifier », lot 1 / 1i,
+     * Q4) : VALIDATION sur la sous-rubrique d'écriture du propriétaire, sans regarder le propriétaire.
+     */
+    public boolean peutDecider(TypeProprietaireFichier type) {
+        return droits.peut(REGLES.get(type).ecriture(), NiveauDroit.VALIDATION);
+    }
+
+    /**
+     * Exige le droit de trancher un fichier à vérifier : celui de le lire (404 hors périmètre, 403 sans
+     * le droit ou sans la santé pour un justificatif), puis VALIDATION sur le module du propriétaire (403).
+     */
+    public void exigerDecision(TypeProprietaireFichier type, String proprietaireId, CategorieFichier categorie) {
+        exiger(type, proprietaireId, categorie, Action.LIRE);
+        if (!peutDecider(type)) {
+            throw new AccessDeniedException("Décision réservée au niveau VALIDATION sur le module du propriétaire");
+        }
+    }
+
+    /** Même règle que la route d'avant 1i ({@code RhAbsenceService.requireById}). */
+    private boolean dansPerimetreConges(Document proprietaire) {
+        Object employe = proprietaire.get("employeId");
+        return congeIdentite.perimetreLecture().voitEmploye(employe == null ? null : employe.toString());
     }
 
     private boolean voitLaSante(Document proprietaire) {
