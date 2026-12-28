@@ -2,7 +2,7 @@
 
 Branche `refonte/v3-1i-fichiers` (backend et front), créée le 22/12/2026 depuis `refonte/v3` (back `69a5121`, front `ed83e85`). Plan validé le 22/12 ; décisions D12 et §3.6 phase 1 de `lot-1-conception.md`, ligne F007.
 
-> **Point d'arrêt : backend terminé** (B0 à B9, 24/12). Écrans (F1 à F6) après votre accord.
+> **Sous-branche terminée** : backend B0 à B9 (24/12, suite 1 390 / 0), écrans F1 à F6 (24/12 et 28/12, Jest 529 / 0), e2e **78 passed trois fois de suite** (28/12). Prête à fusionner dans `refonte/v3`, après votre accord.
 
 ### Résumé en 10 lignes
 
@@ -152,6 +152,7 @@ Toutes les commandes du document ont été relues contre `docker-compose.yml` et
 | 2 | **Scripts absents avant l'étape 6** : les étapes « avant » (étape 2, rapports à blanc) appelaient `ops/mongo/…` dans le dossier de déploiement, qui garde l'ancienne version jusqu'au `git pull` de l'étape 6 (l'étape 5 arrête la pile avec l'ancien `docker-compose.yml`) : ces scripts n'y existent pas encore | prérequis, étape 2, annexes 1d à 1i | la V3 est posée à part dans `~/v3` (prérequis) ; les commandes « avant » copient depuis `~/v3/ops/mongo/`, celles d'après depuis `ops/mongo/` |
 | 3 | `docker compose stop app` : aucun service `app` | retours arrière 1g et 1d | `docker compose stop springboot` (même défaut que celui corrigé en B9 dans l'annexe 1i) |
 | 4 | Relèvement du seuil des orphelins « puis redémarrage » : `docker compose restart` ne relit pas `.env` (`env_file` n'est lu qu'à la création du conteneur) | annexe 1i | `docker compose up -d springboot`, qui recrée le conteneur |
+| 5 | **Mise en forme introduite par la correction 1** (relevé le 28/12) : dans les blocs de commandes placés sous une puce (indentés de deux espaces), la ligne `docker exec …` ajoutée après `docker cp …` commençait en colonne 0, ce qui ferme la puce et le bloc : la commande s'affichait hors du bloc, en texte courant | annexes 1d, 1d-2, 1e, 1f, 1i (11 lignes) | lignes réindentées de deux espaces ; commandes inchangées |
 
 Vérifié sans écart : noms des services (`mongo`, `mongo-init`, `springboot`) et des conteneurs (`mongo`, `mongo-init`, `springboot-backend`), base `pointage_cleanic` avant et après, variables `MONGO_INITDB_ROOT_*` présentes dans le conteneur `mongo`, `mongodump` / `mongorestore` / `mongosh` présents dans `mongo:6` et `mongo:7.0`, messages de `mongo-init` (`ops/mongo/initialiser-replica-set.js`), `Started PointageCleanicApplication`, aucun port publié par `mongo`, absence de `healthcheck` sur `springboot` (annexe 1i), variable `FICHIERS_ORPHELINS_SEUILALERTE` (propriété `fichiers.orphelins.seuil-alerte`), restauration par `--archive` en entrée standard (forme correcte pour `mongorestore`).
 
@@ -162,7 +163,7 @@ Annexe 1i de `docs/exploitation/basculement-v3.md`, pour le prestataire : rappor
 ## 7. Ce qui reste et questions
 
 - **Phase 2** (vérification puis `$unset` des `byte[]`) : livraison à part, après une observation en production (2 semaines proposées, durée à confirmer par la Direction).
-- **Écrans F1 à F6** après votre accord : client généré (tag `fichiers`), `app-pieces-jointes`, article, fiche employé et sanction, « Fichiers à vérifier », parcours e2e.
+- **Fusion dans `refonte/v3`** (back et front) : après votre accord.
 - `conserverJusqua` reste vide (1l).
 
 ## 8. Commits et suite complète
@@ -177,7 +178,11 @@ Annexe 1i de `docs/exploitation/basculement-v3.md`, pour le prestataire : rappor
 | `3ab1dba` | B6 | 1 386 / 0 |
 | `029c710` | B7 | 1 389 / 0, 228 classes |
 | `95a9134` | B8 et B9 | 1 390 / 0, 229 classes, 24/12 15:29 à 15:51 |
-| (ce commit) | documentation : relecture des commandes de `basculement-v3.md` | — (documentation seule : compilation) |
+| `c4b2887` | documentation : relecture des commandes de `basculement-v3.md` | — (documentation seule : compilation) |
+| front `0079e75` | F1 et F2 | Jest 523 / 0 (78 suites) |
+| front `29ca642` | F3 à F5 | Jest 529 / 0 (79 suites) |
+| front `f8eca6b` | F6 | e2e 78 passed × 3 (28/12) |
+| (ce commit) | documentation : compte rendu final, indentation des commandes des annexes (écart 5) | — (documentation seule) |
 
 ### Vérification de B4 (correction du 23/12)
 
@@ -201,7 +206,23 @@ Recherche `git log --all -- 'hs_err_pid*' 'replay_pid*'` dans les deux dépôts,
 
 ## 9. Phase F : écrans (front)
 
-À venir, après accord sur le point d'arrêt.
+| Étape | Commit front | Contenu | Vérification |
+|---|---|---|---|
+| F1 et F2 | `0079e75` (24/12) | contrat OpenAPI réexporté par la suite 1 390 / 0, tag `fichiers` du client généré ; retrait motivé du fichier du contrat RH (plus de DELETE), appel mort à l'ancien DELETE de la FDS retiré ; libellé `CONSULTATION_FICHIER` ; module de paramètres « fichiers ». Composant commun `app-pieces-jointes` (liste, historique, aperçu image ou PDF lu en blob avec le jeton, téléchargement, dépôt, remplacement, retrait motivé des pièces libres) et `fichiers.util.ts` (types admis, `fichiers.tailleMaxMo`, messages 413 / 415) | `ng build`, Jest 523 / 0, `lint:modifies`, `api:generate` sans différence |
+| F3 à F5 | `29ca642` (24/12) | fiche article (`AUTRE`) ; taille maximale lue dans le paramètre daté (constantes de 1c retirées) ; fiche employé : documents RH lus avec le jeton (corrige le défaut du §10) et « Autres pièces » ; fiche sanction (`PIECE_SANCTION`) ; FDS et justificatif lus avec le jeton, « Retirer » la FDS ; écran commun Paramètres › Fichiers à vérifier | `ng build`, Jest 529 / 0 (79 suites), `lint:modifies`, `verif:seuils`, `api:generate` sans différence |
+| F6 | `f8eca6b` (28/12) | 5 fichiers, 8 parcours : `pieces-jointes-article`, `pieces-jointes-employe`, `fichier-type-refuse`, `fichiers-droits`, `fichiers-a-verifier` (jeu `9107`) | voir ci-dessous |
+
+**Premier passage du 28/12 : 4 échecs, 74 passed.** Les 4 nouveaux parcours de dépôt attendaient `r.url().endsWith('/api/fichiers')` ; la trace montre que le dépôt part bien au choix du fichier, mais le client généré envoie le propriétaire et la catégorie en paramètres (`POST /api/fichiers?proprietaireType=…&proprietaireId=…&categorie=AUTRE`, 415 attendu reçu) : l'attente ne le reconnaissait jamais. Défaut du parcours, pas du composant. Correctif : `estDepot()` (`e2e/parcours/fichiers.ts`) compare le chemin seul. Second écart, vu ensuite : `fichier-type-refuse` cherchait le refus dans le bloc d'erreur, qui est celui de la lecture de la liste ; le composant affiche le refus d'un dépôt en toast (spec Jest « 415 TYPE_NON_ADMIS ») : le parcours vérifie le toast avec le message du serveur. Vérification des 5 fichiers seuls, base neuve : **8 passed**.
+
+**Passages complets (`npm run e2e`, 78 parcours, 37 fichiers, front `29ca642` + F6), lancés par l'utilisateur le 28/12 :**
+
+| Passage | Résumé |
+|---|---|
+| 1 | **78 passed** |
+| 2 | **78 passed** |
+| 3 | **78 passed** |
+
+Aucun échec, aucun parcours ignoré ni instable.
 
 ## 10. Écrans cassés en production (version actuelle)
 
