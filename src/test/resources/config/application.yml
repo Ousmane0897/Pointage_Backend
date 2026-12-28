@@ -15,6 +15,12 @@ outbox:
   dispatcher:
     actif: false
 
+# Tâches planifiées (1k) : coupées dans les tests (PlanificationConfig). Les contextes gardés en
+# cache les auraient sinon laissées tourner pendant toute la suite (mémoire, écritures en base).
+# Les tests des tâches appellent leur méthode ; PlanificationConfigTest vérifie les deux valeurs.
+planification:
+  active: false
+
 # Droits (lot 1 / 1g) : pas de cache dans les tests (chaque test change les droits d'un même e-mail) ;
 # le cache de 30 s est vérifié à part (ServiceDroitsCacheTest).
 securite:

@@ -32,8 +32,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * horloge figée : le bean {@code Clock} est un {@code Clock.system}, et des bornes à
  * ±1 min / ±1 h sont hors de portée du temps d'exécution du test.
  * <p>
- * Le {@code @Scheduled} du job reste actif pendant ces tests ; c'est sans effet, une
- * exécution surnuméraire étant exactement ce que l'idempotence garantit inoffensif.
+ * La planification est coupée dans les tests ({@code planification.active=false},
+ * {@code PlanificationConfig}, 1k) : le test appelle {@code rafraichirStatuts()} lui-même.
  */
 @SpringBootTest(properties = {
         "spring.mail.host=localhost",

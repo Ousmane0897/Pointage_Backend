@@ -54,4 +54,40 @@ class SecretsRequisVerificateurTest {
             assertThat(new String(in.readAllBytes())).contains(SecretsRequisVerificateur.class.getName());
         }
     }
+
+    // ---- Fournisseur SMS (lot 1 / 1k, décision du 28/12) ----
+
+    @Test
+    void prod_avec_le_faux_fournisseur_sms_refuse_sans_derogation() {
+        MockEnvironment env = prodComplet();
+        env.setProperty("sms.fournisseur", "factice");
+        env.setProperty("SMS_FACTICE_AUTORISE_EN_PROD", "true");
+        assertThatThrownBy(() -> SecretsRequisVerificateur.verifierFournisseurSms(env))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("factice");
+    }
+
+    @Test
+    void prod_sans_fournisseur_reel_demarre() {
+        MockEnvironment env = prodComplet();
+        env.setProperty("sms.fournisseur", "aucun");
+        assertThatCode(() -> SecretsRequisVerificateur.verifierFournisseurSms(env)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void fournisseur_sms_inconnu_refuse_partout() {
+        MockEnvironment dev = new MockEnvironment();
+        dev.setProperty("sms.fournisseur", "operateur-inconnu");
+        assertThatThrownBy(() -> SecretsRequisVerificateur.verifierFournisseurSms(dev))
+                .hasMessageContaining("fournisseur SMS inconnu");
+    }
+
+    @Test
+    void hors_prod_le_faux_fournisseur_est_admis() {
+        MockEnvironment dev = new MockEnvironment();
+        dev.setProperty("sms.fournisseur", "factice");
+        assertThatCode(() -> SecretsRequisVerificateur.verifierFournisseurSms(dev)).doesNotThrowAnyException();
+        assertThatCode(() -> SecretsRequisVerificateur.verifierFournisseurSms(new MockEnvironment()))
+                .doesNotThrowAnyException();
+    }
 }

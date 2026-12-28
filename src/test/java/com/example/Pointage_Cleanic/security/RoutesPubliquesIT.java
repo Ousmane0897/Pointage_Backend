@@ -34,6 +34,8 @@ class RoutesPubliquesIT extends SecuriteITBase {
             "POST /api/login",                      // connexion
             "POST /api/login/rafraichir",           // 1g : jeton de rafraîchissement (cookie HttpOnly)
             "POST /api/login/deconnexion",          // 1g : révocation de la session (cookie HttpOnly)
+            "POST /api/login/deuxieme-facteur",     // 1k : code du second facteur (jeton d'étape)
+            "POST /api/login/deuxieme-facteur/renvoyer", // 1k : nouveau code pour l'étape en cours
             "POST /auth/forgot-password",           // mot de passe oublié (réponse neutre)
             "POST /auth/reset-password",            // e-mail + code, 5 essais
             "POST /api/pointages",                  // kiosque, limité en débit

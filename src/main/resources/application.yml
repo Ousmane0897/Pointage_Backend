@@ -75,13 +75,20 @@ app:
 # (ou leurs variables d'environnement) ne sont plus lues qu'une fois, par la ChangeUnit 0019.
 
 # Connexion (lot 1 / 1g) : cookie du jeton de rafraîchissement (Secure en prod, voir
-# application-prod.yml) ; double authentification par SMS désactivée jusqu'à 1k (le fournisseur
-# SMS n'existe pas encore, Q3). Les durées (jeton, session, blocage) sont des paramètres datés securite.*.
+# application-prod.yml). Double authentification par SMS (lot 1 / 1k) : exigée seulement si cette
+# propriété est vraie, si un profil du compte l'exige ET si un fournisseur SMS est disponible
+# (variable SECURITE_DOUBLE_AUTHENTIFICATION_ACTIVE). Les durées et limites sont des paramètres
+# datés securite.*.
 securite:
   cookie:
     secure: false
   double-authentification:
     active: false
+
+# Fournisseur SMS (lot 1 / 1k, D11) : « factice » (messages gardés en mémoire, rien n'est envoyé) hors
+# prod ; « aucun » par défaut en prod (application-prod.yml), où « factice » refuse le démarrage.
+sms:
+  fournisseur: ${SMS_FOURNISSEUR:factice}
 
 pointage:
   # Limite de débit du pointage public POST /api/pointages (PointageLimiteurDebit, fenêtre

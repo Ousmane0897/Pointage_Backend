@@ -83,6 +83,9 @@ public class SecurityConfig {
                         // change-password exige le JWT (fallback anyRequest).
                         .requestMatchers(HttpMethod.POST, "/api/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/login/rafraichir", "/api/login/deconnexion").permitAll()
+                        // Second facteur (lot 1 / 1k) : étape ouverte par un mot de passe juste (jeton d'étape).
+                        .requestMatchers(HttpMethod.POST, "/api/login/deuxieme-facteur",
+                                "/api/login/deuxieme-facteur/renvoyer").permitAll()
 
                         // 🔹 Autres routes publiques
                         .requestMatchers(

@@ -148,6 +148,12 @@ public final class DefinitionsParametres {
         public static final String DUREE_ACCES_MINUTES = "securite.jeton.dureeAccesMinutes";
         public static final String DUREE_SESSION_HEURES = "securite.jeton.dureeSessionHeures";
         public static final String GRACE_RAFRAICHISSEMENT_SECONDES = "securite.jeton.graceRafraichissementSecondes";
+        // Double authentification par SMS (lot 1 / 1k, D9).
+        public static final String CODE_VALIDITE_MINUTES = "securite.deuxiemeFacteur.validiteMinutes";
+        public static final String CODE_ESSAIS = "securite.deuxiemeFacteur.essaisParCode";
+        public static final String CODE_DELAI_RENVOI_SECONDES = "securite.deuxiemeFacteur.delaiRenvoiSecondes";
+        public static final String CODE_ENVOIS_PAR_COMPTE_HEURE = "securite.deuxiemeFacteur.envoisParCompteParHeure";
+        public static final String CODE_ENVOIS_PAR_NUMERO_JOUR = "securite.deuxiemeFacteur.envoisParNumeroPar24h";
 
         private Securite() {
         }
@@ -278,6 +284,22 @@ public final class DefinitionsParametres {
         l.add(DefinitionParametre.de(Securite.GRACE_RAFRAICHISSEMENT_SECONDES, "securite", ENTIER)
                 .libelle("Période de grâce du rafraîchissement (plusieurs onglets)").unite("s").bornes(0.0, 300.0)
                 .defaut(30L).lueA(lueA).construire());
+        String lueCode = "date de l'envoi ou de la saisie du code";
+        l.add(DefinitionParametre.de(Securite.CODE_VALIDITE_MINUTES, "securite", ENTIER)
+                .libelle("Validité du code de double authentification").unite("min").bornes(1.0, 15.0)
+                .defaut(5L).lueA(lueCode).construire());
+        l.add(DefinitionParametre.de(Securite.CODE_ESSAIS, "securite", ENTIER)
+                .libelle("Essais par code de double authentification").bornes(1.0, 5.0)
+                .defaut(3L).lueA(lueCode).construire());
+        l.add(DefinitionParametre.de(Securite.CODE_DELAI_RENVOI_SECONDES, "securite", ENTIER)
+                .libelle("Délai minimum entre deux envois de code").unite("s").bornes(0.0, 600.0)
+                .defaut(60L).lueA(lueCode).construire());
+        l.add(DefinitionParametre.de(Securite.CODE_ENVOIS_PAR_COMPTE_HEURE, "securite", ENTIER)
+                .libelle("Codes envoyés par compte et par heure, au plus").bornes(1.0, 50.0)
+                .defaut(5L).lueA(lueCode).construire());
+        l.add(DefinitionParametre.de(Securite.CODE_ENVOIS_PAR_NUMERO_JOUR, "securite", ENTIER)
+                .libelle("Codes envoyés par numéro et par 24 h, au plus").bornes(1.0, 100.0)
+                .defaut(10L).lueA(lueCode).construire());
     }
 
     private static void minutes(List<DefinitionParametre> l, String cle, String libelle, long defaut, String lueA) {

@@ -9,9 +9,14 @@ import com.example.Pointage_Cleanic.security.JetonsRafraichissement;
 import com.example.Pointage_Cleanic.security.JetonsRafraichissement.Emis;
 import com.example.Pointage_Cleanic.security.JetonsRafraichissement.RafraichissementRefuse;
 import com.example.Pointage_Cleanic.security.JwtUtil;
+import com.example.Pointage_Cleanic.services.comptes.DeuxiemeFacteur;
 import com.example.Pointage_Cleanic.services.comptes.JournalAcces;
+import com.example.Pointage_Cleanic.services.comptes.LimiteurDeuxiemeFacteur;
+import com.example.Pointage_Cleanic.services.comptes.PolitiqueDoubleAuthentification;
 import com.example.Pointage_Cleanic.services.comptes.ServiceDroits;
 import com.example.Pointage_Cleanic.services.comptes.VerrouillageConnexion;
+import io.swagger.v3.oas.annotations.Operation;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
@@ -74,12 +79,10 @@ public class LoginController {
     @Value("${securite.cookie.secure:false}")
     private boolean cookieSecure;
 
-    /**
-     * Double authentification (D9, Q14) : le modèle et l'étape sont posés en 1g ; l'envoi du code
-     * par SMS arrive en 1k. Désactivée tant que la propriété vaut {@code false}.
-     */
-    @Value("${securite.double-authentification.active:false}")
-    private boolean doubleAuthentificationActive;
+    /** Double authentification par SMS (lot 1 / 1k, D9) : quand elle s'applique, voir la politique. */
+    private final PolitiqueDoubleAuthentification politique;
+    private final DeuxiemeFacteur deuxiemeFacteur;
+    private final LimiteurDeuxiemeFacteur limiteur;
 
     @PostMapping
     public ResponseEntity<?> login(@RequestBody AuthRequest authRequest) {
@@ -108,10 +111,85 @@ public class LoginController {
 
         Compte compte = compteRepository.findByIdentifiantsEmail(identifiant).orElseThrow();
         verrouillage.reinitialiser(identifiant);
-        if (doubleAuthentificationActive && compte.isDoubleAuthentification()) {
-            // Étape du second facteur (code SMS) : livrée en 1k ; aucun jeton avant le code.
-            return ResponseEntity.status(HttpStatus.ACCEPTED).body(Map.of("deuxiemeFacteurRequis", true));
+        switch (politique.pour(compte)) {
+            case EXIGEE -> {
+                // Second facteur (lot 1 / 1k) : aucun jeton avant le code reçu par SMS.
+                try {
+                    DeuxiemeFacteur.Defi defi = deuxiemeFacteur.demarrer(compte, identifiant);
+                    return ResponseEntity.status(HttpStatus.ACCEPTED).body(etape(defi));
+                } catch (DeuxiemeFacteur.Refus r) {
+                    return erreur(r.getStatut(), r.getCode(), r.getMessage());
+                }
+            }
+            case INDISPONIBLE -> journal.connexion(TypeEvenementAcces.DEUXIEME_FACTEUR_INDISPONIBLE, identifiant,
+                    compte.getId(), "aucun fournisseur SMS : connexion par mot de passe seul");
+            case NON_EXIGEE -> {
+                // connexion directe
+            }
         }
+        return connecter(compte, identifiant);
+    }
+
+    /**
+     * Second facteur (lot 1 / 1k, public) : code reçu par SMS pour l'étape ouverte par
+     * {@code POST /api/login}. Réussite : jetons comme une connexion. Codes : 401 {@code CODE_INVALIDE},
+     * {@code CODE_EXPIRE}, {@code DEFI_INVALIDE} ; 423 {@code COMPTE_VERROUILLE} au 3ᵉ code faux ;
+     * 429 limite de débit.
+     */
+    @PostMapping("/deuxieme-facteur")
+    @Operation(operationId = "verifierDeuxiemeFacteur")
+    public ResponseEntity<?> deuxiemeFacteur(@RequestBody DeuxiemeFacteurRequest request, HttpServletRequest http) {
+        if (!limiteur.admettre(http.getRemoteAddr())) {
+            return erreur(HttpStatus.TOO_MANY_REQUESTS, "TROP_DE_REQUETES", "Trop de requêtes. Réessayez dans une minute.");
+        }
+        try {
+            String compteId = deuxiemeFacteur.verifier(request.defi(), request.code());
+            Compte compte = compteRepository.findById(compteId).orElse(null);
+            if (compte == null || !ServiceDroits.estActif(compte, java.time.LocalDate.now(clock))) {
+                return erreur(HttpStatus.FORBIDDEN, "COMPTE_DESACTIVE",
+                        "Votre compte est désactivé. Adressez-vous à votre administrateur.");
+            }
+            return connecter(compte, compte.email());
+        } catch (DeuxiemeFacteur.Refus r) {
+            return erreur(r.getStatut(), r.getCode(), r.getMessage());
+        }
+    }
+
+    /** Nouveau code pour l'étape en cours (lot 1 / 1k, public) : 429 {@code ENVOIS_LIMITES} au-delà des limites. */
+    @PostMapping("/deuxieme-facteur/renvoyer")
+    @Operation(operationId = "renvoyerDeuxiemeFacteur")
+    public ResponseEntity<?> renvoyer(@RequestBody RenvoiDeuxiemeFacteurRequest request, HttpServletRequest http) {
+        if (!limiteur.admettre(http.getRemoteAddr())) {
+            return erreur(HttpStatus.TOO_MANY_REQUESTS, "TROP_DE_REQUETES", "Trop de requêtes. Réessayez dans une minute.");
+        }
+        try {
+            Compte compte = compteRepository.findById(deuxiemeFacteur.compteDe(request.defi())).orElse(null);
+            if (compte == null) {
+                return erreur(HttpStatus.UNAUTHORIZED, "DEFI_INVALIDE", "Étape inconnue ou terminée. Reconnectez-vous.");
+            }
+            return ResponseEntity.ok(etape(deuxiemeFacteur.renvoyer(request.defi(), compte)));
+        } catch (DeuxiemeFacteur.Refus r) {
+            return erreur(r.getStatut(), r.getCode(), r.getMessage());
+        }
+    }
+
+    /** Corps de la réponse 202 : jamais le code. */
+    private static Map<String, Object> etape(DeuxiemeFacteur.Defi defi) {
+        Map<String, Object> corps = new LinkedHashMap<>();
+        corps.put("deuxiemeFacteurRequis", true);
+        corps.put("defi", defi.defi());
+        corps.put("telephoneMasque", defi.telephoneMasque());
+        corps.put("expireDansSecondes", defi.expireDansSecondes());
+        return corps;
+    }
+
+    public record DeuxiemeFacteurRequest(String defi, String code) {
+    }
+
+    public record RenvoiDeuxiemeFacteurRequest(String defi) {
+    }
+
+    private ResponseEntity<?> connecter(Compte compte, String identifiant) {
         compte.setDerniereConnexion(clock.instant());
         compteRepository.save(compte);
         journal.connexion(TypeEvenementAcces.CONNEXION_REUSSIE, identifiant, compte.getId(), null);

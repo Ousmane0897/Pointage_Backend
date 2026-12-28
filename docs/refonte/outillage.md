@@ -109,6 +109,17 @@ D'où trois écarts avec la demande (« bootRun », « ng serve ») :
 - `gradle.properties` (nouveau) : `org.gradle.jvmargs=-Xmx512m -XX:MaxMetaspaceSize=384m`, défaut du démon rendu explicite ;
 - après chaque suite : `./gradlew --stop` pour rendre la mémoire du démon.
 
+**Mise à jour 1k (28/12/2026)** : la première suite complète de 1k (`--rerun-tasks`, 1 413 tests) a échoué en **42 min 52 s** : 5 échecs, tous dans `MongockSpikeIT`, sur `OutOfMemoryError: Java heap space` dans la JVM de test. 1k ajoute deux contextes Spring (double authentification active, fournisseur SMS `aucun`). Le framework de test en gardait jusqu'à 32 en cache, et chacun gardait ses tâches planifiées actives (`DetectionAlertesJob`, `AffectationStatutScheduler`, purges), visibles dans le journal pendant toute la suite. Corrections, **sans toucher au tas** (toujours 512 Mo) :
+- `build.gradle`, bloc `test` : `spring.test.context.cache.maxSize = 10` ; au-delà, le contexte le plus ancien est fermé (un contexte refermé puis redemandé est reconstruit, ce qui coûte quelques secondes) ;
+- `@EnableScheduling` quitte la classe principale pour `configurations/PlanificationConfig`, conditionnée par `planification.active` (vraie par défaut, donc inchangée en dev et en prod) ; `src/test/resources/config/application.yml` la met à `false`. Le rattrapage au démarrage d'`AffectationStatutScheduler` suit la même propriété. Aucun test ne dépendait du déclenchement planifié : les tests des tâches appellent leur méthode eux-mêmes. `PlanificationConfigTest` vérifie les deux valeurs.
+
+| Suite complète | Tests | Durée | Résultat |
+|---|---|---|---|
+| 1k, avant correction | 1 413 | 42 min 52 s | 5 échecs (OOM, `MongockSpikeIT`) |
+| 1k, après correction | 1 416 | 20 min (classes de test : 15 min 46 s, 15:52 à 16:08 UTC) | vert, 0 échec, 0 ignoré |
+
+La suite passe de 42 min 52 s à 20 min : sans tâches planifiées dans les contextes gardés en cache, et avec moins de pression sur le tas (moins de ramasse-miettes).
+
 ## 3. CI GitHub Actions
 
 | Dépôt | Workflow | Déclencheur | Jobs |
