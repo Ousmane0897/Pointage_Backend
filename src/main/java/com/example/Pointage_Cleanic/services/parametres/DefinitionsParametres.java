@@ -153,6 +153,14 @@ public final class DefinitionsParametres {
         }
     }
 
+    /** Fichiers et pièces jointes (lot 1 / 1i, D12). */
+    public static final class Fichiers {
+        public static final String TAILLE_MAX_MO = "fichiers.tailleMaxMo";
+
+        private Fichiers() {
+        }
+    }
+
     private DefinitionsParametres() {
     }
 
@@ -167,6 +175,7 @@ public final class DefinitionsParametres {
         productionChimie(l);
         stock(l);
         securite(l);
+        fichiers(l);
         return List.copyOf(l);
     }
 
@@ -242,6 +251,16 @@ public final class DefinitionsParametres {
      * de 12 h au plus, période de grâce du rafraîchissement de 30 s (deux onglets, décision C3).
      * Lus à la date de la connexion ou de la requête.
      */
+    /**
+     * Taille maximale d'un fichier déposé (1i ; le CDC ne fixe rien, 10 Mo = limite d'avant 1i),
+     * lue à la date du dépôt. Le multipart de Spring borne en plus chaque requête (application.yml).
+     */
+    private static void fichiers(List<DefinitionParametre> l) {
+        l.add(DefinitionParametre.de(Fichiers.TAILLE_MAX_MO, "fichiers", ENTIER)
+                .libelle("Taille maximale d'un fichier déposé").unite("Mo").bornes(1.0, 10.0).defaut(10L)
+                .lueA("date du dépôt").construire());
+    }
+
     private static void securite(List<DefinitionParametre> l) {
         String lueA = "date de la connexion ou du rafraîchissement";
         l.add(DefinitionParametre.de(Securite.ECHECS_AVANT_BLOCAGE, "securite", ENTIER)

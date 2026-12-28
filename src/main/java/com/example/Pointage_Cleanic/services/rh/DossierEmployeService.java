@@ -1,5 +1,8 @@
 package com.example.Pointage_Cleanic.services.rh;
 
+import com.example.Pointage_Cleanic.Enum.fichiers.CategorieFichier;
+import com.example.Pointage_Cleanic.Enum.fichiers.TypeProprietaireFichier;
+import com.example.Pointage_Cleanic.services.fichiers.FichierService;
 import com.example.Pointage_Cleanic.security.masquage.ProtectionChampsSensibles;
 import com.example.Pointage_Cleanic.Dto.rh.AffectationSiteDto;
 import com.example.Pointage_Cleanic.Dto.rh.DossierEmployeBulkImportRequest;
@@ -88,6 +91,7 @@ public class DossierEmployeService {
 
     /** 1d-2 : nom du supérieur résolu à la lecture, id du supérieur contrôlé à l'écriture. */
     private final NomsSuperieurs nomsSuperieurs;
+    private final FichierService fichiers;
 
     /** Borne de garde sur la taille du sous-document enfants. */
     private static final int MAX_ENFANTS = 20;
@@ -176,11 +180,8 @@ public class DossierEmployeService {
         appliquerAffectations(entity, dto);
         appliquerEnfants(entity, dto);
 
-        if (photo != null && !photo.isEmpty()) {
-            entity.setPhoto(photo.getBytes());
-        }
-
-        DossierEmploye saved = dossierEmployeRepository.save(entity);
+        entity.setId(new org.bson.types.ObjectId().toHexString());
+        DossierEmploye saved = enregistrer(entity, null, changementPhoto(photo));
         return toDtoWithUrl(saved);
     }
 
@@ -228,11 +229,7 @@ public class DossierEmployeService {
         appliquerAffectations(existing, dto);
         appliquerEnfants(existing, dto);
 
-        if (photo != null && !photo.isEmpty()) {
-            existing.setPhoto(photo.getBytes());
-        }
-
-        DossierEmploye saved = enregistrer(existing, statutAvant);
+        DossierEmploye saved = enregistrer(existing, statutAvant, changementPhoto(photo));
         return toDtoWithUrl(saved);
     }
 
@@ -268,15 +265,44 @@ public class DossierEmployeService {
      * {@code DesactivationCompteSortieConsommateur}, règle 3 : le module RH n'écrit pas les comptes).
      */
     private DossierEmploye enregistrer(DossierEmploye dossier, StatutDossierEmploye statutAvant) {
+        return enregistrer(dossier, statutAvant, FichierService.ChangementPlace.AUCUN);
+    }
+
+    /**
+     * Même chose avec la photo (lot 1 / 1i) : son contenu est déjà dans GridFS, sa métadonnée est
+     * posée dans la transaction du dossier.
+     */
+    private DossierEmploye enregistrer(DossierEmploye dossier, StatutDossierEmploye statutAvant,
+                                       FichierService.ChangementPlace photo) {
         boolean sortie = statutAvant != StatutDossierEmploye.SORTI && dossier.getStatut() == StatutDossierEmploye.SORTI;
-        if (!sortie) {
+        if (!sortie && photo.aucun()) {
             return dossierEmployeRepository.save(dossier);
         }
-        if (dossier.getDateSortie() == null) {
+        if (sortie && dossier.getDateSortie() == null) {
             dossier.setDateSortie(java.time.LocalDate.now(clock));
         }
+        Long version = dossier.getVersion();
+        String anciennePhoto = dossier.getPhotoFichierId();
+        FichierService.ContenuPrepare reprise = photo == null || photo.aucun() ? null
+                : fichiers.preparerReprise(dossier.getPhoto(), "photo", null, TypeProprietaireFichier.DOSSIER_EMPLOYE,
+                dossier.getId(), photo);
         return executeur.executer(() -> {
+            dossier.setVersion(version);
+            FichierService.PlaceAppliquee p = fichiers.appliquer(photo, anciennePhoto,
+                    TypeProprietaireFichier.DOSSIER_EMPLOYE, dossier.getId(), CategorieFichier.PHOTO, "photo",
+                    "Photo retirée depuis la fiche du dossier");
+            if (p.change()) {
+                dossier.setPhotoFichierId(p.fichierId());
+                if (fichiers.reprendreEtVider(dossier.getPhoto(), reprise, p, anciennePhoto,
+                        TypeProprietaireFichier.DOSSIER_EMPLOYE, dossier.getId(), CategorieFichier.PHOTO, "photo",
+                        "Photo retirée depuis la fiche du dossier")) {
+                    dossier.setPhoto(null);
+                }
+            }
             DossierEmploye s = dossierEmployeRepository.save(dossier);
+            if (!sortie) {
+                return s;
+            }
             evenements.publier(com.example.Pointage_Cleanic.services.evenements.TypesEvenement.EMPLOYE_SORTI,
                     "DossierEmploye", s.getId(), null,
                     java.util.Map.of("employeId", s.getId(), "dateSortie", s.getDateSortie().toString()));
@@ -284,9 +310,17 @@ public class DossierEmployeService {
         });
     }
 
-    public byte[] getPhoto(String id) {
+    /** Photo envoyée (déposée dans GridFS hors transaction) ; sans photo, rien ne change. */
+    private FichierService.ChangementPlace changementPhoto(MultipartFile photo) {
+        return photo == null || photo.isEmpty() ? FichierService.ChangementPlace.AUCUN
+                : fichiers.changement(photo, false, CategorieFichier.PHOTO);
+    }
+
+    /** Photo du dossier (lot 1 / 1i : GridFS, ou octets d'avant la reprise 0055) ; vide sans photo. */
+    public java.util.Optional<FichierService.Contenu> contenuPhoto(String id) {
         DossierEmploye d = requireById(id);
-        return d.getPhoto();
+        return fichiers.place(d.getPhotoFichierId(), d.getPhoto(), TypeProprietaireFichier.DOSSIER_EMPLOYE,
+                CategorieFichier.PHOTO);
     }
 
     public DossierEmploye requireById(String id) {
@@ -306,8 +340,9 @@ public class DossierEmployeService {
         if (entity.getSuperieurHierarchiqueId() != null) {
             dto.setSuperieurHierarchiqueNom(nomsSup.get(entity.getSuperieurHierarchiqueId()));
         }
-        if (entity.getPhoto() != null && entity.getPhoto().length > 0) {
-            dto.setPhotoUrl("/api/dossier-employe/" + entity.getId() + "/photo");
+        if (entity.getPhotoFichierId() != null || (entity.getPhoto() != null && entity.getPhoto().length > 0)) {
+            // 1i : chemin réel de la route (l'ancien « /api/dossier-employe/… » n'existait pas).
+            dto.setPhotoUrl("/api/gestion-personnel/employes/" + entity.getId() + "/photo");
         }
         return dto;
     }

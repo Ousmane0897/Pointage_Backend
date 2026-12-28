@@ -63,7 +63,7 @@ class DossierEmployeServiceTest {
                         .toInstant(), ZoneId.of("Africa/Dakar")),
                 null, null, com.example.Pointage_Cleanic.services.parametres.ParametresDeTest.defauts().service(),
                 com.example.Pointage_Cleanic.services.referentiels.ResolutionSitesDeTest.toutRattacher(),
-                new com.example.Pointage_Cleanic.services.rh.NomsSuperieurs(repository));
+                new com.example.Pointage_Cleanic.services.rh.NomsSuperieurs(repository), null);
 
         // Mapper mock : copie les champs essentiels du DTO vers l'entité.
         when(mapper.toEntity(any(DossierEmployeDto.class))).thenAnswer(inv -> {

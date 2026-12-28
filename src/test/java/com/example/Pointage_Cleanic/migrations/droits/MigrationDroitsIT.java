@@ -78,7 +78,12 @@ class MigrationDroitsIT extends SecuriteITBase {
                     "POST /api/terrain/phytosanitaire/produits/{id}/desactiver"),
             Map.entry("DELETE /api/production-chimie/formats-conditionnement/{id}",
                     "POST /api/production-chimie/formats-conditionnement/{id}/desactiver"),
-            Map.entry("DELETE /api/paie/grille-salariale/{id}", "POST /api/paie/grille-salariale/{id}/desactiver"));
+            Map.entry("DELETE /api/paie/grille-salariale/{id}", "POST /api/paie/grille-salariale/{id}/desactiver"),
+            // 1i : un fichier se retire avec un motif, même droit que l'ancien DELETE.
+            Map.entry("DELETE /api/gestion-personnel/contrats/{id}/fichier",
+                    "POST /api/gestion-personnel/contrats/{id}/fichier/retirer"),
+            Map.entry("DELETE /api/production-chimie/stock-chimie/matieres-premieres/{id}/fiche-securite",
+                    "POST /api/production-chimie/stock-chimie/matieres-premieres/{id}/fiche-securite/retirer"));
 
     /**
      * Routes nouvelles qui reprennent une route toujours présente (lot 1 / 1f) : clé = route

@@ -1,5 +1,6 @@
 package com.example.Pointage_Cleanic.controllers.stockv2;
 
+import com.example.Pointage_Cleanic.controllers.fichiers.ReponseFichier;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 
@@ -136,27 +137,24 @@ public class ProduitStockController {
     }
 
     @GetMapping("/{id}/photo")
-    @Operation(operationId = "photoArticle")
-    public ResponseEntity<byte[]> photo(@PathVariable String id) {
-        ProduitStock p = service.getPhoto(id);
-        String mime = p.getPhotoMimeType() == null ? MediaType.IMAGE_JPEG_VALUE : p.getPhotoMimeType();
-        String nom = p.getPhotoNom() == null ? "photo" : p.getPhotoNom();
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_TYPE, mime)
-                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + nom + "\"")
-                .body(p.getPhoto());
+    @Operation(operationId = "photoArticle", responses = @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "200", content = @io.swagger.v3.oas.annotations.media.Content(mediaType = "image/*",
+            schema = @io.swagger.v3.oas.annotations.media.Schema(type = "string", format = "binary"))))
+    public ResponseEntity<org.springframework.core.io.InputStreamResource> photo(@PathVariable String id) {
+        ProduitStock p = service.loadOrThrow(id);
+        return ReponseFichier.de(service.contenuPhoto(p), p.getPhotoNom() == null ? "photo" : p.getPhotoNom(),
+                p.getPhotoMimeType() == null ? MediaType.IMAGE_JPEG_VALUE : p.getPhotoMimeType(), false);
     }
 
     @GetMapping("/{id}/fiche-technique")
-    @Operation(operationId = "ficheTechniqueArticle")
-    public ResponseEntity<byte[]> ficheTechnique(@PathVariable String id) {
-        ProduitStock p = service.getFicheTechnique(id);
-        String mime = p.getFicheTechniqueMimeType() == null ? MediaType.APPLICATION_PDF_VALUE : p.getFicheTechniqueMimeType();
-        String nom = p.getFicheTechniqueNom() == null ? "fiche-technique.pdf" : p.getFicheTechniqueNom();
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_TYPE, mime)
-                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + nom + "\"")
-                .body(p.getFicheTechnique());
+    @Operation(operationId = "ficheTechniqueArticle", responses = @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "200", content = @io.swagger.v3.oas.annotations.media.Content(mediaType = "application/pdf",
+            schema = @io.swagger.v3.oas.annotations.media.Schema(type = "string", format = "binary"))))
+    public ResponseEntity<org.springframework.core.io.InputStreamResource> ficheTechnique(@PathVariable String id) {
+        ProduitStock p = service.loadOrThrow(id);
+        return ReponseFichier.de(service.contenuFicheTechnique(p),
+                p.getFicheTechniqueNom() == null ? "fiche-technique.pdf" : p.getFicheTechniqueNom(),
+                p.getFicheTechniqueMimeType() == null ? MediaType.APPLICATION_PDF_VALUE : p.getFicheTechniqueMimeType(), false);
     }
 
     @PreAuthorize("@droits.peut('stock.catalogue')")

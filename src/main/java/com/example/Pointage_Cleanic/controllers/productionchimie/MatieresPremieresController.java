@@ -1,5 +1,6 @@
 package com.example.Pointage_Cleanic.controllers.productionchimie;
 
+import com.example.Pointage_Cleanic.controllers.fichiers.ReponseFichier;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 
@@ -15,7 +16,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -111,22 +111,22 @@ public class MatieresPremieresController {
     }
 
     @GetMapping("/{id}/fiche-securite")
-    @Operation(operationId = "ficheSecuriteMatierePremiere")
-    public ResponseEntity<byte[]> downloadFicheSecurite(@PathVariable String id) {
+    @Operation(operationId = "ficheSecuriteMatierePremiere", responses = @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "200", content = @io.swagger.v3.oas.annotations.media.Content(mediaType = "application/pdf",
+            schema = @io.swagger.v3.oas.annotations.media.Schema(type = "string", format = "binary"))))
+    public ResponseEntity<org.springframework.core.io.InputStreamResource> downloadFicheSecurite(@PathVariable String id) {
         MatierePremiere mp = service.getFicheSecurite(id);
         String mime = mp.getFicheSecuriteMimeType() == null ? MediaType.APPLICATION_PDF_VALUE : mp.getFicheSecuriteMimeType();
         String nom = mp.getFicheSecuriteNom() == null ? "fiche-securite.pdf" : mp.getFicheSecuriteNom();
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_TYPE, mime)
-                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + nom + "\"")
-                .body(mp.getFicheSecurite());
+        return ReponseFichier.de(service.contenuFicheSecurite(mp), nom, mime, false);
     }
 
-    @PreAuthorize("@droits.peut('productionChimie.matieresPremieres')")
-    @DeleteMapping("/{id}/fiche-securite")
-    @Operation(operationId = "supprimerFicheSecuriteMatierePremiere")
-    public ResponseEntity<Void> deleteFicheSecurite(@PathVariable String id) {
-        service.deleteFicheSecurite(id);
-        return ResponseEntity.noContent().build();
+    /** Lot 1 / 1i (D4) : remplace {@code DELETE /{id}/fiche-securite} ; même droit, motif obligatoire. */
+    @PreAuthorize("@droits.peut('productionChimie.matieresPremieres', 'SAISIE')")
+    @PostMapping("/{id}/fiche-securite/retirer")
+    @Operation(operationId = "retirerFicheSecuriteMatierePremiere")
+    public MatierePremiereDto retirerFicheSecurite(@PathVariable String id,
+                                                   @RequestBody(required = false) com.example.Pointage_Cleanic.Dto.stockv2.MotifPayload corps) {
+        return service.retirerFicheSecurite(id, corps == null ? null : corps.getMotif());
     }
 }

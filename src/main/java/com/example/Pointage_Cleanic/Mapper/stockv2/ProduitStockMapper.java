@@ -26,6 +26,8 @@ public interface ProduitStockMapper {
     @Mapping(target = "ficheTechnique", ignore = true)
     @Mapping(target = "ficheTechniqueNom", ignore = true)
     @Mapping(target = "ficheTechniqueMimeType", ignore = true)
+    @Mapping(target = "ficheTechniqueFichierId", ignore = true)
+    @Mapping(target = "photoFichierId", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
     // 7.6 : non éditables via le formulaire produit 7.3 ; seuls les PATCH dédiés les écrivent.
@@ -52,6 +54,8 @@ public interface ProduitStockMapper {
     @Mapping(target = "ficheTechnique", ignore = true)
     @Mapping(target = "ficheTechniqueNom", ignore = true)
     @Mapping(target = "ficheTechniqueMimeType", ignore = true)
+    @Mapping(target = "ficheTechniqueFichierId", ignore = true)
+    @Mapping(target = "photoFichierId", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
     // 7.6 : non éditables via le formulaire produit 7.3 ; seuls les PATCH dédiés les écrivent.
@@ -71,7 +75,7 @@ public interface ProduitStockMapper {
 
     @Named("photoUrl")
     default String photoUrl(ProduitStock entity) {
-        if (entity == null || entity.getPhoto() == null || entity.getId() == null) {
+        if (entity == null || (entity.getPhoto() == null && entity.getPhotoFichierId() == null) || entity.getId() == null) {
             return null;
         }
         return "/api/stock/produits/" + entity.getId() + "/photo";
@@ -79,7 +83,7 @@ public interface ProduitStockMapper {
 
     @Named("ficheUrl")
     default String ficheTechniqueUrl(ProduitStock entity) {
-        if (entity == null || entity.getFicheTechnique() == null || entity.getId() == null) {
+        if (entity == null || (entity.getFicheTechnique() == null && entity.getFicheTechniqueFichierId() == null) || entity.getId() == null) {
             return null;
         }
         return "/api/stock/produits/" + entity.getId() + "/fiche-technique";

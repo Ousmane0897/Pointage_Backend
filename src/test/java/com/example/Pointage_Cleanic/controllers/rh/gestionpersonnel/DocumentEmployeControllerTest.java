@@ -189,6 +189,9 @@ class DocumentEmployeControllerTest {
                 .typeMime("application/pdf")
                 .build();
         Mockito.when(service.getFichier("d1")).thenReturn(doc);
+        Mockito.when(service.contenuFichier(doc)).thenReturn(java.util.Optional.of(
+                new com.example.Pointage_Cleanic.services.fichiers.FichierService.Contenu(null,
+                        new java.io.ByteArrayInputStream(new byte[]{1, 2, 3}), 3)));
 
         mockMvc.perform(get("/api/gestion-personnel/documents/d1/telecharger"))
                 .andExpect(status().isOk())

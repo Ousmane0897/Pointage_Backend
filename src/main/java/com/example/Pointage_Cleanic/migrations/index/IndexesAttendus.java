@@ -1,5 +1,6 @@
 package com.example.Pointage_Cleanic.migrations.index;
 
+import com.example.Pointage_Cleanic.entities.fichiers.Fichier;
 import com.example.Pointage_Cleanic.entities.commercial.Client;
 import com.example.Pointage_Cleanic.entities.commercial.ContratClient;
 import com.example.Pointage_Cleanic.entities.comptes.CodeUsageUnique;
@@ -98,6 +99,7 @@ public final class IndexesAttendus {
     public static final String REFERENTIELS = "referentiels";
     public static final String ARTICLES = "articles";
     public static final String TIERS = "tiers";
+    public static final String FICHIERS = "fichiers";
 
     private static final List<IndexAttendu> TOUS = construire();
 
@@ -295,6 +297,15 @@ public final class IndexesAttendus {
         l.add(simple(TIERS, MouvementStockChimie.class, "fournisseurId", cles("fournisseurId", 1)));
         l.add(simple(TIERS, BonSortie.class, "destinataire_clientId", cles("destinataire.clientId", 1)));
         l.add(simple(TIERS, Chantier.class, "clientId", cles("clientId", 1)));
+
+        // 1i (0116) : fichiers d'un propriétaire, empreinte (reprise 0055), référence GridFS (job des orphelins) ;
+        // index de GridFS sous leur nom de pilote, créés ici avant le premier dépôt (sinon le pilote les crée seul).
+        l.add(simple(FICHIERS, Fichier.class, "proprietaire_statut",
+                cles("proprietaire.type", 1, "proprietaire.id", 1, "statut", 1)));
+        l.add(simple(FICHIERS, Fichier.class, "sha256", cles("sha256", 1)));
+        l.add(simple(FICHIERS, Fichier.class, "stockageRef", cles("stockageRef", 1)));
+        l.add(new IndexAttendu(FICHIERS, "fs.files", "filename_1_uploadDate_1", cles("filename", 1, "uploadDate", 1), false, null));
+        l.add(new IndexAttendu(FICHIERS, "fs.chunks", "files_id_1_n_1", cles("files_id", 1, "n", 1), true, null));
 
         return List.copyOf(l);
     }

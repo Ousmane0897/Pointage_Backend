@@ -49,6 +49,8 @@ public class SiteClient {
     /** Fichier PDF du cahier des charges — stocké inline, exclu du JSON. */
     @JsonIgnore
     private byte[] cahierDesChargesFichier;
+    /** Fichier en GridFS (lot 1 / 1i, D12) ; posé, il fait foi et les octets d'avant 1i ne sont plus lus. */
+    private String cahierDesChargesFichierId;
     private String cahierDesChargesNomFichier;
     private String cahierDesChargesMimeType;
 

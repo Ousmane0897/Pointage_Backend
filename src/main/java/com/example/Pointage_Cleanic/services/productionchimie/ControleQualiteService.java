@@ -1,5 +1,9 @@
 package com.example.Pointage_Cleanic.services.productionchimie;
 
+import com.example.Pointage_Cleanic.Enum.fichiers.CategorieFichier;
+import com.example.Pointage_Cleanic.Enum.fichiers.TypeProprietaireFichier;
+import com.example.Pointage_Cleanic.entities.fichiers.Fichier;
+import com.example.Pointage_Cleanic.services.fichiers.FichierService;
 import com.example.Pointage_Cleanic.Dto.productionchimie.ControleQualiteDto;
 import com.example.Pointage_Cleanic.Dto.productionchimie.TendanceParametre;
 import com.example.Pointage_Cleanic.Enum.DecisionControle;
@@ -52,6 +56,8 @@ public class ControleQualiteService {
     private final MongoTemplate mongoTemplate;
     private final ReferentielEmployeLecture referentielEmploye;
     private final CurrentUserProvider currentUser;
+    private final FichierService fichiers;
+    private final com.example.Pointage_Cleanic.configurations.ExecuteurTransactionnel executeur;
 
     public PageResponse<ControleQualiteDto> list(int page, int size, String lotId, String produitNom,
                                                  DecisionControle decision, LocalDate dateDebut, LocalDate dateFin) {
@@ -107,21 +113,40 @@ public class ControleQualiteService {
         if (entity.getDateControle() == null) entity.setDateControle(LocalDateTime.now());
         entity.setCreatedAt(LocalDateTime.now());
 
-        List<PhotoControle> photoEntities = new ArrayList<>();
+        // 1i : contenus déposés dans GridFS hors transaction ; métadonnées, contrôle et lot en une transaction
+        // (avant 1i, contrôle et lot étaient écrits l'un après l'autre).
+        List<FichierService.ContenuPrepare> contenus = new ArrayList<>();
         if (photos != null) {
             for (MultipartFile p : photos) {
-                if (p == null || p.isEmpty()) continue;
-                photoEntities.add(PhotoControle.builder()
-                        .nomFichier(p.getOriginalFilename())
-                        .mimeType(p.getContentType())
-                        .taille(p.getSize())
-                        .contenu(p.getBytes())
-                        .build());
+                FichierService.ContenuPrepare c = fichiers.preparerSiPresent(p, CategorieFichier.PHOTO);
+                if (c != null) {
+                    contenus.add(c);
+                }
             }
         }
-        entity.setPhotos(photoEntities);
+        entity.setId(new org.bson.types.ObjectId().toHexString());
 
+        return executeur.executer(() -> {
+            List<PhotoControle> photoEntities = new ArrayList<>();
+            for (int i = 0; i < contenus.size(); i++) {
+                Fichier f = fichiers.poser(contenus.get(i), TypeProprietaireFichier.CONTROLE_CHIMIE, entity.getId(),
+                        CategorieFichier.PHOTO, "photos." + i, null);
+                photoEntities.add(PhotoControle.builder()
+                        .nomFichier(f.getNomOriginal())
+                        .mimeType(f.getMimeType())
+                        .taille(f.getTaille())
+                        .fichierId(f.getId())
+                        .build());
+            }
+            entity.setPhotos(photoEntities);
+            return enregistrerAvecLot(entity, lot.getId());
+        });
+    }
+
+    private ControleQualiteDto enregistrerAvecLot(ControleQualite entity, String lotId) {
         ControleQualite saved = repository.save(entity);
+        Lot lot = lotRepository.findById(lotId)
+                .orElseThrow(() -> new ResourceNotFoundException("Lot introuvable : " + lotId));
 
         StatutControleLot statutControle = saved.getDecision() == DecisionControle.VALIDE
                 ? StatutControleLot.VALIDE
@@ -135,6 +160,12 @@ public class ControleQualiteService {
         lotRepository.save(lot);
 
         return mapper.toDto(saved);
+    }
+
+    /** Photo d'un contrôle (lot 1 / 1i : GridFS, ou octets d'avant la reprise 0055) ; vide sans contenu. */
+    public java.util.Optional<FichierService.Contenu> contenuPhoto(PhotoControle photo) {
+        return fichiers.place(photo.getFichierId(), photo.getContenu(), TypeProprietaireFichier.CONTROLE_CHIMIE,
+                CategorieFichier.PHOTO);
     }
 
     public PhotoControle getPhoto(String controleId, int index) {

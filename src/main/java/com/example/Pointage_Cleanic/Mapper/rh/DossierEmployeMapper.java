@@ -17,6 +17,7 @@ import java.util.List;
 public interface DossierEmployeMapper {
 
     @Mapping(target = "photo", ignore = true)
+    @Mapping(target = "photoFichierId", ignore = true)
     // Posées serveur (DossierEmployeService.horodaterCode), jamais acceptées du client.
     @Mapping(target = "dateCreationAgentId", ignore = true)
     @Mapping(target = "dateCreationAgentIdEstimee", ignore = true)
@@ -36,6 +37,7 @@ public interface DossierEmployeMapper {
     // de collection MapStruct.
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     @Mapping(target = "photo", ignore = true)
+    @Mapping(target = "photoFichierId", ignore = true)
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "affectations", ignore = true)
     @Mapping(target = "siteAffecte", ignore = true)

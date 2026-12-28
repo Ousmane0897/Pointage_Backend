@@ -43,7 +43,8 @@ class SuppressionsInterditesArchTest {
 
     /** Suppressions légitimes, sans échéance. */
     private static final Set<String> PERMANENTES = Set.of(
-            RACINE + ".services.ResetPasswordService"   // jetons de réinitialisation consommés ou expirés
+            RACINE + ".services.ResetPasswordService",  // jetons de réinitialisation consommés ou expirés
+            RACINE + ".services.fichiers.OrphelinsFichiersJob" // 1i : dépôts GridFS sans métadonnée (> 7 jours)
     );
     /** Paquets entiers autorisés : migrations (D2 : elles transforment l'existant, avec rapport). */
     private static final Set<String> PAQUETS_PERMANENTS = Set.of(RACINE + ".migrations");
@@ -103,7 +104,8 @@ class SuppressionsInterditesArchTest {
         for (JavaClass c : classes) {
             for (JavaMethodCall appel : c.getMethodCallsFromSelf()) {
                 JavaClass cible = appel.getTargetOwner();
-                boolean stockage = cible.isAssignableTo(Repository.class) || cible.isAssignableTo(MongoOperations.class);
+                boolean stockage = cible.isAssignableTo(Repository.class) || cible.isAssignableTo(MongoOperations.class)
+                        || cible.isAssignableTo(org.springframework.data.mongodb.gridfs.GridFsOperations.class);
                 if (stockage && SUPPRESSION.matcher(appel.getName()).matches()) {
                     appelants.computeIfAbsent(classeEnglobante(c), k -> new TreeSet<>())
                             .add(cible.getSimpleName() + "." + appel.getName());

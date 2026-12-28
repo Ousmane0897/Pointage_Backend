@@ -501,9 +501,9 @@ Le CDC tranche le mode de connexion (Q9) : « l'agent s'y connecte avec son num�
 **Décision.**
 - Interface `StockageFichiers { String deposer(InputStream, Meta); InputStream lire(String); }`, avec l'implémentation **GridFS** (`GridFsTemplate`), dans la même base.
 - Collection **`fichiers`** :
-  - `{id, stockageRef, nomOriginal, mimeType, taille, sha256, proprietaire: {type, id}, categorie (liste : PHOTO, CONTRAT, JUSTIFICATIF, FDS…), creePar, creeLe, statut (ACTIF, REMPLACE, ARCHIVE), conserverJusqua}` ;
+  - `{id, stockageRef, nomOriginal, mimeType, taille, sha256, proprietaire: {type, id}, categorie (liste : PHOTO, CONTRAT, JUSTIFICATIF, FDS…), creePar, creeLe, statut (ACTIF, REMPLACE, ARCHIVE ; `RETIRE` ajouté en 1i), conserverJusqua}` ;
   - un fichier remplacé passe en `REMPLACE`, sans suppression ;
-  - type MIME vérifié par signature (Apache Tika, **à confirmer** : nouvelle dépendance) plutôt que par l'extension.
+  - type MIME vérifié par signature (Apache Tika : `tika-core` retenu le 22/12) plutôt que par l'extension.
 - Routes communes :
   - `POST /api/fichiers` (multipart, propriétaire en paramètre) ;
   - `GET /api/fichiers/{id}` (flux) ;
@@ -995,6 +995,17 @@ Chaque sous-branche est créée depuis `refonte/v3` et fusionnée dans `refonte/
   - composant `app-pieces-jointes` avec spec, intégré à la fiche employé et à l'article.
 - **Taille** : M.
 - **Bloquée par** : aucune (Tika : décision technique).
+- **Écarts acceptés en 1i** (plan du 22/12, consignes des 23 et 24/12 ; détail dans `docs/refonte/1i-fichiers.md` §0 et §5) :
+  - **Tika** : `tika-core` 4.3.0 seul (détection par signature, sans les analyseurs). Types admis par catégorie, en code (`CategorieFichier`) : photo en JPEG, PNG ou WEBP ; contrat, FDS, fiche technique et cahier des charges en PDF ; documents RH, justificatif, pièces des sanctions et pièces libres en PDF ou image. Une écriture hors des types admis → 415 `TYPE_NON_ADMIS` ; un fichier existant hors des types est conservé (cas non bloquant). Taille maximale en paramètre daté `fichiers.tailleMaxMo` (10 Mo).
+  - **Statut `RETIRE`** ajouté à `ACTIF`, `REMPLACE`, `ARCHIVE` (retrait motivé : motif, auteur, date ; plus servi, 404) ; `ARCHIVE` reste à 1l. Champs ajoutés à `fichiers` : `emplacement` (champ du propriétaire), `mimeTypeDeclare`, `origine`, `remplace` / `remplacePar`. Les deux `DELETE` de fichier deviennent `POST …/retirer {motif}`.
+  - **Droits** : périmètre appliqué aux fichiers d'un dossier employé et d'un site ; pièces des sanctions réservées à la RH et à la Direction ; justificatif soumis au périmètre des congés de la route d'avant 1i, puis à la règle SANTE. Consultation inscrite au journal des accès (`CONSULTATION_FICHIER`) pour le justificatif, les documents RH, le contrat RH et les pièces des sanctions. Oracle `ControleAccesFichierMigrationIT` : 0 écart sur les comptes migrés.
+  - **13 emplacements** repris, la signature du client (data URL) comprise. Écran commun « Fichiers à vérifier » (`/api/fichiers/rapprochements`, décision en VALIDATION sur le module du propriétaire) au lieu d'un écran par module.
+  - **Migration 0055 (§3.6 phase 1)** : non transactionnelle, une transaction par lot ; lots bornés à 100 fichiers **et 50 Mo**, un seul contenu en mémoire ; reprenable après interruption. Un fichier douteux est toujours copié (cas `FICHIER_A_VERIFIER` : `TYPE_INCONNU`, `TYPE_NON_ADMIS`, `TYPE_DIVERGENT`, `TROP_VOLUMINEUX`). Une empreinte divergente deux fois ne bloque pas le démarrage : élément non copié, servi par sa façade, cas `ECHEC_COPIE` (attendu 0), repris par une ChangeUnit de rattrapage livrée par l'équipe (pas de nouvel essai automatique) ou par la copie au premier accès.
+  - **Copie au premier accès** : remplacer ou retirer un élément pas encore repris copie d'abord ses anciens octets (jamais de 409) ; ses octets ne quittent le document que s'ils sont tenus par un fichier.
+  - **Job des orphelins** : dimanche 03 h 30, dépôts de plus de 7 jours ; au-delà de 50 candidats, rien n'est retiré et une alerte est écrite (garde-fou).
+  - **Index de GridFS** (`fs.files`, `fs.chunks`) déclarés dans `IndexesAttendus` et créés par la `0116`, avant le premier dépôt.
+  - **Exploitation** : le rapport à blanc donne le nombre de fichiers, le volume et une estimation de durée ; l'annexe 1i demande d'allonger la supervision du conteneur au premier démarrage et de vérifier l'espace disque et la taille des sauvegardes, qui portent le volume des fichiers deux fois jusqu'à la phase 2.
+  - **Phase 2** toujours différée ; durée d'observation (2 semaines proposées) à confirmer par la Direction.
 
 ### 1k — Notifications persistées et interface SMS
 

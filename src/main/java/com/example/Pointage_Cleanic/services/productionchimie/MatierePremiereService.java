@@ -1,5 +1,8 @@
 package com.example.Pointage_Cleanic.services.productionchimie;
 
+import com.example.Pointage_Cleanic.Enum.fichiers.CategorieFichier;
+import com.example.Pointage_Cleanic.Enum.fichiers.TypeProprietaireFichier;
+import com.example.Pointage_Cleanic.services.fichiers.FichierService;
 import com.example.Pointage_Cleanic.Dto.productionchimie.MatierePremiereDto;
 import com.example.Pointage_Cleanic.Enum.UniteChimie;
 import com.example.Pointage_Cleanic.Enum.audit.ActionAudit;
@@ -55,6 +58,7 @@ public class MatierePremiereService {
     private final ReferentielArticleLecture articles;
     private final ExecuteurTransactionnel executeur;
     private final JournalAudit journalAudit;
+    private final FichierService fichiers;
 
     /**
      * Liste paginée, triée par libellé de l'article. Le tri porte sur une donnée de l'article : la
@@ -162,16 +166,11 @@ public class MatierePremiereService {
         if (entity.getQuantiteEnStock() == null) {
             entity.setQuantiteEnStock(0.0);
         }
-        if (ficheSecurite != null && !ficheSecurite.isEmpty()) {
-            entity.setFicheSecurite(ficheSecurite.getBytes());
-            entity.setFicheSecuriteNom(ficheSecurite.getOriginalFilename());
-            entity.setFicheSecuriteMimeType(ficheSecurite.getContentType());
-            entity.setFicheSecuriteTaille(ficheSecurite.getSize());
-        }
         LocalDateTime now = LocalDateTime.now();
         entity.setCreatedAt(now);
         entity.setUpdatedAt(now);
-        return getById(repository.save(entity).getId());
+        entity.setId(new org.bson.types.ObjectId().toHexString());
+        return getById(enregistrer(entity, fichiers.changement(ficheSecurite, false, CategorieFichier.FDS), null).getId());
     }
 
     public MatierePremiereDto update(String id, MatierePremiereDto dto, MultipartFile ficheSecurite, boolean supprimerFicheSecurite) throws IOException {
@@ -184,20 +183,9 @@ public class MatierePremiereService {
 
         mapper.updateEntityFromDto(dto, entity);
 
-        if (supprimerFicheSecurite) {
-            entity.setFicheSecurite(null);
-            entity.setFicheSecuriteNom(null);
-            entity.setFicheSecuriteMimeType(null);
-            entity.setFicheSecuriteTaille(null);
-        }
-        if (ficheSecurite != null && !ficheSecurite.isEmpty()) {
-            entity.setFicheSecurite(ficheSecurite.getBytes());
-            entity.setFicheSecuriteNom(ficheSecurite.getOriginalFilename());
-            entity.setFicheSecuriteMimeType(ficheSecurite.getContentType());
-            entity.setFicheSecuriteTaille(ficheSecurite.getSize());
-        }
         entity.setUpdatedAt(LocalDateTime.now());
-        return getById(repository.save(entity).getId());
+        return getById(enregistrer(entity, fichiers.changement(ficheSecurite, supprimerFicheSecurite, CategorieFichier.FDS),
+                "Fiche de sécurité retirée depuis la fiche de la matière première").getId());
     }
 
     /**
@@ -290,20 +278,52 @@ public class MatierePremiereService {
     }
 
     public MatierePremiere getFicheSecurite(String id) {
-        MatierePremiere entity = loadOrThrow(id);
-        if (entity.getFicheSecurite() == null) {
-            throw new ResourceNotFoundException("Aucune fiche de sécurité pour la MP : " + id);
-        }
-        return entity;
+        return loadOrThrow(id);
     }
 
-    public void deleteFicheSecurite(String id) {
+    /** Fiche de sécurité (lot 1 / 1i : GridFS, ou octets d'avant la reprise 0055) ; vide sans fiche. */
+    public java.util.Optional<FichierService.Contenu> contenuFicheSecurite(MatierePremiere mp) {
+        return fichiers.place(mp.getFicheSecuriteFichierId(), mp.getFicheSecurite(), TypeProprietaireFichier.MATIERE_PREMIERE,
+                CategorieFichier.FDS);
+    }
+
+    /**
+     * Retire la fiche de sécurité avec un motif (lot 1 / 1i, D4 : remplace l'ancien DELETE) : le
+     * fichier passe en {@code RETIRE}, il n'est plus servi, il n'est jamais supprimé.
+     */
+    public MatierePremiereDto retirerFicheSecurite(String id, String motif) {
+        String m = FichierService.motifValide(motif);
         MatierePremiere entity = loadOrThrow(id);
-        entity.setFicheSecurite(null);
-        entity.setFicheSecuriteNom(null);
-        entity.setFicheSecuriteMimeType(null);
-        entity.setFicheSecuriteTaille(null);
+        if (entity.getFicheSecuriteFichierId() == null && entity.getFicheSecurite() == null) {
+            throw new ResourceNotFoundException("Aucune fiche de sécurité pour la MP : " + id);
+        }
         entity.setUpdatedAt(LocalDateTime.now());
-        repository.save(entity);
+        return getById(enregistrer(entity, new FichierService.ChangementPlace(null, true), m).getId());
+    }
+
+    /** Matière première et fiche de sécurité en une transaction (lot 1 / 1i) ; contenu déjà dans GridFS. */
+    private MatierePremiere enregistrer(MatierePremiere entity, FichierService.ChangementPlace fiche, String motifRetrait) {
+        if (fiche.aucun()) {
+            return repository.save(entity);
+        }
+        Long version = entity.getVersion();
+        String ancienne = entity.getFicheSecuriteFichierId();
+        FichierService.ContenuPrepare reprise = fichiers.preparerReprise(entity.getFicheSecurite(),
+                entity.getFicheSecuriteNom(), entity.getFicheSecuriteMimeType(), TypeProprietaireFichier.MATIERE_PREMIERE,
+                entity.getId(), fiche);
+        return executeur.executer(() -> {
+            entity.setVersion(version);
+            FichierService.PlaceAppliquee p = fichiers.appliquer(fiche, ancienne, TypeProprietaireFichier.MATIERE_PREMIERE,
+                    entity.getId(), CategorieFichier.FDS, "ficheSecurite", motifRetrait);
+            entity.setFicheSecuriteFichierId(p.fichierId());
+            if (fichiers.reprendreEtVider(entity.getFicheSecurite(), reprise, p, ancienne,
+                    TypeProprietaireFichier.MATIERE_PREMIERE, entity.getId(), CategorieFichier.FDS, "ficheSecurite", motifRetrait)) {
+                entity.setFicheSecurite(null);
+            }
+            entity.setFicheSecuriteNom(p.nomOriginal());
+            entity.setFicheSecuriteMimeType(p.mimeType());
+            entity.setFicheSecuriteTaille(p.fichierId() == null ? null : p.taille());
+            return repository.save(entity);
+        });
     }
 }

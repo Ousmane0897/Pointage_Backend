@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Jeu de départ des essais de bout en bout (profil {@code e2e}, ChangeUnits 9101 à 9106) : créé sur
+ * Jeu de départ des essais de bout en bout (profil {@code e2e}, ChangeUnits 9101 à 9107) : créé sur
  * une base d'essai, refusé sur toute autre base, absent hors profil.
  */
 class E2eSeedIT {
@@ -183,6 +183,21 @@ class E2eSeedIT {
             assertThat(aTraiter(db, "FOURNISSEUR_TEXTE")).contains("TIERS_PROCHE");
             assertThat(aTraiter(db, "GRILLE_CHAMP_PAIE")).containsExactly("CHAMP_PAIE_A_TRANCHER",
                     "CHAMP_PAIE_A_TRANCHER", "CHAMP_PAIE_A_TRANCHER");
+            // 1i (9107) : fichiers d'avant 1i repris par la 0055 rejouée, deux cas à vérifier, une pièce libre
+            assertThat(executions(db, "9107-e2e-fichiers")).isEqualTo(1);
+            Document materiel = db.getCollection("articles").find(new Document("_id", E2eArticlesSeed.ARTICLE_MATERIEL)).first();
+            assertThat(materiel.getString("photoFichierId")).isNotBlank();
+            assertThat(materiel.getString("ficheTechniqueFichierId")).isNotBlank();
+            assertThat(db.getCollection("documents_employes").find(new Document("_id", E2eFichiersSeed.DOCUMENT_RH)).first()
+                    .getString("fichierId")).isNotBlank();
+            assertThat(db.getCollection("sanctions").find(new Document("_id", E2eFichiersSeed.SANCTION)).first()
+                    .getList("piecesJointes", Document.class).get(0).getString("fichierId")).isNotBlank();
+            assertThat(aTraiter(db, "FICHIER_A_VERIFIER")).containsExactlyInAnyOrder("TYPE_NON_ADMIS", "TYPE_DIVERGENT");
+            Document libre = db.getCollection("fichiers").find(new Document("_id", E2eFichiersSeed.PIECE_LIBRE)).first();
+            assertThat(libre.getString("categorie")).isEqualTo("AUTRE");
+            assertThat(libre.getString("mimeType")).isEqualTo("application/pdf");
+            assertThat(db.getCollection("fichiers").countDocuments(new Document("statut", "ACTIF"))).isEqualTo(7);
+            assertThat(db.getCollection("fs.files").countDocuments()).isEqualTo(7);
         }
 
         assertThat(db.getCollection("sites_clients").countDocuments(new Document("code", E2eStockSeed.CODE_SITE)))

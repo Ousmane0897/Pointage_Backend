@@ -1,5 +1,8 @@
 package com.example.Pointage_Cleanic.services.terrain;
 
+import com.example.Pointage_Cleanic.Enum.fichiers.CategorieFichier;
+import com.example.Pointage_Cleanic.Enum.fichiers.TypeProprietaireFichier;
+import com.example.Pointage_Cleanic.services.fichiers.FichierService;
 import com.example.Pointage_Cleanic.Dto.terrain.SiteClientDto;
 import com.example.Pointage_Cleanic.Enum.audit.ActionAudit;
 import com.example.Pointage_Cleanic.configurations.ExecuteurTransactionnel;
@@ -47,6 +50,7 @@ public class SiteClientService {
     private final ExecuteurTransactionnel executeur;
     private final JournalAudit journalAudit;
     private final ReferentielClientLecture clients;
+    private final FichierService fichiers;
 
     static final String OBJET = "SITE_CLIENT";
     static final int MOTIF_MINIMUM = 10;
@@ -102,11 +106,11 @@ public class SiteClientService {
         SiteClient entity = mapper.toEntity(dto);
         entity.setId(null);
         controlerReferences(entity, null, null);
-        appliquerFichier(entity, cahierDesCharges);
         LocalDateTime now = LocalDateTime.now();
         entity.setCreatedAt(now);
         entity.setUpdatedAt(now);
-        return mapper.toDto(repository.save(entity));
+        entity.setId(new org.bson.types.ObjectId().toHexString());
+        return mapper.toDto(enregistrer(entity, fichiers.changement(cahierDesCharges, false, CategorieFichier.CAHIER_DES_CHARGES)));
     }
 
     public SiteClientDto update(String id, SiteClientDto dto, MultipartFile cahierDesCharges) throws IOException {
@@ -119,9 +123,8 @@ public class SiteClientService {
         String contratAvant = entity.getContratClientId();
         mapper.updateEntityFromDto(dto, entity);
         controlerReferences(entity, clientAvant, contratAvant);
-        appliquerFichier(entity, cahierDesCharges);
         entity.setUpdatedAt(LocalDateTime.now());
-        return mapper.toDto(repository.save(entity));
+        return mapper.toDto(enregistrer(entity, fichiers.changement(cahierDesCharges, false, CategorieFichier.CAHIER_DES_CHARGES)));
     }
 
     /**
@@ -249,11 +252,13 @@ public class SiteClientService {
     }
 
     public SiteClient getCahierCharges(String id) {
-        SiteClient entity = loadOrThrow(id);
-        if (entity.getCahierDesChargesFichier() == null) {
-            throw new ResourceNotFoundException("Aucun cahier des charges pour le site : " + id);
-        }
-        return entity;
+        return loadOrThrow(id);
+    }
+
+    /** Cahier des charges (lot 1 / 1i : GridFS, ou octets d'avant la reprise 0055) ; vide sans fichier. */
+    public java.util.Optional<FichierService.Contenu> contenuCahierCharges(SiteClient site) {
+        return fichiers.place(site.getCahierDesChargesFichierId(), site.getCahierDesChargesFichier(),
+                TypeProprietaireFichier.SITE_CLIENT, CategorieFichier.CAHIER_DES_CHARGES);
     }
 
     public SiteClient loadOrThrow(String id) {
@@ -261,11 +266,29 @@ public class SiteClientService {
                 .orElseThrow(() -> new ResourceNotFoundException("Site introuvable : " + id));
     }
 
-    private void appliquerFichier(SiteClient entity, MultipartFile cahierDesCharges) throws IOException {
-        if (cahierDesCharges != null && !cahierDesCharges.isEmpty()) {
-            entity.setCahierDesChargesFichier(cahierDesCharges.getBytes());
-            entity.setCahierDesChargesNomFichier(cahierDesCharges.getOriginalFilename());
-            entity.setCahierDesChargesMimeType(cahierDesCharges.getContentType());
+    /** Site et cahier des charges en une transaction (lot 1 / 1i) ; contenu déjà dans GridFS. */
+    private SiteClient enregistrer(SiteClient entity, FichierService.ChangementPlace cahier) {
+        if (cahier.aucun()) {
+            return repository.save(entity);
         }
+        Long version = entity.getVersion();
+        String ancien = entity.getCahierDesChargesFichierId();
+        FichierService.ContenuPrepare reprise = fichiers.preparerReprise(entity.getCahierDesChargesFichier(),
+                entity.getCahierDesChargesNomFichier(), entity.getCahierDesChargesMimeType(),
+                TypeProprietaireFichier.SITE_CLIENT, entity.getId(), cahier);
+        return executeur.executer(() -> {
+            entity.setVersion(version);
+            FichierService.PlaceAppliquee p = fichiers.appliquer(cahier, ancien, TypeProprietaireFichier.SITE_CLIENT,
+                    entity.getId(), CategorieFichier.CAHIER_DES_CHARGES, "cahierDesChargesFichier", null);
+            entity.setCahierDesChargesFichierId(p.fichierId());
+            if (fichiers.reprendreEtVider(entity.getCahierDesChargesFichier(), reprise, p, ancien,
+                    TypeProprietaireFichier.SITE_CLIENT, entity.getId(), CategorieFichier.CAHIER_DES_CHARGES,
+                    "cahierDesChargesFichier", "Cahier des charges retiré depuis la fiche du site")) {
+                entity.setCahierDesChargesFichier(null);
+            }
+            entity.setCahierDesChargesNomFichier(p.nomOriginal());
+            entity.setCahierDesChargesMimeType(p.mimeType());
+            return repository.save(entity);
+        });
     }
 }

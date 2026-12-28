@@ -1,5 +1,6 @@
 package com.example.Pointage_Cleanic.controllers.rh.gestionpersonnel;
 
+import com.example.Pointage_Cleanic.controllers.fichiers.ReponseFichier;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 import com.example.Pointage_Cleanic.Dto.*;
@@ -118,25 +119,25 @@ public class ContratController {
 
     @PreAuthorize("@droits.peutUnParmi('rh.contrats', 'rh.dossierEmploye')")
     @GetMapping("/{id}/fichier")
-    public ResponseEntity<byte[]> getFichier(@PathVariable String id) {
+    @io.swagger.v3.oas.annotations.Operation(operationId = "fichierContratRh",
+            responses = @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
+                    content = @io.swagger.v3.oas.annotations.media.Content(mediaType = "application/pdf",
+                            schema = @io.swagger.v3.oas.annotations.media.Schema(type = "string", format = "binary"))))
+    public ResponseEntity<org.springframework.core.io.InputStreamResource> getFichier(@PathVariable String id) {
         Contrat contrat = contratService.getFichier(id);
-        byte[] data = contrat.getFichierContrat();
-        if (data == null || data.length == 0) {
-            return ResponseEntity.notFound().build();
-        }
         String mime = contrat.getFichierContratMimeType() != null
                 ? contrat.getFichierContratMimeType() : "application/pdf";
         String nom = contrat.getFichierContratNom() != null
                 ? contrat.getFichierContratNom() : "contrat.pdf";
-        return ResponseEntity.ok()
-                .header("Content-Type", mime)
-                .header("Content-Disposition", "inline; filename=\"" + nom + "\"")
-                .body(data);
+        return ReponseFichier.de(contratService.contenuFichier(contrat), nom, mime, false);
     }
 
-    @DeleteMapping("/{id}/fichier")
-    public ResponseEntity<Void> deleteFichier(@PathVariable String id) {
-        contratService.deleteFichier(id);
-        return ResponseEntity.noContent().build();
+    /** Lot 1 / 1i (D4) : remplace {@code DELETE /{id}/fichier} ; même droit, motif obligatoire. */
+    @PreAuthorize("@droits.peut('rh.contrats', 'SAISIE')")
+    @PostMapping("/{id}/fichier/retirer")
+    @io.swagger.v3.oas.annotations.Operation(operationId = "retirerFichierContratRh")
+    public ResponseEntity<ContratDto> retirerFichier(@PathVariable String id,
+                                                     @RequestBody(required = false) com.example.Pointage_Cleanic.Dto.stockv2.MotifPayload corps) {
+        return ResponseEntity.ok(contratService.retirerFichier(id, corps == null ? null : corps.getMotif()));
     }
 }

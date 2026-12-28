@@ -106,6 +106,14 @@ public class TerrainExceptionHandler {
         return ResponseEntity.status(ex.getStatut()).body(corps);
     }
 
+    /** Fichiers (lot 1 / 1i) : vide, trop volumineux, type non admis… même format Terrain, plus le code. */
+    @ExceptionHandler(FichierException.class)
+    public ResponseEntity<Map<String, Object>> handleFichier(FichierException ex) {
+        Map<String, Object> corps = body(ex.getMessage(), ex.getStatut());
+        corps.put("error", ex.getCode());
+        return ResponseEntity.status(ex.getStatut()).body(corps);
+    }
+
     @ExceptionHandler(ParametreException.class)
     public ResponseEntity<Map<String, Object>> handleParametre(ParametreException ex) {
         return ResponseEntity.status(ex.getStatus()).body(body(ex.getMessage(), ex.getStatus()));

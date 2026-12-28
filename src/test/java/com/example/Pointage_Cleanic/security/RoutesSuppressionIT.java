@@ -34,10 +34,7 @@ class RoutesSuppressionIT extends SecuriteITBase {
     static final Map<String, String> EN_SURSIS = Map.ofEntries(
             // 1d — référentiels employé et site
             entry("DELETE /api/gestion-personnel/employes/{id}", "1d"),
-            // 1e — référentiel article unique ; 1f — grille des salaires : sursis levés
-            // 1i — fichiers et pièces jointes
-            entry("DELETE /api/gestion-personnel/contrats/{id}/fichier", "1i"),
-            entry("DELETE /api/production-chimie/stock-chimie/matieres-premieres/{id}/fiche-securite", "1i"),
+            // 1e — référentiel article unique ; 1f — grille des salaires ; 1i — fichiers : sursis levés
             // Pièces et paramètres des modules métier, portés sur le modèle pièce dans le lot de
             // leur module (lot-1-conception.md §4, sous 1b) : RH lot 6, Terrain lot 2, Stock lot 3,
             // Production chimie lot 8
@@ -62,7 +59,7 @@ class RoutesSuppressionIT extends SecuriteITBase {
             entry("DELETE /api/stock/plafonds/{id}", "lot 3")
     );
 
-    /** Retirées en 1b, 1c et 1d : elles ne doivent pas réapparaître. */
+    /** Retirées en 1b, 1c, 1d et 1i : elles ne doivent pas réapparaître. */
     private static final Set<String> RETIREES = Set.of(
             "DELETE /api/stock/bons-entree/{id}",
             "DELETE /api/stock/bons-sortie/{id}",
@@ -76,7 +73,10 @@ class RoutesSuppressionIT extends SecuriteITBase {
             "DELETE /api/terrain/sites-clients/{id}",
             // Retirées en 1d avec le module EmployeComplet (rapproché puis archivé, 0032 / 0033).
             "DELETE /api/employe-complet/by-agent/{agentId}",
-            "DELETE /api/employe-complet/{id}/contrat"
+            "DELETE /api/employe-complet/{id}/contrat",
+            // Retirées en 1i : un fichier se retire avec un motif (POST …/retirer), statut RETIRE.
+            "DELETE /api/gestion-personnel/contrats/{id}/fichier",
+            "DELETE /api/production-chimie/stock-chimie/matieres-premieres/{id}/fiche-securite"
     );
 
     @Autowired

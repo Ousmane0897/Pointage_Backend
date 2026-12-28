@@ -1,5 +1,6 @@
 package com.example.Pointage_Cleanic.controllers.rh.tempspresences;
 
+import com.example.Pointage_Cleanic.controllers.fichiers.ReponseFichier;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 import com.example.Pointage_Cleanic.Dto.rh.RhAbsenceDto;
@@ -114,20 +115,20 @@ public class TempsPresencesAbsenceController {
     }
 
     @GetMapping("/{id}/justificatif")
-    public ResponseEntity<byte[]> downloadJustificatif(@PathVariable String id) {
+    @io.swagger.v3.oas.annotations.Operation(operationId = "justificatifAbsence",
+            responses = @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
+                    content = @io.swagger.v3.oas.annotations.media.Content(mediaType = "application/octet-stream",
+                            schema = @io.swagger.v3.oas.annotations.media.Schema(type = "string", format = "binary"))))
+    public ResponseEntity<org.springframework.core.io.InputStreamResource> downloadJustificatif(@PathVariable String id) {
         RhAbsenceDto dto = rhAbsenceService.getById(id);
         // Donnée de santé (CDC §14, lot 1 / 1g) : la RH (rh.absences) et la personne concernée seulement.
         protection.exiger(dto, com.example.Pointage_Cleanic.Enum.comptes.DroitSensible.SANTE, "pieceJustificative");
-        byte[] data = rhAbsenceService.downloadJustificatif(id);
         String mimeType = dto.getPieceJustificative() != null
                 && dto.getPieceJustificative().getMimeType() != null
                 ? dto.getPieceJustificative().getMimeType() : "application/octet-stream";
         String nom = dto.getPieceJustificative() != null
                 && dto.getPieceJustificative().getNom() != null
                 ? dto.getPieceJustificative().getNom() : "justificatif";
-        return ResponseEntity.ok()
-                .header("Content-Type", mimeType)
-                .header("Content-Disposition", "inline; filename=\"" + nom + "\"")
-                .body(data);
+        return ReponseFichier.de(rhAbsenceService.contenuJustificatif(id), nom, mimeType, false);
     }
 }

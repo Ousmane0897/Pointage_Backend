@@ -45,6 +45,12 @@ class DocumentEmployeServiceTest {
     @Mock
     private DossierEmployeRepository dossierEmployeRepository;
 
+    @Mock
+    private com.example.Pointage_Cleanic.services.fichiers.FichierService fichiers;
+
+    @Mock
+    private com.example.Pointage_Cleanic.configurations.ExecuteurTransactionnel executeur;
+
     @InjectMocks
     private DocumentEmployeService service;
 
@@ -81,6 +87,16 @@ class DocumentEmployeServiceTest {
         MultipartFile fichier = new MockMultipartFile(
                 "fichier", "cni.pdf", "application/pdf", new byte[]{1, 2, 3});
 
+        // 1i : contenu déposé dans GridFS (doublé ici), métadonnée posée dans la transaction.
+        when(fichiers.preparer(fichier, com.example.Pointage_Cleanic.Enum.fichiers.CategorieFichier.DOCUMENT_RH))
+                .thenReturn(new com.example.Pointage_Cleanic.services.fichiers.FichierService.ContenuPrepare(
+                        new com.example.Pointage_Cleanic.services.fichiers.StockageFichiers.ResultatDepot(
+                                "ref-1", "application/pdf", 3L, "sha"), "cni.pdf", "application/pdf"));
+        when(fichiers.poser(any(), any(), any(), any(), any(), any()))
+                .thenReturn(com.example.Pointage_Cleanic.entities.fichiers.Fichier.builder().id("fichier-1").build());
+        when(executeur.executer(org.mockito.ArgumentMatchers.<java.util.function.Supplier<Object>>any()))
+                .thenAnswer(inv -> inv.<java.util.function.Supplier<?>>getArgument(0).get());
+
         DocumentEmployeDto result = service.upload(input, fichier);
 
         ArgumentCaptor<DocumentEmploye> captor = ArgumentCaptor.forClass(DocumentEmploye.class);
@@ -94,7 +110,8 @@ class DocumentEmployeServiceTest {
         assertThat(saved.getTailleFichier()).isEqualTo(3L);
         assertThat(saved.getTypeMime()).isEqualTo("application/pdf");
         assertThat(saved.getFichierNom()).isEqualTo("cni.pdf");
-        assertThat(saved.getFichier()).containsExactly(1, 2, 3);
+        assertThat(saved.getFichier()).as("plus d'octets dans le document (1i)").isNull();
+        assertThat(saved.getFichierId()).isEqualTo("fichier-1");
 
         assertThat(result.getStatut()).isEqualTo(StatutDocument.EN_ATTENTE);
         assertThat(result.getFichierUrl()).contains("/telecharger");
@@ -267,11 +284,14 @@ class DocumentEmployeServiceTest {
     }
 
     @Test
-    void getFichier_returns_404_if_byte_array_empty() {
+    void contenuFichier_lit_gridfs_ou_les_octets_d_avant_la_reprise() {
+        // 1i : le contenu (GridFS si fichierId, sinon octets d'avant 0055) est choisi par FichierService ;
+        // sans contenu, la route répond 404.
         existing.setFichier(new byte[0]);
-        when(repository.findById("d1")).thenReturn(Optional.of(existing));
+        when(fichiers.place(null, existing.getFichier(),
+                com.example.Pointage_Cleanic.Enum.fichiers.TypeProprietaireFichier.DOCUMENT_EMPLOYE,
+                com.example.Pointage_Cleanic.Enum.fichiers.CategorieFichier.DOCUMENT_RH)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.getFichier("d1"))
-                .isInstanceOf(ResourceNotFoundException.class);
+        assertThat(service.contenuFichier(existing)).isEmpty();
     }
 }

@@ -24,6 +24,12 @@ import java.util.Base64;
 @Service
 public class InterventionPdfService {
 
+    private final com.example.Pointage_Cleanic.services.fichiers.FichierService fichiers;
+
+    public InterventionPdfService(com.example.Pointage_Cleanic.services.fichiers.FichierService fichiers) {
+        this.fichiers = fichiers;
+    }
+
     public byte[] generer(FicheIntervention f) {
         try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             Document doc = new Document();
@@ -99,7 +105,10 @@ public class InterventionPdfService {
             if (sig != null) {
                 doc.add(petitParagraphe(ns(sig.getNom()) + " — " + ns(sig.getFonction())
                         + (sig.getDate() == null ? "" : " (" + sig.getDate() + ")")));
-                Image img = imageDepuisDataUrl(sig.getDataUrl());
+                // 1i : signature dans GridFS ; data URL des fiches d'avant la reprise 0055.
+                Image img = sig.getFichierId() != null
+                        ? fichiers.octetsActifs(sig.getFichierId()).map(this::imageDepuisOctets).orElse(null)
+                        : imageDepuisDataUrl(sig.getDataUrl());
                 if (img != null) {
                     img.scaleToFit(200, 100);
                     doc.add(img);
@@ -112,6 +121,14 @@ public class InterventionPdfService {
             return out.toByteArray();
         } catch (Exception e) {
             throw new RuntimeException("Erreur génération PDF intervention : " + e.getMessage(), e);
+        }
+    }
+
+    private Image imageDepuisOctets(byte[] octets) {
+        try {
+            return Image.getInstance(octets);
+        } catch (Exception e) {
+            return null;
         }
     }
 

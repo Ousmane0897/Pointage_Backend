@@ -1,5 +1,6 @@
 package com.example.Pointage_Cleanic.controllers.terrain;
 
+import com.example.Pointage_Cleanic.controllers.fichiers.ReponseFichier;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 import com.example.Pointage_Cleanic.Dto.terrain.FicheInterventionDto;
@@ -74,14 +75,15 @@ public class InterventionsController {
     }
 
     @GetMapping("/{id}/photos/{index}")
-    public ResponseEntity<byte[]> photo(@PathVariable String id, @PathVariable int index) {
+    @io.swagger.v3.oas.annotations.Operation(operationId = "photoIntervention",
+            responses = @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
+                    content = @io.swagger.v3.oas.annotations.media.Content(mediaType = "image/*",
+                            schema = @io.swagger.v3.oas.annotations.media.Schema(type = "string", format = "binary"))))
+    public ResponseEntity<org.springframework.core.io.InputStreamResource> photo(@PathVariable String id, @PathVariable int index) {
         PhotoInterventionFichier photo = service.getPhoto(id, index);
         String mime = photo.getMimeType() == null ? MediaType.IMAGE_JPEG_VALUE : photo.getMimeType();
         String nom = photo.getNomFichier() == null ? "photo-" + index : photo.getNomFichier();
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_TYPE, mime)
-                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + nom + "\"")
-                .body(photo.getContenu());
+        return ReponseFichier.de(service.contenuPhoto(photo), nom, mime, false);
     }
 
     @GetMapping("/{id}/pdf")

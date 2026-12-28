@@ -108,7 +108,9 @@ class TempsPresencesAbsenceControllerTest {
     @Test
     void downloadJustificatif_renvoie_fichier() throws Exception {
         when(rhAbsenceService.getById("abs-1")).thenReturn(dto("abs-1"));
-        when(rhAbsenceService.downloadJustificatif("abs-1")).thenReturn("pdf-bytes".getBytes());
+        when(rhAbsenceService.contenuJustificatif("abs-1")).thenReturn(java.util.Optional.of(
+                new com.example.Pointage_Cleanic.services.fichiers.FichierService.Contenu(null,
+                        new java.io.ByteArrayInputStream("pdf-bytes".getBytes()), 9)));
 
         mockMvc.perform(get("/api/temps-presences/absences/abs-1/justificatif"))
                 .andExpect(status().isOk())

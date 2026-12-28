@@ -53,5 +53,12 @@ public enum NatureRapprochement {
      * IPRES/CSS : EMPLOYEUR ou IGNORER ; RIB/banque : EMPLOYE (un seul employé actif rattaché) ou
      * IGNORER. Écran « Cas à trancher » de la grille des salaires.
      */
-    GRILLE_CHAMP_PAIE
+    GRILLE_CHAMP_PAIE,
+    /**
+     * Fichier repris dans GridFS par la migration 0055 (lot 1 / 1i) dont le contenu est à vérifier
+     * ({@code TYPE_INCONNU}, {@code TYPE_NON_ADMIS}, {@code TYPE_DIVERGENT}, {@code TROP_VOLUMINEUX}) ;
+     * non bloquant : le fichier est copié et servi. CONSERVER ou RETIRER (sauf {@code TROP_VOLUMINEUX} :
+     * CONSERVER seulement). Écran commun « Fichiers à vérifier ».
+     */
+    FICHIER_A_VERIFIER
 }

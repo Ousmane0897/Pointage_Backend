@@ -75,6 +75,22 @@ public class JournalAcces {
                 .motif(motif), false);
     }
 
+    /**
+     * Consultation d'un fichier sensible par le compte connecté (lot 1 / 1i) : identifiant du fichier,
+     * type de son propriétaire et catégorie, jamais le nom du fichier.
+     */
+    public void consultationFichier(String fichierId, String typeProprietaire, String categorie) {
+        ecrire(EntreeAcces.builder()
+                .type(TypeEvenementAcces.CONSULTATION_FICHIER)
+                .compteId(currentUserProvider.currentUserId())
+                .auteurId(currentUserProvider.currentUserId())
+                .auteurNom(currentUserProvider.currentUserNom())
+                .motif(categorie)
+                // Octets d'avant 1i pas encore repris (0055) : pas encore d'identifiant de fichier.
+                .details(Map.of("fichierId", fichierId == null ? "AVANT_REPRISE" : fichierId,
+                        "proprietaireType", typeProprietaire, "categorie", categorie)), false);
+    }
+
     /** Refus d'accès (403) du compte connecté. */
     public void refus(String chemin) {
         ecrire(EntreeAcces.builder()

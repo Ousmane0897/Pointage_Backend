@@ -1,5 +1,8 @@
 package com.example.Pointage_Cleanic.services.rh;
 
+import com.example.Pointage_Cleanic.Enum.fichiers.CategorieFichier;
+import com.example.Pointage_Cleanic.Enum.fichiers.TypeProprietaireFichier;
+import com.example.Pointage_Cleanic.services.fichiers.FichierService;
 import com.example.Pointage_Cleanic.Dto.rh.AjouterAvenantRequest;
 import com.example.Pointage_Cleanic.Dto.rh.AlerteContratDto;
 import com.example.Pointage_Cleanic.Dto.rh.ContratDto;
@@ -43,6 +46,8 @@ public class ContratService {
     private final DossierEmployeRepository dossierEmployeRepository;
     private final ContratMapper contratMapper;
     private final MongoTemplate mongoTemplate;
+    private final FichierService fichiers;
+    private final com.example.Pointage_Cleanic.configurations.ExecuteurTransactionnel executeur;
 
     public ContratDto create(ContratDto dto, MultipartFile fichier) throws IOException {
         DossierEmploye employe = dossierEmployeRepository.findById(dto.getEmployeId())
@@ -59,9 +64,8 @@ public class ContratService {
             contrat.setJoursAvantAlerte(30);
         }
 
-        applyFichier(contrat, fichier);
-
-        Contrat saved = contratRepository.save(contrat);
+        contrat.setId(new org.bson.types.ObjectId().toHexString());
+        Contrat saved = enregistrer(contrat, fichiers.changement(fichier, false, CategorieFichier.CONTRAT), null);
 
         return toDto(saved);
     }
@@ -107,8 +111,7 @@ public class ContratService {
     public ContratDto update(String id, ContratDto dto, MultipartFile fichier) throws IOException {
         Contrat existing = requireById(id);
         contratMapper.updateEntityFromDto(dto, existing);
-        applyFichier(existing, fichier);
-        return toDto(contratRepository.save(existing));
+        return toDto(enregistrer(existing, fichiers.changement(fichier, false, CategorieFichier.CONTRAT), null));
     }
 
     public void delete(String id) {
@@ -188,12 +191,47 @@ public class ContratService {
         return requireById(id);
     }
 
-    public void deleteFichier(String id) {
+    /** Fichier du contrat (lot 1 / 1i : GridFS, ou octets d'avant la reprise 0055) ; vide sans fichier. */
+    public java.util.Optional<FichierService.Contenu> contenuFichier(Contrat contrat) {
+        return fichiers.place(contrat.getFichierContratFichierId(), contrat.getFichierContrat(),
+                TypeProprietaireFichier.CONTRAT_RH, CategorieFichier.CONTRAT);
+    }
+
+    /**
+     * Retire le fichier du contrat avec un motif (lot 1 / 1i, D4 : remplace l'ancien DELETE) : le
+     * fichier passe en {@code RETIRE}, il n'est plus servi, il n'est jamais supprimé.
+     */
+    public ContratDto retirerFichier(String id, String motif) {
+        String m = FichierService.motifValide(motif);
         Contrat contrat = requireById(id);
-        contrat.setFichierContrat(null);
-        contrat.setFichierContratNom(null);
-        contrat.setFichierContratMimeType(null);
-        contratRepository.save(contrat);
+        if (contrat.getFichierContratFichierId() == null
+                && (contrat.getFichierContrat() == null || contrat.getFichierContrat().length == 0)) {
+            throw new ResourceNotFoundException("Aucun fichier pour le contrat : " + id);
+        }
+        return toDto(enregistrer(contrat, new FichierService.ChangementPlace(null, true), m));
+    }
+
+    /** Contrat et fichier en une transaction : le contenu est déjà dans GridFS (lot 1 / 1i). */
+    private Contrat enregistrer(Contrat contrat, FichierService.ChangementPlace fichier, String motifRetrait) {
+        if (fichier.aucun()) {
+            return contratRepository.save(contrat);
+        }
+        String ancien = contrat.getFichierContratFichierId();
+        FichierService.ContenuPrepare reprise = fichiers.preparerReprise(contrat.getFichierContrat(),
+                contrat.getFichierContratNom(), contrat.getFichierContratMimeType(), TypeProprietaireFichier.CONTRAT_RH,
+                contrat.getId(), fichier);
+        return executeur.executer(() -> {
+            FichierService.PlaceAppliquee p = fichiers.appliquer(fichier, ancien, TypeProprietaireFichier.CONTRAT_RH,
+                    contrat.getId(), CategorieFichier.CONTRAT, "fichierContrat", motifRetrait);
+            contrat.setFichierContratFichierId(p.fichierId());
+            if (fichiers.reprendreEtVider(contrat.getFichierContrat(), reprise, p, ancien, TypeProprietaireFichier.CONTRAT_RH,
+                    contrat.getId(), CategorieFichier.CONTRAT, "fichierContrat", motifRetrait)) {
+                contrat.setFichierContrat(null);
+            }
+            contrat.setFichierContratNom(p.nomOriginal());
+            contrat.setFichierContratMimeType(p.mimeType());
+            return contratRepository.save(contrat);
+        });
     }
 
     private Contrat requireById(String id) {
@@ -201,18 +239,10 @@ public class ContratService {
                 .orElseThrow(() -> new ResourceNotFoundException("Contrat introuvable : " + id));
     }
 
-    private void applyFichier(Contrat contrat, MultipartFile fichier) throws IOException {
-        if (fichier != null && !fichier.isEmpty()) {
-            contrat.setFichierContrat(fichier.getBytes());
-            contrat.setFichierContratNom(fichier.getOriginalFilename());
-            contrat.setFichierContratMimeType(
-                    fichier.getContentType() != null ? fichier.getContentType() : "application/pdf");
-        }
-    }
-
     private ContratDto toDto(Contrat contrat) {
         ContratDto dto = contratMapper.toDto(contrat);
-        if (contrat.getFichierContrat() != null && contrat.getFichierContrat().length > 0) {
+        if (contrat.getFichierContratFichierId() != null
+                || (contrat.getFichierContrat() != null && contrat.getFichierContrat().length > 0)) {
             dto.setFichierContratUrl("/api/gestion-personnel/contrats/" + contrat.getId() + "/fichier");
         }
         return dto;

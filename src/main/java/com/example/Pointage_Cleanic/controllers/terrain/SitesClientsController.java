@@ -1,5 +1,6 @@
 package com.example.Pointage_Cleanic.controllers.terrain;
 
+import com.example.Pointage_Cleanic.controllers.fichiers.ReponseFichier;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -111,17 +112,16 @@ public class SitesClientsController {
     public record MotifRequest(String motif) {
     }
 
-    @Operation(operationId = "cahierChargesSiteClient")
+    @Operation(operationId = "cahierChargesSiteClient", responses = @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "200", content = @io.swagger.v3.oas.annotations.media.Content(mediaType = "application/pdf",
+            schema = @io.swagger.v3.oas.annotations.media.Schema(type = "string", format = "binary"))))
     @GetMapping("/{id}/cahier-charges")
-    public ResponseEntity<byte[]> cahierCharges(@PathVariable String id) {
+    public ResponseEntity<org.springframework.core.io.InputStreamResource> cahierCharges(@PathVariable String id) {
         SiteClient site = service.getCahierCharges(id);
         String mime = site.getCahierDesChargesMimeType() == null
                 ? MediaType.APPLICATION_PDF_VALUE : site.getCahierDesChargesMimeType();
         String nom = site.getCahierDesChargesNomFichier() == null
                 ? "cahier-charges.pdf" : site.getCahierDesChargesNomFichier();
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_TYPE, mime)
-                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + nom + "\"")
-                .body(site.getCahierDesChargesFichier());
+        return ReponseFichier.de(service.contenuCahierCharges(site), nom, mime, false);
     }
 }

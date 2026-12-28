@@ -32,7 +32,7 @@ class RhAbsenceServiceTest {
         rhAbsenceRepository = mock(RhAbsenceRepository.class);
         dossierEmployeRepository = mock(DossierEmployeRepository.class);
         identite = mock(CongeIdentiteService.class);
-        service = new RhAbsenceService(rhAbsenceRepository, dossierEmployeRepository, identite);
+        service = new RhAbsenceService(rhAbsenceRepository, dossierEmployeRepository, identite, null, null);
         // Le périmètre de visibilité est couvert par RhAbsenceServiceScopeTest : ici on se
         // place en RH pour ne mesurer que les règles métier de la déclaration.
         when(identite.perimetreLecture()).thenReturn(PerimetreConges.tout());
