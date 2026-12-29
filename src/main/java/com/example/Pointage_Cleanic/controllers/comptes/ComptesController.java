@@ -7,8 +7,10 @@ import com.example.Pointage_Cleanic.Dto.comptes.ModificationCompteRequest;
 import com.example.Pointage_Cleanic.Dto.comptes.MotDePasseRequest;
 import com.example.Pointage_Cleanic.Dto.comptes.MotifRequest;
 import com.example.Pointage_Cleanic.Dto.comptes.ReferenceDto;
+import com.example.Pointage_Cleanic.Dto.comptes.TelephoneSecuriteRequests;
 import com.example.Pointage_Cleanic.services.comptes.GestionComptesService;
 import com.example.Pointage_Cleanic.services.comptes.ReferencesComptesService;
+import com.example.Pointage_Cleanic.services.comptes.TelephoneSecuriteService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -40,6 +42,7 @@ public class ComptesController {
 
     private final GestionComptesService service;
     private final ReferencesComptesService references;
+    private final TelephoneSecuriteService telephoneSecurite;
 
     @Operation(operationId = "listerComptes")
     @GetMapping
@@ -99,5 +102,19 @@ public class ComptesController {
     @PostMapping("/{id}/reinitialiser-mot-de-passe")
     public CompteDto reinitialiserMotDePasse(@PathVariable String id, @Valid @RequestBody MotDePasseRequest requete) {
         return service.reinitialiserMotDePasse(id, requete.motDePasse());
+    }
+
+    /**
+     * Numéro du second facteur d'un autre compte (1k), {@code telephone} vide = retrait, motif ≥ 10.
+     * La lecture des comptes suffit pour atteindre la route ; le service la réserve à un compte
+     * DIRECTION (403 {@code RESERVE_DIRECTION}), jamais pour soi (403 {@code AUTO_MODIFICATION}).
+     */
+    @PreAuthorize("@droits.peut('parametres.utilisateurs', 'LECTURE')")
+    @Operation(operationId = "changerTelephoneSecuriteCompte")
+    @PostMapping("/{id}/telephone-securite")
+    public CompteDto changerTelephoneSecurite(@PathVariable String id,
+                                             @RequestBody TelephoneSecuriteRequests.ChangementDirection requete) {
+        telephoneSecurite.changerParDirection(id, requete.telephone(), requete.motif());
+        return service.lire(id);
     }
 }

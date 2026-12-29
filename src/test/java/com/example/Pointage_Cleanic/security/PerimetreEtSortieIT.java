@@ -1,5 +1,6 @@
 package com.example.Pointage_Cleanic.security;
 
+import com.example.Pointage_Cleanic.config.OutboxDeTest;
 import com.example.Pointage_Cleanic.Enum.comptes.NiveauDroit;
 import com.example.Pointage_Cleanic.entities.comptes.Compte;
 import com.example.Pointage_Cleanic.entities.terrain.SiteClient;
@@ -105,7 +106,7 @@ class PerimetreEtSortieIT extends SecuriteITBase {
         assertThat(mockMvc.perform(avec(put("/api/gestion-personnel/employes/{id}/statut", dossier), rh)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"statut\":\"SORTI\"}")).andReturn().getResponse().getStatus())
                 .isEqualTo(200);
-        dispatcher.traiterLot();
+        OutboxDeTest.traiterJusquaEpuisement(dispatcher);
 
         assertThat(mongoTemplate.findById(employe.getId(), Compte.class).isActif()).isFalse();
         serviceDroits.invaliderTout();
@@ -128,7 +129,7 @@ class PerimetreEtSortieIT extends SecuriteITBase {
         mockMvc.perform(avec(put("/api/gestion-personnel/employes/{id}/statut", dossier), rh)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"statut\":\"SORTI\",\"dateSortie\":\"" + dans10Jours + "\"}"));
-        dispatcher.traiterLot();
+        OutboxDeTest.traiterJusquaEpuisement(dispatcher);
 
         Compte programme = mongoTemplate.findById(employe.getId(), Compte.class);
         assertThat(programme.isActif()).as("encore actif avant la date").isTrue();

@@ -5,6 +5,7 @@ import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaMethodCall;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.mongodb.core.MongoOperations;
@@ -96,6 +97,16 @@ class SuppressionsInterditesArchTest {
         classes = new ClassFileImporter()
                 .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
                 .importPackages(RACINE);
+    }
+
+    /**
+     * Le modèle importé (tout le code et les classes qu'il référence, ≈ 116 Mo mesurés le 29/12) est
+     * libéré après la classe : gardé dans un champ statique, il restait en mémoire jusqu'à la fin de la
+     * suite (tas de 512 Mo, outillage.md §2.6).
+     */
+    @AfterAll
+    static void liberer() {
+        classes = null;
     }
 
     @Test

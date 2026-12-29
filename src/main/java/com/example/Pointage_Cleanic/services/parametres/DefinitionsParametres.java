@@ -24,6 +24,14 @@ import static com.example.Pointage_Cleanic.Enum.parametres.TypeParametre.TEXTE;
  */
 public final class DefinitionsParametres {
 
+    /** Notifications (lot 1 / 1k, D14). */
+    public static final class Notifications {
+        public static final String CANAUX = "notifications.canaux";
+
+        private Notifications() {
+        }
+    }
+
     /** Clés du module Stock (seuils autrefois en dur côté serveur et dupliqués dans le front). */
     public static final class Stock {
         public static final String SEUIL_DERIVE_PCT = "stock.valorisation.seuilDerivePct";
@@ -182,6 +190,7 @@ public final class DefinitionsParametres {
         stock(l);
         securite(l);
         fichiers(l);
+        notifications(l);
         return List.copyOf(l);
     }
 
@@ -265,6 +274,36 @@ public final class DefinitionsParametres {
         l.add(DefinitionParametre.de(Fichiers.TAILLE_MAX_MO, "fichiers", ENTIER)
                 .libelle("Taille maximale d'un fichier déposé").unite("Mo").bornes(1.0, 10.0).defaut(10L)
                 .lueA("date du dépôt").construire());
+    }
+
+    /**
+     * Canaux de chaque type de notification (lot 1 / 1k, D14) : type → liste parmi {@code APP},
+     * {@code EMAIL}, {@code SMS}. Un type absent prend ses canaux par défaut
+     * ({@code TypesNotification}) ; une liste vide coupe le type. Lue à la date de l'événement.
+     */
+    private static void notifications(List<DefinitionParametre> l) {
+        l.add(DefinitionParametre.de(Notifications.CANAUX, "notifications", JSON)
+                .libelle("Canaux de chaque type de notification")
+                .defaut(new LinkedHashMap<>(com.example.Pointage_Cleanic.services.notifications.TypesNotification.CANAUX_PAR_DEFAUT))
+                .lueA("date de l'événement qui produit la notification")
+                .controle(DefinitionsParametres::controlerCanaux).construire());
+    }
+
+    static void controlerCanaux(Object valeur) {
+        if (!(valeur instanceof Map<?, ?> m)) {
+            throw new IllegalArgumentException("Objet attendu : type de notification → liste de canaux");
+        }
+        java.util.Set<String> canaux = java.util.Arrays.stream(
+                com.example.Pointage_Cleanic.Enum.notifications.CanalNotification.values()).map(Enum::name)
+                .collect(java.util.stream.Collectors.toSet());
+        m.forEach((type, liste) -> {
+            if (!com.example.Pointage_Cleanic.services.notifications.TypesNotification.LIBELLES.containsKey(String.valueOf(type))) {
+                throw new IllegalArgumentException("Type de notification inconnu : " + type);
+            }
+            if (!(liste instanceof List<?> l) || !l.stream().allMatch(x -> canaux.contains(String.valueOf(x)))) {
+                throw new IllegalArgumentException(type + " : liste de canaux parmi " + canaux + " attendue");
+            }
+        });
     }
 
     private static void securite(List<DefinitionParametre> l) {

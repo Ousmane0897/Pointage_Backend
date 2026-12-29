@@ -275,6 +275,12 @@ public class DeuxiemeFacteur {
                         "Étape inconnue ou terminée. Reconnectez-vous."));
     }
 
+    /** Invalide toutes les étapes en cours d'un compte (numéro changé : un code parti à l'ancien ne sert plus). */
+    public void invaliderEtapes(String compteId) {
+        invaliderEnCours(compteId, UsageCode.DEUXIEME_FACTEUR);
+        invaliderEnCours(compteId, UsageCode.VERIFICATION_TELEPHONE);
+    }
+
     private void invaliderEnCours(String compteId, UsageCode usage) {
         repository.findByCompteIdAndUsageAndInvalideFalse(compteId, usage).forEach(this::invalider);
     }

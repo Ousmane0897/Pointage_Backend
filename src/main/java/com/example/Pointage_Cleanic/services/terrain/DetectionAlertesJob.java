@@ -108,10 +108,8 @@ public class DetectionAlertesJob {
 
             if (a.getNiveauActuel() == NiveauEscalade.SUPERVISEUR && minutes >= seuilN1) {
                 alerteService.escaladeAuNiveauSuivant(a, "Escalade automatique (délai niveau 1 dépassé)");
-                alerteRepository.save(a);
             } else if (a.getNiveauActuel() == NiveauEscalade.RESPONSABLE_OPERATIONNEL && minutes >= seuilN2) {
                 alerteService.escaladeAuNiveauSuivant(a, "Escalade automatique (délai niveau 2 dépassé)");
-                alerteRepository.save(a);
             }
         }
     }

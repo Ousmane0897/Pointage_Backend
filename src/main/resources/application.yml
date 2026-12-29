@@ -82,8 +82,10 @@ app:
 securite:
   cookie:
     secure: false
+  # Référence explicite : la liaison souple de Spring lirait SECURITE_DOUBLEAUTHENTIFICATION_ACTIVE, pas
+  # la variable documentée pour le prestataire (annexe 1k de basculement-v3.md).
   double-authentification:
-    active: false
+    active: ${SECURITE_DOUBLE_AUTHENTIFICATION_ACTIVE:false}
 
 # Fournisseur SMS (lot 1 / 1k, D11) : « factice » (messages gardés en mémoire, rien n'est envoyé) hors
 # prod ; « aucun » par défaut en prod (application-prod.yml), où « factice » refuse le démarrage.

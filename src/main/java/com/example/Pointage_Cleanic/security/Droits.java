@@ -100,7 +100,7 @@ public class Droits {
     /**
      * Lecture des paramètres d'un module (lot 1 / 1c) : l'identité de l'entreprise est lue par tout
      * compte actif, comme les règles des fichiers (1i : taille maximale, utile à tout écran qui
-     * dépose une pièce) ; les réglages de sécurité et la liste complète (module absent), par
+     * dépose une pièce) ; les réglages de sécurité, les canaux des notifications (1k) et la liste complète (module absent), par
      * l'administration ({@code parametres.seuils}) ; les autres modules, par un compte qui a au
      * moins une sous-rubrique du module en lecture.
      */
@@ -108,7 +108,7 @@ public class Droits {
         if ("entreprise".equals(module) || "fichiers".equals(module)) {
             return connecte();
         }
-        if (module == null || "securite".equals(module)
+        if (module == null || "securite".equals(module) || "notifications".equals(module)
                 || !com.example.Pointage_Cleanic.services.parametres.CatalogueParametres.MODULES.contains(module)) {
             // Liste complète, réglages de sécurité, module inconnu (le service répond alors 404) :
             // l'administration du paramétrage (avant 1g : le super-admin).
@@ -144,13 +144,32 @@ public class Droits {
     }
 
     /** Droits effectifs du compte connecté. */
+    /**
+     * Droits du compte connecté. Dans une requête HTTP, ils sont lus <b>une fois par requête</b> et
+     * gardés dans ses attributs (1k) : le masquage des champs {@code @Sensible} d'une liste les demande
+     * pour chaque ligne, ce qui relisait le compte, ses profils et sa fiche autant de fois quand le
+     * cache de {@link ServiceDroits} est coupé (tests) ou vient d'expirer. Hors requête (tâche,
+     * outbox), aucune mémorisation.
+     */
     public Optional<DroitsEffectifs> effectifs() {
         Authentication a = SecurityContextHolder.getContext().getAuthentication();
         if (a == null || a.getName() == null || "anonymousUser".equals(a.getName())) {
             return Optional.empty();
         }
+        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs) {
+            String cle = ATTRIBUT_EFFECTIFS + a.getName();
+            @SuppressWarnings("unchecked")
+            Optional<DroitsEffectifs> memo = (Optional<DroitsEffectifs>) attrs.getAttribute(cle, ServletRequestAttributes.SCOPE_REQUEST);
+            if (memo == null) {
+                memo = serviceDroits.pourEmail(a.getName());
+                attrs.setAttribute(cle, memo, ServletRequestAttributes.SCOPE_REQUEST);
+            }
+            return memo;
+        }
         return serviceDroits.pourEmail(a.getName());
     }
+
+    private static final String ATTRIBUT_EFFECTIFS = Droits.class.getName() + ".effectifs.";
 
     /** LECTURE pour GET / HEAD / OPTIONS (et hors requête), SAISIE sinon. */
     static NiveauDroit niveauDeLaRequete() {

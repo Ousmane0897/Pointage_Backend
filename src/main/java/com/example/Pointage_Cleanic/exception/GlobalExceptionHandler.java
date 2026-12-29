@@ -328,6 +328,16 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(ex.getStatut()).body(body);
     }
 
+    /** Second facteur et numéro de sécurité (lot 1 / 1k) : code et statut portés par le refus. */
+    @ExceptionHandler(com.example.Pointage_Cleanic.services.comptes.DeuxiemeFacteur.Refus.class)
+    public ResponseEntity<Map<String, Object>> handleRefusDeuxiemeFacteur(
+            com.example.Pointage_Cleanic.services.comptes.DeuxiemeFacteur.Refus ex) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("error", ex.getCode());
+        body.put("message", ex.getMessage());
+        return ResponseEntity.status(ex.getStatut()).body(body);
+    }
+
     /** Champ sensible écrit sans le droit (lot 1 / 1g, C2). */
     @ExceptionHandler(ChampSensibleException.class)
     public ResponseEntity<Map<String, Object>> handleChampSensible(ChampSensibleException ex) {

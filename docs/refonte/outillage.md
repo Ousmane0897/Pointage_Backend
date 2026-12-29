@@ -120,6 +120,16 @@ D'où trois écarts avec la demande (« bootRun », « ng serve ») :
 
 La suite passe de 42 min 52 s à 20 min : sans tâches planifiées dans les contextes gardés en cache, et avec moins de pression sur le tas (moins de ramasse-miettes).
 
+**Mise à jour 1k, B5 à B9 (29/12/2026)** : la suite s'est arrêtée après 347 tests, en 14 min 13 s. Ce n'est pas un réglage de `build.gradle`, qui n'a ni `failFast` ni `maxFailures` : c'est un `OutOfMemoryError` dans `RapportABlanc1iScriptIT`, qui crée environ 60 Mo de fichiers d'essai. JUnit ne rattrape pas une erreur de mémoire : l'exécuteur de test de Gradle s'arrête (« Could not complete execution for Gradle Test Executor 1 »), le test en cours est compté « ignoré » et les classes suivantes ne passent pas.
+
+Cause : le nouveau `NotificationsParConsommateursArchTest` gardait dans un champ statique le modèle ArchUnit de tout le code, soit **116 Mo mesurés**. Ce modèle restait en mémoire jusqu'à la fin de la suite, comme celui de `SuppressionsInterditesArchTest`, plus ancien. Correction : les deux modèles sont libérés en `@AfterAll`, et le tas reste à 512 Mo.
+
+**Règle : un test ne garde rien de volumineux dans un champ statique au-delà de sa classe.**
+
+Passage suivant (29/12, `--rerun-tasks`, tas de 512 Mo) : **1 435 tests en 23 min 40 s** (classes de test : 10:24:46 à 10:45:24 UTC), 0 ignoré. La suite va au bout. Il reste 1 échec, sans rapport avec la mémoire (`AnnulationBonIT`, voir `1k-notifications-sms.md` §5). Troisième passage (29/12, après `OutboxDeTest`) : **1 435 / 0, 0 ignoré**, BUILD SUCCESSFUL, classes de test de 12:15:31 à 12:30:07 UTC.
+
+**La base de test est partagée** (un seul conteneur Mongo pour toute la suite, ses collections vidées classe par classe et pas toutes). **Un test ne doit pas dépendre du nombre de comptes, d'événements ou de documents créés par les autres.** Depuis 1k, chaque notification publie un événement par destinataire et par canal : le nombre d'événements dépend des comptes laissés par les tests précédents. Un test qui vérifie l'effet d'un consommateur, ou « aucun événement restant », traite l'outbox jusqu'à épuisement avec `config/OutboxDeTest.traiterJusquaEpuisement` (20 lots au plus, échec au-delà), jamais en un seul `traiterLot()`. Seuls `OutboxIT` et `RegistrePiecesIT` gardent des lots unitaires : ils testent le dispatcher lui-même (compte exact, ordre des lots) et vident l'outbox avant chaque test.
+
 ## 3. CI GitHub Actions
 
 | Dépôt | Workflow | Déclencheur | Jobs |

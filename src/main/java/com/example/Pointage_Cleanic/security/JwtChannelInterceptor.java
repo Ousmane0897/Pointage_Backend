@@ -17,9 +17,11 @@ import org.springframework.stereotype.Component;
  * Authentifie les sessions STOMP : au {@code CONNECT}, le jeton {@code Authorization: Bearer …}
  * (en-tête STOMP natif) est validé et l'utilisateur devient le principal de la session.
  *
- * <p>Sans jeton valide, le {@code CONNECT} est refusé (trame ERROR). Avec, les envois ciblés
- * {@code convertAndSendToUser(email, …)} atteignent enfin leur destinataire : le nom du
- * principal est l'e-mail, comme pour les requêtes HTTP.
+ * <p>Sans jeton valide, le {@code CONNECT} est refusé (trame ERROR). Avec, le nom du principal de
+ * la session est <b>l'identifiant du compte</b> (claim {@code compteId}, lot 1 / 1k, D14) : les envois
+ * ciblés {@code convertAndSendToUser(compteId, …)} atteignent leur destinataire (notifications,
+ * alertes Terrain dont les destinataires sont des comptes). Un jeton sans {@code compteId} (émis
+ * avant 1g) est refusé.
  */
 @Component
 @RequiredArgsConstructor
@@ -45,8 +47,12 @@ public class JwtChannelInterceptor implements ChannelInterceptor {
             if (!jwtUtil.validateToken(jeton, utilisateur) || !utilisateur.isEnabled()) {
                 throw new AccessDeniedException("Connexion WebSocket refusée : jeton invalide ou compte désactivé.");
             }
-            accessor.setUser(new UsernamePasswordAuthenticationToken(
-                    utilisateur, null, utilisateur.getAuthorities()));
+            String compteId = jwtUtil.extractCompteId(jeton);
+            if (compteId == null || compteId.isBlank()) {
+                throw new AccessDeniedException("Connexion WebSocket refusée : jeton sans compte.");
+            }
+            // Principal nommé par l'identifiant du compte (getName() d'un jeton dont le principal est une chaîne).
+            accessor.setUser(new UsernamePasswordAuthenticationToken(compteId, null, utilisateur.getAuthorities()));
         } catch (AccessDeniedException e) {
             throw e;
         } catch (Exception e) {

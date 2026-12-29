@@ -3,7 +3,9 @@ package com.example.Pointage_Cleanic.services.terrain;
 import com.example.Pointage_Cleanic.entities.comptes.Compte;
 import com.example.Pointage_Cleanic.repositories.comptes.CompteRepository;
 import com.example.Pointage_Cleanic.Dto.terrain.AlerteTerrainDto;
-import com.example.Pointage_Cleanic.Dto.terrain.NotificationTerrain;
+import com.example.Pointage_Cleanic.configurations.ExecuteurTransactionnel;
+import com.example.Pointage_Cleanic.services.evenements.EvenementPublisher;
+import com.example.Pointage_Cleanic.services.evenements.TypesEvenement;
 import com.example.Pointage_Cleanic.Dto.terrain.ParametresEscaladeDto;
 import com.example.Pointage_Cleanic.Dto.terrain.RecapitulatifQuotidien;
 import com.example.Pointage_Cleanic.Enum.terrain.NiveauEscalade;
@@ -40,16 +42,29 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+/**
+ * Alertes Terrain. Depuis 1k (D14), chaque création, escalade ou résolution est enregistrée avec son
+ * événement ({@code ALERTE_TERRAIN_*}) dans une transaction ; la diffusion
+ * {@code /topic/alertes-terrain} et la notification persistée du compte destinataire partent des
+ * consommateurs ({@code AlertesTerrainDiffusionConsommateur}, {@code AlertesTerrainNotificationsConsommateur}).
+ */
 @Service
 @RequiredArgsConstructor
 public class AlerteService {
+
+    public static final String AGREGAT = "ALERTE_TERRAIN";
+    public static final String DESTINATAIRE = "destinataireId";
+    public static final String NIVEAU = "niveau";
+    public static final String TITRE = "titre";
+    public static final String MESSAGE = "message";
 
     private final AlerteTerrainRepository repository;
     private final ParametreService parametres;
     private final AffectationAgentRepository affectationRepository;
     private final AlerteTerrainMapper mapper;
     private final CurrentUserProvider currentUser;
-    private final TerrainNotificationService notification;
+    private final EvenementPublisher publisher;
+    private final ExecuteurTransactionnel executeur;
     private final CompteRepository compteRepository;
     private final MongoTemplate mongoTemplate;
     private final IdentiteComptes identiteComptes;
@@ -103,9 +118,7 @@ public class AlerteService {
         a.setResoluParNom(currentUser.currentUserNom());
         a.setDateResolution(LocalDateTime.now());
         a.setUpdatedAt(LocalDateTime.now());
-        AlerteTerrain saved = repository.save(a);
-        notifierResolution(saved, "Alerte traitée");
-        return mapper.toDto(saved);
+        return mapper.toDto(resoudre(a, "Alerte traitée"));
     }
 
     public AlerteTerrainDto justifier(String id, String motif) {
@@ -116,15 +129,12 @@ public class AlerteService {
         a.setResoluParNom(currentUser.currentUserNom());
         a.setDateResolution(LocalDateTime.now());
         a.setUpdatedAt(LocalDateTime.now());
-        AlerteTerrain saved = repository.save(a);
-        notifierResolution(saved, "Alerte justifiée");
-        return mapper.toDto(saved);
+        return mapper.toDto(resoudre(a, "Alerte justifiée"));
     }
 
     public AlerteTerrainDto escalader(String id, String motif) {
         AlerteTerrain a = loadOrThrow(id);
-        escaladeAuNiveauSuivant(a, motif);
-        return mapper.toDto(repository.save(a));
+        return mapper.toDto(escaladeAuNiveauSuivant(a, motif));
     }
 
     // ───────────────────────── Création (pointage / job) ─────────────────────────
@@ -162,22 +172,12 @@ public class AlerteService {
                 .motif("Création de l'alerte")
                 .build());
 
-        AlerteTerrain saved = repository.save(alerte);
-        AlerteTerrainDto dto = mapper.toDto(saved);
-        notification.diffuserAlerte(dto);
-        notification.notifierDestinataire(destinataireId, NotificationTerrain.builder()
-                .type(NotificationTerrain.Type.ALERTE_OUVERTE)
-                .titre("Nouvelle alerte : " + type)
-                .message(employeNom + " — " + (siteNom == null ? "" : siteNom))
-                .alerteId(saved.getId())
-                .niveau(NiveauEscalade.SUPERVISEUR.name())
-                .dateEmission(now.toString())
-                .build());
-        return saved;
+        return enregistrer(alerte, TypesEvenement.ALERTE_TERRAIN_OUVERTE, destinataireId, NiveauEscalade.SUPERVISEUR,
+                "Nouvelle alerte : " + type, employeNom + " — " + (siteNom == null ? "" : siteNom));
     }
 
-    /** Escalade l'alerte au niveau supérieur (mutation en place, sans save). */
-    public void escaladeAuNiveauSuivant(AlerteTerrain a, String motif) {
+    /** Escalade l'alerte au niveau supérieur et l'enregistre avec son événement (1k). */
+    public AlerteTerrain escaladeAuNiveauSuivant(AlerteTerrain a, String motif) {
         NiveauEscalade suivant = niveauSuivant(a.getNiveauActuel());
         ParametresEscalade params = parametresA(parametres.aujourdhui());
         String destinataireId = destinatairePourNiveau(params, suivant);
@@ -196,16 +196,8 @@ public class AlerteService {
                 .build());
         a.setUpdatedAt(now);
 
-        AlerteTerrainDto dto = mapper.toDto(a);
-        notification.diffuserAlerte(dto);
-        notification.notifierDestinataire(destinataireId, NotificationTerrain.builder()
-                .type(NotificationTerrain.Type.ALERTE_ESCALADEE)
-                .titre("Alerte escaladée : " + a.getType())
-                .message(a.getEmployeNom() + " — niveau " + suivant)
-                .alerteId(a.getId())
-                .niveau(suivant.name())
-                .dateEmission(now.toString())
-                .build());
+        return enregistrer(a, TypesEvenement.ALERTE_TERRAIN_ESCALADEE, destinataireId, suivant,
+                "Alerte escaladée : " + a.getType(), a.getEmployeNom() + " — niveau " + suivant);
     }
 
     // ───────────────────────── Récapitulatif ─────────────────────────
@@ -306,17 +298,24 @@ public class AlerteService {
 
     // ───────────────────────── Helpers ─────────────────────────
 
-    private void notifierResolution(AlerteTerrain a, String titre) {
-        AlerteTerrainDto dto = mapper.toDto(a);
-        notification.diffuserAlerte(dto);
-        notification.notifierDestinataire(a.getDestinataireActuelId(), NotificationTerrain.builder()
-                .type(NotificationTerrain.Type.ALERTE_TRAITEE)
-                .titre(titre)
-                .message(a.getEmployeNom() + " — " + a.getType())
-                .alerteId(a.getId())
-                .niveau(a.getNiveauActuel() == null ? null : a.getNiveauActuel().name())
-                .dateEmission(LocalDateTime.now().toString())
-                .build());
+    private AlerteTerrain resoudre(AlerteTerrain a, String titre) {
+        return enregistrer(a, TypesEvenement.ALERTE_TERRAIN_RESOLUE, a.getDestinataireActuelId(), a.getNiveauActuel(),
+                titre, a.getEmployeNom() + " — " + a.getType());
+    }
+
+    /** L'alerte et son événement, ensemble ou pas du tout (lot 1 / 1k, D14). */
+    private AlerteTerrain enregistrer(AlerteTerrain a, String type, String destinataireId, NiveauEscalade niveau,
+                                      String titre, String message) {
+        return executeur.executer(() -> {
+            AlerteTerrain saved = repository.save(a);
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put(DESTINATAIRE, destinataireId);
+            payload.put(NIVEAU, niveau == null ? null : niveau.name());
+            payload.put(TITRE, titre);
+            payload.put(MESSAGE, message);
+            publisher.publier(type, AGREGAT, saved.getId(), saved.getSiteId(), payload);
+            return saved;
+        });
     }
 
     private NiveauEscalade niveauSuivant(NiveauEscalade courant) {

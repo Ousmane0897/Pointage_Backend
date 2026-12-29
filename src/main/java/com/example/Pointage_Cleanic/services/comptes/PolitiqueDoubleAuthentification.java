@@ -77,7 +77,7 @@ public class PolitiqueDoubleAuthentification {
     }
 
     /** Pour l'état de sécurité : vrai si le profil est actif et exige le second facteur. */
-    static boolean exige(Profil p) {
+    public static boolean exige(Profil p) {
         return p.isActif() && p.isDoubleAuthentification();
     }
 }

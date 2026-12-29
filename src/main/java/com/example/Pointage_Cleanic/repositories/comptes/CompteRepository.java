@@ -13,6 +13,9 @@ public interface CompteRepository extends MongoRepository<Compte, String> {
     Optional<Compte> findByIdentifiantsEmail(String email);
     List<Compte> findByEmployeId(String employeId);
 
+    /** Numéro du second facteur (1k), unique : index {@code telephone_unique}. */
+    Optional<Compte> findByIdentifiantsTelephone(String telephone);
+
     List<Compte> findByProfilIdsContainingAndActifTrue(String profilId);
 
     List<Compte> findByProfilIdsContaining(String profilId);

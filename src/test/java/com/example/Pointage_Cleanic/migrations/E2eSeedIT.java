@@ -54,7 +54,7 @@ class E2eSeedIT {
 
     @Test
     void profil_e2e_cree_comptes_articles_et_stock_initial() {
-        String base = "cleanic_e2e_" + UUID.randomUUID().toString().substring(0, 8);
+        String base = "cleanic_" + UUID.randomUUID().toString().substring(0, 8) + E2eGardeFou.SUFFIXE;
         String mdpSuperadmin = UUID.randomUUID().toString();
         String mdpStock = UUID.randomUUID().toString();
         MongoDatabase db = client.getDatabase(base);
@@ -215,7 +215,8 @@ class E2eSeedIT {
 
     @Test
     void profil_e2e_refuse_une_base_qui_n_est_pas_une_base_d_essai() {
-        String base = "cleanic_" + UUID.randomUUID().toString().substring(0, 8);
+        // Copie de production qui contient « e2e » sans se terminer par « _e2e » : refusée (1k, 29/12).
+        String base = "cleanic_prod_e2e_copie_" + Math.abs(UUID.randomUUID().getMostSignificantBits() % 100_000_000L);
 
         assertThatThrownBy(() -> demarrer(base, "--spring.profiles.active=e2e",
                 "--E2E_SUPERADMIN_PASSWORD=x", "--E2E_STOCK_PASSWORD=y").close())
@@ -225,7 +226,7 @@ class E2eSeedIT {
 
     @Test
     void profil_e2e_sans_mot_de_passe_refuse_de_demarrer() {
-        String base = "cleanic_e2e_" + UUID.randomUUID().toString().substring(0, 8);
+        String base = "cleanic_" + UUID.randomUUID().toString().substring(0, 8) + E2eGardeFou.SUFFIXE;
 
         assertThatThrownBy(() -> demarrer(base, "--spring.profiles.active=e2e",
                 "--E2E_SUPERADMIN_PASSWORD=", "--E2E_STOCK_PASSWORD=").close())

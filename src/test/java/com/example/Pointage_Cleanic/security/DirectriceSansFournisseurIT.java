@@ -67,4 +67,41 @@ class DirectriceSansFournisseurIT extends SecuriteITBase {
                 .andReturn().getResponse().getStatus();
         assertThat(statut).isEqualTo(404);
     }
+
+    @Test
+    void sans_fournisseur_le_titulaire_enregistre_son_numero_sans_code() throws Exception {
+        mongoTemplate.remove(new Query(), TentativeConnexion.class);
+        mongoTemplate.updateMulti(new Query(org.springframework.data.mongodb.core.query.Criteria
+                        .where("identifiants.telephone").is("+221770000311")),
+                new org.springframework.data.mongodb.core.query.Update().unset("identifiants.telephone"), Compte.class);
+        Compte c = compte("titulaire.sansfournisseur@cleanic.sn", profil("COMPTABLE"));
+        c.setMotDePasseHash(passwordEncoder.encode("MotDePasse-1"));
+        mongoTemplate.save(c);
+
+        MockHttpServletResponse r = mockMvc.perform(avec(post("/api/moi/telephone-securite")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("motDePasse", "MotDePasse-1",
+                                "telephone", "770000311"))), jeton(c)))
+                .andReturn().getResponse();
+
+        assertThat(r.getStatus()).isEqualTo(200);
+        assertThat(objectMapper.readTree(r.getContentAsString(java.nio.charset.StandardCharsets.UTF_8))
+                .get("verificationParSms").asBoolean()).isFalse();
+        assertThat(mongoTemplate.findById(c.getId(), Compte.class).getIdentifiants().getTelephone())
+                .isEqualTo("+221770000311");
+    }
+
+    @Test
+    void l_etat_de_securite_le_dit_clairement() throws Exception {
+        MockHttpServletResponse r = mockMvc.perform(avec(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .get("/api/parametres/securite/etat"), jetonAdmin())).andReturn().getResponse();
+        assertThat(r.getStatus()).isEqualTo(200);
+        com.fasterxml.jackson.databind.JsonNode e = objectMapper.readTree(r.getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
+        assertThat(e.get("fournisseurSms").asText()).isEqualTo("aucun");
+        assertThat(e.get("fournisseurDisponible").asBoolean()).isFalse();
+        assertThat(e.get("message").asText()).isEqualTo(com.example.Pointage_Cleanic.services.sms.EtatSms.MESSAGE_INDISPONIBLE);
+        assertThat(e.get("doubleAuthentificationDemandee").asBoolean()).isTrue();
+        assertThat(e.get("doubleAuthentificationEffective").asBoolean()).isFalse();
+        assertThat(e.get("conditionsBranchementReunies").asBoolean()).isFalse();
+    }
 }
