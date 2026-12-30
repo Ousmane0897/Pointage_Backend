@@ -15,7 +15,11 @@ import com.example.Pointage_Cleanic.services.comptes.LimiteurDeuxiemeFacteur;
 import com.example.Pointage_Cleanic.services.comptes.PolitiqueDoubleAuthentification;
 import com.example.Pointage_Cleanic.services.comptes.ServiceDroits;
 import com.example.Pointage_Cleanic.services.comptes.VerrouillageConnexion;
+import com.example.Pointage_Cleanic.Dto.comptes.EtapeDeuxiemeFacteurDto;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -85,6 +89,12 @@ public class LoginController {
     private final LimiteurDeuxiemeFacteur limiteur;
 
     @PostMapping
+    @Operation(operationId = "login", responses = {
+            @ApiResponse(responseCode = "200", description = "Session ouverte (jeton d'accès, cookie de rafraîchissement)",
+                    content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
+            @ApiResponse(responseCode = "202", description = "Second facteur exigé : code envoyé par SMS, aucun jeton",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = EtapeDeuxiemeFacteurDto.class)))})
     public ResponseEntity<?> login(@RequestBody AuthRequest authRequest) {
         String identifiant = Compte.normaliserEmail(authRequest.getEmail());
         if (verrouillage.verrouilleJusqua(identifiant).isPresent()) {
@@ -157,7 +167,10 @@ public class LoginController {
 
     /** Nouveau code pour l'étape en cours (lot 1 / 1k, public) : 429 {@code ENVOIS_LIMITES} au-delà des limites. */
     @PostMapping("/deuxieme-facteur/renvoyer")
-    @Operation(operationId = "renvoyerDeuxiemeFacteur")
+    @Operation(operationId = "renvoyerDeuxiemeFacteur", responses = @ApiResponse(responseCode = "200",
+            description = "Nouveau code envoyé : nouvelle étape (nouveau défi)",
+            content = @Content(mediaType = "application/json",
+                    schema = @Schema(implementation = EtapeDeuxiemeFacteurDto.class))))
     public ResponseEntity<?> renvoyer(@RequestBody RenvoiDeuxiemeFacteurRequest request, HttpServletRequest http) {
         if (!limiteur.admettre(http.getRemoteAddr())) {
             return erreur(HttpStatus.TOO_MANY_REQUESTS, "TROP_DE_REQUETES", "Trop de requêtes. Réessayez dans une minute.");
@@ -173,14 +186,10 @@ public class LoginController {
         }
     }
 
-    /** Corps de la réponse 202 : jamais le code. */
-    private static Map<String, Object> etape(DeuxiemeFacteur.Defi defi) {
-        Map<String, Object> corps = new LinkedHashMap<>();
-        corps.put("deuxiemeFacteurRequis", true);
-        corps.put("defi", defi.defi());
-        corps.put("telephoneMasque", defi.telephoneMasque());
-        corps.put("expireDansSecondes", defi.expireDansSecondes());
-        return corps;
+    /** Corps de la réponse 202 (et de {@code /renvoyer}) : jamais le code. */
+    private static EtapeDeuxiemeFacteurDto etape(DeuxiemeFacteur.Defi defi) {
+        return new EtapeDeuxiemeFacteurDto(true, defi.defi(), defi.telephoneMasque(), defi.expireDansSecondes(),
+                defi.delaiRenvoiSecondes());
     }
 
     public record DeuxiemeFacteurRequest(String defi, String code) {

@@ -68,8 +68,12 @@ public class DeuxiemeFacteur {
     private final JournalAcces journal;
     private final Clock clock;
 
-    /** Étape remise au navigateur après un mot de passe juste. Le code n'y figure jamais. */
-    public record Defi(String defi, String telephoneMasque, long expireDansSecondes) {
+    /**
+     * Étape remise au navigateur après un mot de passe juste. Le code n'y figure jamais.
+     * {@code delaiRenvoiSecondes} : délai daté à respecter avant de demander un nouveau code (le
+     * compte à rebours de l'écran s'y règle ; le serveur reste juge, 429 {@code ENVOIS_LIMITES}).
+     */
+    public record Defi(String defi, String telephoneMasque, long expireDansSecondes, long delaiRenvoiSecondes) {
     }
 
     /** Refus d'une étape, avec le statut et le code d'erreur à renvoyer. */
@@ -109,7 +113,7 @@ public class DeuxiemeFacteur {
                 .expireLe(Date.from(clock.instant().plus(DUREE_DEFI)))
                 .build();
         envoyerCode(c, compte.getId(), numero, identifiant, UsageSms.DEUXIEME_FACTEUR, true);
-        return new Defi(defi, ServiceSms.masquer(numero), validite().toSeconds());
+        return new Defi(defi, ServiceSms.masquer(numero), validite().toSeconds(), delaiRenvoi());
     }
 
     /** Nouveau code pour une étape en cours ; le code précédent ne vaut plus. */
@@ -120,7 +124,7 @@ public class DeuxiemeFacteur {
             throw new Refus(HttpStatus.FORBIDDEN, "TELEPHONE_REQUIS", "Aucun numéro enregistré pour ce compte.");
         }
         envoyerCode(c, compte.getId(), numero, c.getIdentifiant(), UsageSms.DEUXIEME_FACTEUR, false);
-        return new Defi(defi, ServiceSms.masquer(numero), validite().toSeconds());
+        return new Defi(defi, ServiceSms.masquer(numero), validite().toSeconds(), delaiRenvoi());
     }
 
     /** Compte concerné par une étape (sans la consommer). */
@@ -157,7 +161,7 @@ public class DeuxiemeFacteur {
                 .expireLe(Date.from(clock.instant().plus(DUREE_DEFI)))
                 .build();
         envoyerCode(c, compte.getId(), nouveauNumero, compte.email(), UsageSms.VERIFICATION_TELEPHONE, true);
-        return new Defi(defi, ServiceSms.masquer(nouveauNumero), validite().toSeconds());
+        return new Defi(defi, ServiceSms.masquer(nouveauNumero), validite().toSeconds(), delaiRenvoi());
     }
 
     /** Vérifie le code reçu au nouveau numéro ; renvoie le numéro vérifié. */
@@ -289,6 +293,10 @@ public class DeuxiemeFacteur {
         mongoTemplate.updateFirst(new Query(Criteria.where("_id").is(c.getId())),
                 new Update().set("invalide", true).unset("hash").set("expireLe", Date.from(clock.instant())),
                 CodeUsageUnique.class);
+    }
+
+    private long delaiRenvoi() {
+        return parametres.entierA(Securite.CODE_DELAI_RENVOI_SECONDES, LocalDate.now(clock));
     }
 
     private Duration validite() {

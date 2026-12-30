@@ -226,6 +226,8 @@ Le fichier `.env` local du backend, ignoré par git, contient des valeurs réell
 - `npm run test:ci` donne **294 / 294**.
 - **Dette** : réparer ces suites puis les retirer de la liste d'exclusion. Une suite réparée qu'on oublie de réintégrer n'est plus jouée en CI.
 - **Mise à jour 1g (01/12/2026) : Karma remplacé par Jest** (`jest-preset-angular`, jsdom). La liste d'exclusion est passée dans `jest.ci.config.js` du front. Au passage, `test:ci` jouait **320** tests (1c en avait ajouté 26), tous verts sous Karma comme sous Jest. Les 7 suites restent exclues ; `gestion-privilege` et `sidebar` sont remplacées plus loin en 1g. Détail : `docs/refonte/1g-droits.md` §1.
+- **Mise à jour 1k (29/12/2026)** : `websocket.service.spec.ts` et `header.component.spec.ts` réparés (minuteries simulées de Jest : dans cet environnement, `fakeAsync`/`tick` ne pilote pas un `setInterval`) et retirés de la liste d'exclusion. Il n'y reste que `admin.component` et `shared/confirm-dialog`.
+- **À surveiller : `formulaire-employe.component.spec.ts`** (dossier employé RH) a échoué **une fois** le 29/12 dans un `npm run test:ci` complet, sur un poste chargé (151 s pour ce fichier, contre 28 s seul). Seul, il passe 5 / 5 ; la relance complète a donné 568 / 568. Rien n'a été changé. **S'il échoue de nouveau**, le corriger (délai d'un test ou attente asynchrone à revoir), ne pas se contenter d'une relance.
 
 ## 7. Règles ajoutées aux deux `CLAUDE.md`
 

@@ -39,6 +39,7 @@ class DoubleAuthentificationIT extends DoubleAuthentificationITBase {
         assertThat(etape.getHeader("Set-Cookie")).as("aucun cookie avant le code").isNull();
         assertThat(corps.get("telephoneMasque").asText()).isEqualTo("+221 •• ••• •• 01");
         assertThat(corps.get("expireDansSecondes").asLong()).isEqualTo(300);
+        assertThat(corps.get("delaiRenvoiSecondes").asLong()).as("délai daté de départ").isEqualTo(60);
         String defi = corps.get("defi").asText();
         assertThat(defi).hasSizeGreaterThanOrEqualTo(43);
 
