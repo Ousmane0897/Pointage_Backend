@@ -1,7 +1,7 @@
 # Profil des essais de bout en bout (Playwright, dépôt front, npm run e2e). Jamais en production.
 # Base dédiée cleanic_e2e sur le replica set de dev du poste, remise à zéro par le lanceur à chaque
 # lancement ; jeu de départ créé par les ChangeUnits 9101/9102 (@Profile("e2e")), qui refusent
-# toute base dont le nom ne contient pas « e2e ». Mots de passe des comptes d'essai :
+# toute base dont le nom ne se termine pas par « _e2e » (depuis 1k). Mots de passe des comptes d'essai :
 # E2E_SUPERADMIN_PASSWORD, E2E_STOCK_PASSWORD (variables d'environnement, jamais en dur).
 server:
   # Port dédié : ne gêne jamais le backend de dev (8080).
@@ -15,6 +15,15 @@ spring:
     # Aucun e-mail réel pendant les essais : l'envoi échoue, capté et journalisé en WARN
     # (tolérance aux pannes des consommateurs de l'outbox).
     host: disabled
+
+# Double authentification active (lot 1 / 1k) avec le fournisseur factice : les comptes dont un
+# profil l'exige (Directrice, Finances, comptes du jeu 9108) passent l'étape du code ; les
+# parcours lisent le code dans /api/developpement/sms (jamais en production).
+securite:
+  double-authentification:
+    active: true
+sms:
+  fournisseur: factice
 
 logging:
   level:

@@ -9,7 +9,7 @@ import com.example.Pointage_Cleanic.entities.stockv2.BonEntree;
 import com.example.Pointage_Cleanic.entities.stockv2.BonSortie;
 import com.example.Pointage_Cleanic.entities.stockv2.DestinataireBon;
 import com.example.Pointage_Cleanic.entities.stockv2.EntreeHistorique;
-import com.example.Pointage_Cleanic.services.EmailService;
+import com.example.Pointage_Cleanic.entities.notifications.Notification;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -39,8 +39,10 @@ import java.util.Set;
  * ({@code ResetPasswordService}) : appel synchrone à {@code EmailService.sendHtmlEmail} avec
  * un corps HTML construit en texte bloc.
  * <p>
- * Comme {@code StockNotificationService}, toute défaillance est loggée sans jamais casser la
- * transaction métier : <b>un incident SMTP ne doit pas empêcher la création du bon</b>.
+ * <p>Depuis 1k (D14), ce service ne fait plus l'envoi : il construit le courriel et la liste des
+ * comptes destinataires ; le mail devient le canal EMAIL du type de notification {@code BON_CREE}
+ * ({@code NotificationsBonsPersistees}), envoyé par {@code CanalEmailConsommateur}, qui <b>lève</b>
+ * l'erreur SMTP pour que l'outbox réessaie. La création du bon ne dépend toujours pas du SMTP.
  */
 @Slf4j
 @Service
@@ -51,7 +53,6 @@ public class BonMailNotificationService {
     /** Espace insécable U+00A0, séparateur de milliers fr-FR. */
     private static final String NBSP = " ";
 
-    private final EmailService emailService;
     private final ServiceDroits serviceDroits;
     private final IdentiteEntreprise identite;
 
@@ -59,10 +60,7 @@ public class BonMailNotificationService {
     @Value("${app.frontend.base-url:}")
     private String frontendBaseUrl = "";
 
-    public void notifierCreationSortie(BonSortie bon) {
-        if (bon == null) {
-            return;
-        }
+    public Notification.Courriel courrielCreationSortie(BonSortie bon) {
         Map<String, String> lignes = new LinkedHashMap<>();
         lignes.put("Référence", valeur(bon.libelleNumero()));
         lignes.put("Type", libelle(bon.getType() == null ? null : bon.getType().name()));
@@ -74,13 +72,10 @@ public class BonMailNotificationService {
         lignes.put("Montant total", montant(bon.getMontantTotal()));
         lignes.put("Créé par", auteur(bon.getHistorique()));
 
-        envoyer(SensBon.SORTIE, bon.getId(), bon.libelleNumero(), lignes);
+        return courriel(SensBon.SORTIE, bon.getId(), bon.libelleNumero(), lignes);
     }
 
-    public void notifierCreationEntree(BonEntree bon) {
-        if (bon == null) {
-            return;
-        }
+    public Notification.Courriel courrielCreationEntree(BonEntree bon) {
         Map<String, String> lignes = new LinkedHashMap<>();
         lignes.put("Référence", valeur(bon.libelleNumero()));
         lignes.put("Type", libelle(bon.getType() == null ? null : bon.getType().name()));
@@ -91,53 +86,32 @@ public class BonMailNotificationService {
         lignes.put("Montant total", montant(bon.getMontantTotal()));
         lignes.put("Créé par", auteur(bon.getHistorique()));
 
-        envoyer(SensBon.ENTREE, bon.getId(), bon.libelleNumero(), lignes);
+        return courriel(SensBon.ENTREE, bon.getId(), bon.libelleNumero(), lignes);
     }
 
     // ------------------------------------------------------------------
     // Envoi
     // ------------------------------------------------------------------
 
-    private void envoyer(SensBon sens, String bonId, String reference, Map<String, String> recapitulatif) {
-        try {
-            Set<String> destinataires = destinataires();
-            if (destinataires.isEmpty()) {
-                log.warn("Aucun destinataire (SUPERADMIN / CONTROLEUR_STOCK) pour la création du bon {}", reference);
-                return;
-            }
-            String intitule = sens == SensBon.ENTREE ? "bon d'entrée" : "bon de sortie";
-            String sujet = "Nouveau " + intitule + " " + valeur(reference);
-            String corps = corpsHtml(intitule, bonId, sens, recapitulatif);
-
-            // Un envoi par destinataire : EmailService ne gère qu'une adresse, et cela évite
-            // d'exposer les adresses des uns aux autres.
-            for (String email : destinataires) {
-                try {
-                    emailService.sendHtmlEmail(email, sujet, corps);
-                } catch (Exception e) {
-                    log.warn("Envoi du mail de création du bon {} échoué pour {} : {}",
-                            reference, email, e.getMessage());
-                }
-            }
-        } catch (Exception e) {
-            log.warn("Notification e-mail de création du bon {} échouée : {}", reference, e.getMessage());
-        }
+    private Notification.Courriel courriel(SensBon sens, String bonId, String reference, Map<String, String> recapitulatif) {
+        String intitule = sens == SensBon.ENTREE ? "bon d'entrée" : "bon de sortie";
+        return new Notification.Courriel("Nouveau " + intitule + " " + valeur(reference),
+                corpsHtml(intitule, bonId, sens, recapitulatif));
     }
 
     /**
-     * Adresses de connexion des gestionnaires du workflow des bons (VALIDATION sur
-     * {@code stock.workflowValidation} : la Direction et l'ancien contrôleur de stock), comptes
-     * actifs, dédoublonnées.
+     * Comptes des gestionnaires du workflow des bons (VALIDATION sur {@code stock.workflowValidation} :
+     * la Direction et l'ancien contrôleur de stock), actifs : destinataires du mail de création et de
+     * la soumission. Chacun reçoit sa notification, donc son propre envoi.
      */
-    private Set<String> destinataires() {
-        Set<String> emails = new LinkedHashSet<>();
+    public Set<String> gestionnaires() {
+        Set<String> ids = new LinkedHashSet<>();
         serviceDroits.comptesActifs().stream()
                 .filter(d -> d.a(HabilitationStock.WORKFLOW, NiveauDroit.VALIDATION))
-                .map(DroitsEffectifs::email)
-                .filter(email -> email != null && !email.isBlank())
-                .map(email -> email.trim().toLowerCase(Locale.ROOT))
-                .forEach(emails::add);
-        return emails;
+                .map(DroitsEffectifs::compteId)
+                .filter(id -> id != null && !id.isBlank())
+                .forEach(ids::add);
+        return ids;
     }
 
     // ------------------------------------------------------------------

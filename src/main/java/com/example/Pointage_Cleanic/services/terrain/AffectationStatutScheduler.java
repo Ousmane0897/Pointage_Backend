@@ -89,9 +89,11 @@ public class AffectationStatutScheduler {
 
     /**
      * Rattrapage au démarrage : régularise le stock d'affectations historiques déjà
-     * périmées (premier déploiement, ou arrêt prolongé de l'application).
+     * périmées (premier déploiement, ou arrêt prolongé de l'application). Suit la
+     * planification : coupé avec elle par {@code planification.active=false} (tests).
      */
-    @EventListener(ApplicationReadyEvent.class)
+    @EventListener(value = ApplicationReadyEvent.class,
+            condition = "@environment.getProperty('planification.active', 'true') == 'true'")
     public void rattrapageAuDemarrage() {
         log.info("Rattrapage des statuts d'affectation au démarrage");
         rafraichirStatuts();

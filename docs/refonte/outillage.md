@@ -109,6 +109,27 @@ D'où trois écarts avec la demande (« bootRun », « ng serve ») :
 - `gradle.properties` (nouveau) : `org.gradle.jvmargs=-Xmx512m -XX:MaxMetaspaceSize=384m`, défaut du démon rendu explicite ;
 - après chaque suite : `./gradlew --stop` pour rendre la mémoire du démon.
 
+**Mise à jour 1k (28/12/2026)** : la première suite complète de 1k (`--rerun-tasks`, 1 413 tests) a échoué en **42 min 52 s** : 5 échecs, tous dans `MongockSpikeIT`, sur `OutOfMemoryError: Java heap space` dans la JVM de test. 1k ajoute deux contextes Spring (double authentification active, fournisseur SMS `aucun`). Le framework de test en gardait jusqu'à 32 en cache, et chacun gardait ses tâches planifiées actives (`DetectionAlertesJob`, `AffectationStatutScheduler`, purges), visibles dans le journal pendant toute la suite. Corrections, **sans toucher au tas** (toujours 512 Mo) :
+- `build.gradle`, bloc `test` : `spring.test.context.cache.maxSize = 10` ; au-delà, le contexte le plus ancien est fermé (un contexte refermé puis redemandé est reconstruit, ce qui coûte quelques secondes) ;
+- `@EnableScheduling` quitte la classe principale pour `configurations/PlanificationConfig`, conditionnée par `planification.active` (vraie par défaut, donc inchangée en dev et en prod) ; `src/test/resources/config/application.yml` la met à `false`. Le rattrapage au démarrage d'`AffectationStatutScheduler` suit la même propriété. Aucun test ne dépendait du déclenchement planifié : les tests des tâches appellent leur méthode eux-mêmes. `PlanificationConfigTest` vérifie les deux valeurs.
+
+| Suite complète | Tests | Durée | Résultat |
+|---|---|---|---|
+| 1k, avant correction | 1 413 | 42 min 52 s | 5 échecs (OOM, `MongockSpikeIT`) |
+| 1k, après correction | 1 416 | 20 min (classes de test : 15 min 46 s, 15:52 à 16:08 UTC) | vert, 0 échec, 0 ignoré |
+
+La suite passe de 42 min 52 s à 20 min : sans tâches planifiées dans les contextes gardés en cache, et avec moins de pression sur le tas (moins de ramasse-miettes).
+
+**Mise à jour 1k, B5 à B9 (29/12/2026)** : la suite s'est arrêtée après 347 tests, en 14 min 13 s. Ce n'est pas un réglage de `build.gradle`, qui n'a ni `failFast` ni `maxFailures` : c'est un `OutOfMemoryError` dans `RapportABlanc1iScriptIT`, qui crée environ 60 Mo de fichiers d'essai. JUnit ne rattrape pas une erreur de mémoire : l'exécuteur de test de Gradle s'arrête (« Could not complete execution for Gradle Test Executor 1 »), le test en cours est compté « ignoré » et les classes suivantes ne passent pas.
+
+Cause : le nouveau `NotificationsParConsommateursArchTest` gardait dans un champ statique le modèle ArchUnit de tout le code, soit **116 Mo mesurés**. Ce modèle restait en mémoire jusqu'à la fin de la suite, comme celui de `SuppressionsInterditesArchTest`, plus ancien. Correction : les deux modèles sont libérés en `@AfterAll`, et le tas reste à 512 Mo.
+
+**Règle : un test ne garde rien de volumineux dans un champ statique au-delà de sa classe.**
+
+Passage suivant (29/12, `--rerun-tasks`, tas de 512 Mo) : **1 435 tests en 23 min 40 s** (classes de test : 10:24:46 à 10:45:24 UTC), 0 ignoré. La suite va au bout. Il reste 1 échec, sans rapport avec la mémoire (`AnnulationBonIT`, voir `1k-notifications-sms.md` §5). Troisième passage (29/12, après `OutboxDeTest`) : **1 435 / 0, 0 ignoré**, BUILD SUCCESSFUL, classes de test de 12:15:31 à 12:30:07 UTC.
+
+**La base de test est partagée** (un seul conteneur Mongo pour toute la suite, ses collections vidées classe par classe et pas toutes). **Un test ne doit pas dépendre du nombre de comptes, d'événements ou de documents créés par les autres.** Depuis 1k, chaque notification publie un événement par destinataire et par canal : le nombre d'événements dépend des comptes laissés par les tests précédents. Un test qui vérifie l'effet d'un consommateur, ou « aucun événement restant », traite l'outbox jusqu'à épuisement avec `config/OutboxDeTest.traiterJusquaEpuisement` (20 lots au plus, échec au-delà), jamais en un seul `traiterLot()`. Seuls `OutboxIT` et `RegistrePiecesIT` gardent des lots unitaires : ils testent le dispatcher lui-même (compte exact, ordre des lots) et vident l'outbox avant chaque test.
+
 ## 3. CI GitHub Actions
 
 | Dépôt | Workflow | Déclencheur | Jobs |
@@ -205,6 +226,8 @@ Le fichier `.env` local du backend, ignoré par git, contient des valeurs réell
 - `npm run test:ci` donne **294 / 294**.
 - **Dette** : réparer ces suites puis les retirer de la liste d'exclusion. Une suite réparée qu'on oublie de réintégrer n'est plus jouée en CI.
 - **Mise à jour 1g (01/12/2026) : Karma remplacé par Jest** (`jest-preset-angular`, jsdom). La liste d'exclusion est passée dans `jest.ci.config.js` du front. Au passage, `test:ci` jouait **320** tests (1c en avait ajouté 26), tous verts sous Karma comme sous Jest. Les 7 suites restent exclues ; `gestion-privilege` et `sidebar` sont remplacées plus loin en 1g. Détail : `docs/refonte/1g-droits.md` §1.
+- **Mise à jour 1k (29/12/2026)** : `websocket.service.spec.ts` et `header.component.spec.ts` réparés (minuteries simulées de Jest : dans cet environnement, `fakeAsync`/`tick` ne pilote pas un `setInterval`) et retirés de la liste d'exclusion. Il n'y reste que `admin.component` et `shared/confirm-dialog`.
+- **À surveiller : `formulaire-employe.component.spec.ts`** (dossier employé RH) a échoué **une fois** le 29/12 dans un `npm run test:ci` complet, sur un poste chargé (151 s pour ce fichier, contre 28 s seul). Seul, il passe 5 / 5 ; la relance complète a donné 568 / 568. Rien n'a été changé. **S'il échoue de nouveau**, le corriger (délai d'un test ou attente asynchrone à revoir), ne pas se contenter d'une relance.
 
 ## 7. Règles ajoutées aux deux `CLAUDE.md`
 

@@ -24,6 +24,14 @@ import static com.example.Pointage_Cleanic.Enum.parametres.TypeParametre.TEXTE;
  */
 public final class DefinitionsParametres {
 
+    /** Notifications (lot 1 / 1k, D14). */
+    public static final class Notifications {
+        public static final String CANAUX = "notifications.canaux";
+
+        private Notifications() {
+        }
+    }
+
     /** Clés du module Stock (seuils autrefois en dur côté serveur et dupliqués dans le front). */
     public static final class Stock {
         public static final String SEUIL_DERIVE_PCT = "stock.valorisation.seuilDerivePct";
@@ -148,6 +156,12 @@ public final class DefinitionsParametres {
         public static final String DUREE_ACCES_MINUTES = "securite.jeton.dureeAccesMinutes";
         public static final String DUREE_SESSION_HEURES = "securite.jeton.dureeSessionHeures";
         public static final String GRACE_RAFRAICHISSEMENT_SECONDES = "securite.jeton.graceRafraichissementSecondes";
+        // Double authentification par SMS (lot 1 / 1k, D9).
+        public static final String CODE_VALIDITE_MINUTES = "securite.deuxiemeFacteur.validiteMinutes";
+        public static final String CODE_ESSAIS = "securite.deuxiemeFacteur.essaisParCode";
+        public static final String CODE_DELAI_RENVOI_SECONDES = "securite.deuxiemeFacteur.delaiRenvoiSecondes";
+        public static final String CODE_ENVOIS_PAR_COMPTE_HEURE = "securite.deuxiemeFacteur.envoisParCompteParHeure";
+        public static final String CODE_ENVOIS_PAR_NUMERO_JOUR = "securite.deuxiemeFacteur.envoisParNumeroPar24h";
 
         private Securite() {
         }
@@ -176,6 +190,7 @@ public final class DefinitionsParametres {
         stock(l);
         securite(l);
         fichiers(l);
+        notifications(l);
         return List.copyOf(l);
     }
 
@@ -261,6 +276,36 @@ public final class DefinitionsParametres {
                 .lueA("date du dépôt").construire());
     }
 
+    /**
+     * Canaux de chaque type de notification (lot 1 / 1k, D14) : type → liste parmi {@code APP},
+     * {@code EMAIL}, {@code SMS}. Un type absent prend ses canaux par défaut
+     * ({@code TypesNotification}) ; une liste vide coupe le type. Lue à la date de l'événement.
+     */
+    private static void notifications(List<DefinitionParametre> l) {
+        l.add(DefinitionParametre.de(Notifications.CANAUX, "notifications", JSON)
+                .libelle("Canaux de chaque type de notification")
+                .defaut(new LinkedHashMap<>(com.example.Pointage_Cleanic.services.notifications.TypesNotification.CANAUX_PAR_DEFAUT))
+                .lueA("date de l'événement qui produit la notification")
+                .controle(DefinitionsParametres::controlerCanaux).construire());
+    }
+
+    static void controlerCanaux(Object valeur) {
+        if (!(valeur instanceof Map<?, ?> m)) {
+            throw new IllegalArgumentException("Objet attendu : type de notification → liste de canaux");
+        }
+        java.util.Set<String> canaux = java.util.Arrays.stream(
+                com.example.Pointage_Cleanic.Enum.notifications.CanalNotification.values()).map(Enum::name)
+                .collect(java.util.stream.Collectors.toSet());
+        m.forEach((type, liste) -> {
+            if (!com.example.Pointage_Cleanic.services.notifications.TypesNotification.LIBELLES.containsKey(String.valueOf(type))) {
+                throw new IllegalArgumentException("Type de notification inconnu : " + type);
+            }
+            if (!(liste instanceof List<?> l) || !l.stream().allMatch(x -> canaux.contains(String.valueOf(x)))) {
+                throw new IllegalArgumentException(type + " : liste de canaux parmi " + canaux + " attendue");
+            }
+        });
+    }
+
     private static void securite(List<DefinitionParametre> l) {
         String lueA = "date de la connexion ou du rafraîchissement";
         l.add(DefinitionParametre.de(Securite.ECHECS_AVANT_BLOCAGE, "securite", ENTIER)
@@ -278,6 +323,22 @@ public final class DefinitionsParametres {
         l.add(DefinitionParametre.de(Securite.GRACE_RAFRAICHISSEMENT_SECONDES, "securite", ENTIER)
                 .libelle("Période de grâce du rafraîchissement (plusieurs onglets)").unite("s").bornes(0.0, 300.0)
                 .defaut(30L).lueA(lueA).construire());
+        String lueCode = "date de l'envoi ou de la saisie du code";
+        l.add(DefinitionParametre.de(Securite.CODE_VALIDITE_MINUTES, "securite", ENTIER)
+                .libelle("Validité du code de double authentification").unite("min").bornes(1.0, 15.0)
+                .defaut(5L).lueA(lueCode).construire());
+        l.add(DefinitionParametre.de(Securite.CODE_ESSAIS, "securite", ENTIER)
+                .libelle("Essais par code de double authentification").bornes(1.0, 5.0)
+                .defaut(3L).lueA(lueCode).construire());
+        l.add(DefinitionParametre.de(Securite.CODE_DELAI_RENVOI_SECONDES, "securite", ENTIER)
+                .libelle("Délai minimum entre deux envois de code").unite("s").bornes(0.0, 600.0)
+                .defaut(60L).lueA(lueCode).construire());
+        l.add(DefinitionParametre.de(Securite.CODE_ENVOIS_PAR_COMPTE_HEURE, "securite", ENTIER)
+                .libelle("Codes envoyés par compte et par heure, au plus").bornes(1.0, 50.0)
+                .defaut(5L).lueA(lueCode).construire());
+        l.add(DefinitionParametre.de(Securite.CODE_ENVOIS_PAR_NUMERO_JOUR, "securite", ENTIER)
+                .libelle("Codes envoyés par numéro et par 24 h, au plus").bornes(1.0, 100.0)
+                .defaut(10L).lueA(lueCode).construire());
     }
 
     private static void minutes(List<DefinitionParametre> l, String cle, String libelle, long defaut, String lueA) {

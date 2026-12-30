@@ -1,5 +1,6 @@
 package com.example.Pointage_Cleanic.services.stockv2;
 
+import com.example.Pointage_Cleanic.config.OutboxDeTest;
 import com.example.Pointage_Cleanic.Dto.stockv2.BonEntreeDto;
 import com.example.Pointage_Cleanic.Dto.stockv2.BonEntreePayload;
 import com.example.Pointage_Cleanic.Dto.stockv2.BonSortieDto;
@@ -127,10 +128,17 @@ class AnnulationBonIT extends MongoTestContainer {
         // Rien n'est supprimé, et les consommations n'en comptent plus.
         assertThat(mongoTemplate.count(new Query(), BonSortie.class)).isEqualTo(1);
         assertThat(sortiesComptees()).isZero();
-        dispatcher.traiterLot();
+        OutboxDeTest.traiterJusquaEpuisement(dispatcher);
         assertThat(registre(sortie.getId()).getStatut()).isEqualTo(StatutPiece.ANNULEE);
-        assertThat(mongoTemplate.count(Query.query(Criteria.where("statut").ne(StatutEvenement.TRAITE)),
+        // 1k (D14) : le mail de création d'un bon est le canal EMAIL d'une notification ; sans serveur SMTP
+        // dans les tests, son envoi échoue et attend son nouvel essai (vérifié par PanneSmtpIT). Seuls ces
+        // événements de canal EMAIL peuvent rester à traiter, et aucun n'est EN_ERREUR.
+        assertThat(mongoTemplate.count(Query.query(new Criteria().andOperator(
+                        Criteria.where("statut").ne(StatutEvenement.TRAITE),
+                        new Criteria().norOperator(Criteria.where("type").is("NOTIFICATION_CREEE").and("payload.canal").is("EMAIL")))),
                 EvenementDomaine.class)).as("tous les événements traités").isZero();
+        assertThat(mongoTemplate.count(Query.query(Criteria.where("statut").is(StatutEvenement.EN_ERREUR)),
+                EvenementDomaine.class)).as("aucun EN_ERREUR").isZero();
     }
 
     @Test
@@ -199,17 +207,17 @@ class AnnulationBonIT extends MongoTestContainer {
         bonSortieService.annuler(sortie.getId(), MOTIF);
         assertThatThrownBy(() -> bonSortieService.annuler(sortie.getId(), MOTIF))
                 .isInstanceOf(StockConflitException.class);
-        dispatcher.traiterLot();
+        OutboxDeTest.traiterJusquaEpuisement(dispatcher);
 
         // Redistribution de tous les événements, traces d'idempotence comprises effacées : aucun
         // consommateur ne touche plus au stock.
         mongoTemplate.updateMulti(new Query(), new Update().set("statut", StatutEvenement.A_TRAITER)
                 .set("prochainEssai", Instant.EPOCH), EvenementDomaine.class);
-        dispatcher.traiterLot();
+        OutboxDeTest.traiterJusquaEpuisement(dispatcher);
         mongoTemplate.remove(new Query(), EvenementConsomme.class);
         mongoTemplate.updateMulti(new Query(), new Update().set("statut", StatutEvenement.A_TRAITER)
                 .set("prochainEssai", Instant.EPOCH), EvenementDomaine.class);
-        dispatcher.traiterLot();
+        OutboxDeTest.traiterJusquaEpuisement(dispatcher);
 
         assertThat(mouvementRepository.findByBonId(sortie.getId())).hasSize(2);
         assertThat(balanceService.quantite(produitId, ENTREPOT)).isEqualTo(20.0);

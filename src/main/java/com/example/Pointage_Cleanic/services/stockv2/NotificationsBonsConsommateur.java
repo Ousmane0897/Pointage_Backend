@@ -19,6 +19,9 @@ import java.util.Set;
  * requête. Remplace {@code ExecuteurTransactionnel.apresCommit}. Mêmes types de notification
  * qu'avant ({@code BON_SOUMIS}, {@code BON_VALIDE} + {@code BON_EFFECTIF}, {@code BON_REFUSE},
  * {@code BON_REPRIS}), plus {@code BON_ANNULE}.
+ * <p>Depuis 1k (D14), seule la diffusion {@code /topic/stock-validations} reste ici ; le ciblage
+ * (ex-{@code /user/queue/notifications-stock} du « Responsable Achats ») est remplacé par les
+ * notifications persistées de {@link NotificationsBonsPersistees}.
  */
 @Component
 @RequiredArgsConstructor
@@ -58,7 +61,7 @@ public class NotificationsBonsConsommateur implements ConsommateurEvenement {
         String motif = (String) evt.getPayload().get(TraceurPieces.MOTIF);
         String bon = "Le bon " + reference;
         switch (evt.getType()) {
-            case TypesEvenement.PIECE_SOUMISE -> notificationService.diffuserEtCiblerResponsableAchats(
+            case TypesEvenement.PIECE_SOUMISE -> notificationService.diffuser(
                     notification("BON_SOUMIS", evt, entree, libelle + " soumis", bon + " attend validation."));
             case TypesEvenement.PIECE_VALIDEE -> List.of(
                     notification("BON_VALIDE", evt, entree, libelle + " validé", bon + " a été validé."),

@@ -1,5 +1,6 @@
 package com.example.Pointage_Cleanic.services.stockv2;
 
+import com.example.Pointage_Cleanic.config.OutboxDeTest;
 import com.example.Pointage_Cleanic.Dto.stockv2.ComptagePayload;
 import com.example.Pointage_Cleanic.Dto.stockv2.InventaireDto;
 import com.example.Pointage_Cleanic.Dto.stockv2.InventairePlanifPayload;
@@ -128,7 +129,7 @@ class AnnulationInventaireIT extends MongoTestContainer {
         assertThat(mvts).filteredOn(m -> "INVENTAIRE".equals(m.getOrigine())).singleElement()
                 .satisfies(m -> assertThat(m.getContrePasse()).isTrue());
         assertThat(mongoTemplate.count(new Query(), Inventaire.class)).isEqualTo(1);
-        dispatcher.traiterLot();
+        OutboxDeTest.traiterJusquaEpuisement(dispatcher);
         assertThat(mongoTemplate.findOne(Query.query(Criteria.where("pieceId").is(inv.getId())),
                 LignePieceRegistre.class).getStatut()).isEqualTo(StatutPiece.ANNULEE);
 

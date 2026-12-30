@@ -47,6 +47,11 @@ class E2eSeedIT {
         return new SpringApplicationBuilder(PointageCleanicApplication.class).run(args.toArray(String[]::new));
     }
 
+    private static String telephone(MongoDatabase db, String email) {
+        return db.getCollection("comptes").find(new Document("identifiants.email", email)).first()
+                .get("identifiants", Document.class).getString("telephone");
+    }
+
     private static long executions(MongoDatabase db, String changeId) {
         return db.getCollection("mongockChangeLog")
                 .countDocuments(new Document("changeId", changeId).append("state", "EXECUTED"));
@@ -54,7 +59,7 @@ class E2eSeedIT {
 
     @Test
     void profil_e2e_cree_comptes_articles_et_stock_initial() {
-        String base = "cleanic_e2e_" + UUID.randomUUID().toString().substring(0, 8);
+        String base = "cleanic_" + UUID.randomUUID().toString().substring(0, 8) + E2eGardeFou.SUFFIXE;
         String mdpSuperadmin = UUID.randomUUID().toString();
         String mdpStock = UUID.randomUUID().toString();
         MongoDatabase db = client.getDatabase(base);
@@ -198,6 +203,18 @@ class E2eSeedIT {
             assertThat(libre.getString("mimeType")).isEqualTo("application/pdf");
             assertThat(db.getCollection("fichiers").countDocuments(new Document("statut", "ACTIF"))).isEqualTo(7);
             assertThat(db.getCollection("fs.files").countDocuments()).isEqualTo(7);
+            // 1k (9108) : numéros de sécurité, deux comptes du second facteur, limites d'envoi relevées
+            assertThat(executions(db, "9108-e2e-securite")).isEqualTo(1);
+            assertThat(telephone(db, E2eComptesSeed.EMAIL_DIRECTRICE)).isEqualTo(E2eSecuriteSeed.TELEPHONE_DIRECTRICE);
+            assertThat(telephone(db, E2eTiersSeed.EMAIL_FINANCES)).isEqualTo(E2eSecuriteSeed.TELEPHONE_FINANCES);
+            assertThat(telephone(db, E2eSecuriteSeed.EMAIL_SECURITE)).isEqualTo(E2eSecuriteSeed.TELEPHONE_SECURITE);
+            assertThat(telephone(db, E2eSecuriteSeed.EMAIL_VERROU)).isEqualTo(E2eSecuriteSeed.TELEPHONE_VERROU);
+            assertThat(contexte.getEnvironment().getProperty("securite.double-authentification.active")).isEqualTo("true");
+            assertThat(db.getCollection("parametres").countDocuments(new Document("cle",
+                    "securite.deuxiemeFacteur.envoisParCompteParHeure").append("valeur", 50L))).isEqualTo(1);
+            assertThat(db.getCollection("parametres").countDocuments(new Document("cle",
+                    "securite.deuxiemeFacteur.delaiRenvoiSecondes").append("valeur", E2eSecuriteSeed.DELAI_RENVOI_SECONDES)))
+                    .isEqualTo(1);
         }
 
         assertThat(db.getCollection("sites_clients").countDocuments(new Document("code", E2eStockSeed.CODE_SITE)))
@@ -215,17 +232,21 @@ class E2eSeedIT {
 
     @Test
     void profil_e2e_refuse_une_base_qui_n_est_pas_une_base_d_essai() {
-        String base = "cleanic_" + UUID.randomUUID().toString().substring(0, 8);
+        // Copie de production qui contient « e2e » sans se terminer par « _e2e » : refusée (1k, 29/12).
+        String base = "cleanic_prod_e2e_copie_" + Math.abs(UUID.randomUUID().getMostSignificantBits() % 100_000_000L);
 
         assertThatThrownBy(() -> demarrer(base, "--spring.profiles.active=e2e",
                 "--E2E_SUPERADMIN_PASSWORD=x", "--E2E_STOCK_PASSWORD=y").close())
                 .hasStackTraceContaining("n'est pas une base d'essai");
         assertThat(client.getDatabase(base).getCollection("comptes").countDocuments()).isZero();
+        assertThat(client.getDatabase(base).getCollection("parametres").countDocuments(
+                new Document("cle", new Document("$regex", "^securite\\.deuxiemeFacteur\\."))))
+                .as("aucun réglage du second facteur écrit par la 9108").isZero();
     }
 
     @Test
     void profil_e2e_sans_mot_de_passe_refuse_de_demarrer() {
-        String base = "cleanic_e2e_" + UUID.randomUUID().toString().substring(0, 8);
+        String base = "cleanic_" + UUID.randomUUID().toString().substring(0, 8) + E2eGardeFou.SUFFIXE;
 
         assertThatThrownBy(() -> demarrer(base, "--spring.profiles.active=e2e",
                 "--E2E_SUPERADMIN_PASSWORD=", "--E2E_STOCK_PASSWORD=").close())
@@ -242,6 +263,14 @@ class E2eSeedIT {
         assertThat(executions(db, "9101-e2e-comptes")).isZero();
         assertThat(db.getCollection("comptes").countDocuments(
                 new Document("identifiants.email", E2eComptesSeed.EMAIL_DIRECTRICE))).isZero();
+        // 1k : ni la 9108, ni ses comptes, ni ses réglages du second facteur hors du profil e2e.
+        assertThat(executions(db, "9108-e2e-securite")).isZero();
+        assertThat(db.getCollection("comptes").countDocuments(new Document("identifiants.email",
+                new Document("$in", List.of(E2eSecuriteSeed.EMAIL_SECURITE, E2eSecuriteSeed.EMAIL_VERROU))))).isZero();
+        assertThat(db.getCollection("parametres").countDocuments(new Document("cle",
+                new Document("$in", List.of("securite.deuxiemeFacteur.delaiRenvoiSecondes",
+                        "securite.deuxiemeFacteur.envoisParCompteParHeure", "securite.deuxiemeFacteur.envoisParNumeroPar24h")))
+                .append("origine", "MIGRATION"))).isZero();
     }
 
     private static String employeDe(MongoDatabase db, String email) {

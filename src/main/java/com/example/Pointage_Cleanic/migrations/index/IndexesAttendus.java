@@ -56,6 +56,8 @@ import com.example.Pointage_Cleanic.entities.terrain.AffectationAgent;
 import com.example.Pointage_Cleanic.entities.terrain.Materiel;
 import com.example.Pointage_Cleanic.entities.terrain.ProduitPhytosanitaire;
 import com.example.Pointage_Cleanic.entities.terrain.SiteClient;
+import com.example.Pointage_Cleanic.entities.notifications.Notification;
+import com.example.Pointage_Cleanic.entities.sms.SmsEnvoye;
 import org.bson.Document;
 
 import java.beans.Introspector;
@@ -100,6 +102,7 @@ public final class IndexesAttendus {
     public static final String ARTICLES = "articles";
     public static final String TIERS = "tiers";
     public static final String FICHIERS = "fichiers";
+    public static final String NOTIFICATIONS = "notifications";
 
     private static final List<IndexAttendu> TOUS = construire();
 
@@ -306,6 +309,15 @@ public final class IndexesAttendus {
         l.add(simple(FICHIERS, Fichier.class, "stockageRef", cles("stockageRef", 1)));
         l.add(new IndexAttendu(FICHIERS, "fs.files", "filename_1_uploadDate_1", cles("filename", 1, "uploadDate", 1), false, null));
         l.add(new IndexAttendu(FICHIERS, "fs.chunks", "files_id_1_n_1", cles("files_id", 1, "n", 1), true, null));
+
+        // 1k (0117) : cloche d'un compte (non lues d'abord, plus récentes d'abord) ; journal des SMS
+        // (limites par compte et par empreinte du numéro, conservation de 30 jours par TTL). L'index
+        // unique du téléphone des comptes (telephone_unique) existe depuis 1g et sert au second facteur.
+        l.add(simple(NOTIFICATIONS, Notification.class, "destinataire_lue_creeLe",
+                cles("destinataireCompteId", 1, "lue", 1, "creeLe", -1)));
+        l.add(simple(NOTIFICATIONS, SmsEnvoye.class, "compteId_le", cles("compteId", 1, "le", -1)));
+        l.add(simple(NOTIFICATIONS, SmsEnvoye.class, "numeroEmpreinte_le", cles("numeroEmpreinte", 1, "le", -1)));
+        l.add(ttl(NOTIFICATIONS, SmsEnvoye.class, "expireLe_ttl", "expireLe"));
 
         return List.copyOf(l);
     }

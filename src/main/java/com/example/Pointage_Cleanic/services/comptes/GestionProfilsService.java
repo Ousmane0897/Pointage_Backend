@@ -153,6 +153,7 @@ public class GestionProfilsService {
             p.setDoubleAuthentification(r.doubleAuthentification());
             p.setModifieLe(clock.instant());
             Profil enregistre = profilRepository.save(p);
+            recalculerDoubleAuthentification(enregistre.getId());
             journalAudit.enregistrer(ActionAudit.MODIFICATION, OBJET, id, enregistre.getCode(), avant, enregistre, null);
             journalAcces.changement(TypeEvenementAcces.MODIFICATION_PROFIL, null, null,
                     Map.of("profil", enregistre.getCode()));
@@ -180,6 +181,7 @@ public class GestionProfilsService {
             p.setActif(actif);
             p.setModifieLe(clock.instant());
             Profil enregistre = profilRepository.save(p);
+            recalculerDoubleAuthentification(enregistre.getId());
             journalAudit.enregistrer(actif ? ActionAudit.MODIFICATION : ActionAudit.DESACTIVATION, OBJET, id,
                     enregistre.getCode(), avant, enregistre, null);
             journalAcces.changement(TypeEvenementAcces.MODIFICATION_PROFIL, null, actif ? "réactivation" : "désactivation",
@@ -188,6 +190,22 @@ public class GestionProfilsService {
         });
         serviceDroits.invaliderTout();
         return lire(id);
+    }
+
+    /**
+     * 1k : la case « double authentification » d'un profil, ou son état, a pu changer. Le drapeau
+     * {@code Compte.doubleAuthentification} des comptes qui le portent est recalculé depuis leurs
+     * profils actifs, dans la même transaction (la connexion, elle, relit toujours les profils).
+     */
+    private void recalculerDoubleAuthentification(String profilId) {
+        for (com.example.Pointage_Cleanic.entities.comptes.Compte c : compteRepository.findByProfilIdsContaining(profilId)) {
+            boolean exigee = profilRepository.findAllById(c.getProfilIds()).stream()
+                    .anyMatch(p -> p.isActif() && p.isDoubleAuthentification());
+            if (c.isDoubleAuthentification() != exigee) {
+                c.setDoubleAuthentification(exigee);
+                compteRepository.save(c);
+            }
+        }
     }
 
     // ─── Contrôles ──────────────────────────────────────────────────────────────────────────

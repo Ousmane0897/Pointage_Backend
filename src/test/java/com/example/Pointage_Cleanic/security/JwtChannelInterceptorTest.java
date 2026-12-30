@@ -37,17 +37,29 @@ class JwtChannelInterceptorTest {
     }
 
     @Test
-    void connect_avec_jeton_valide_pose_le_principal_email() {
+    void connect_avec_jeton_valide_pose_le_principal_compte() {
         var details = new User("agent@cleanic.sn", "x", List.of());
         when(jwtUtil.extractUsername("bon")).thenReturn("agent@cleanic.sn");
         when(users.loadUserByUsername("agent@cleanic.sn")).thenReturn(details);
         when(jwtUtil.validateToken("bon", details)).thenReturn(true);
+        when(jwtUtil.extractCompteId("bon")).thenReturn("compte-42");
 
         Message<?> resultat = intercepteur.preSend(trame(StompCommand.CONNECT, "Bearer bon"), canal);
 
         StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(resultat, StompHeaderAccessor.class);
         assertThat(accessor.getUser()).isNotNull();
-        assertThat(accessor.getUser().getName()).isEqualTo("agent@cleanic.sn");
+        // 1k (D14) : le principal STOMP est l'identifiant du compte, cible de convertAndSendToUser.
+        assertThat(accessor.getUser().getName()).isEqualTo("compte-42");
+    }
+
+    @Test
+    void connect_avec_jeton_sans_compte_refuse() {
+        var details = new User("ancien@cleanic.sn", "x", List.of());
+        when(jwtUtil.extractUsername("ancien")).thenReturn("ancien@cleanic.sn");
+        when(users.loadUserByUsername("ancien@cleanic.sn")).thenReturn(details);
+        when(jwtUtil.validateToken("ancien", details)).thenReturn(true);
+        assertThatThrownBy(() -> intercepteur.preSend(trame(StompCommand.CONNECT, "Bearer ancien"), canal))
+                .isInstanceOf(AccessDeniedException.class);
     }
 
     @Test

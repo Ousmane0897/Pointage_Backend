@@ -1,5 +1,6 @@
 package com.example.Pointage_Cleanic.tiers;
 
+import com.example.Pointage_Cleanic.config.OutboxDeTest;
 import com.example.Pointage_Cleanic.Enum.comptes.DroitSensible;
 import com.example.Pointage_Cleanic.Enum.comptes.NiveauDroit;
 import com.example.Pointage_Cleanic.Enum.pieces.StatutPiece;
@@ -133,7 +134,7 @@ class ContratsClientsIT extends SecuriteITBase {
         assertThat(appel(post("/api/commercial/contrats/{id}/valider", id), validation, null).getResponse().getStatus())
                 .isEqualTo(409);
 
-        dispatcher.traiterLot();
+        OutboxDeTest.traiterJusquaEpuisement(dispatcher);
         LignePieceRegistre ligne = mongoTemplate.findOne(new Query(Criteria.where("pieceId").is(id)), LignePieceRegistre.class);
         assertThat(ligne.getType()).isEqualTo(TypePiece.CTR);
         assertThat(ligne.getStatut()).isEqualTo(StatutPiece.VALIDEE);

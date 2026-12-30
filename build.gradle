@@ -129,6 +129,9 @@ tasks.withType(Test).configureEach {
 	// Poste de 7,8 Go (outillage.md §2.6) : tas des tests explicite, égal au défaut de Gradle 8 sous
 	// lequel la suite complète passe ; une seule JVM de test à la fois.
 	maxHeapSize = '512m'
+	// 1k : au plus 10 contextes Spring gardés en cache (défaut 32). Au-delà, le plus ancien est
+	// fermé : la suite de 1k (deux contextes de plus) dépassait le tas de 512 Mo (outillage.md §2.6).
+	systemProperty "spring.test.context.cache.maxSize", "10"
 	systemProperty "junit.jupiter.execution.parallel.enabled", "false"
 	jvmArgs "-javaagent:${configurations.mockitoAgent.asPath}"
 }

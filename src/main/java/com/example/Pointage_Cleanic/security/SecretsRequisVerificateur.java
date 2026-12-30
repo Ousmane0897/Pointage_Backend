@@ -7,6 +7,7 @@ import org.springframework.core.env.ConfigurableEnvironment;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Refuse de démarrer en profil {@code prod} si un secret obligatoire manque.
@@ -35,9 +36,51 @@ public class SecretsRequisVerificateur implements EnvironmentPostProcessor, Orde
             "APP_FRONTEND_BASE_URL"
     );
 
+    /** Valeurs admises de {@code sms.fournisseur} (lot 1 / 1k). Le fournisseur réel s'y ajoutera (Q3). */
+    static final List<String> FOURNISSEURS_SMS = List.of("factice", "aucun");
+
+    /**
+     * Variables d'environnement exigées en prod par fournisseur SMS (lot 1 / 1k). Vide tant que la
+     * Direction n'a pas choisi (Q3) : le branchement du fournisseur réel y ajoutera ses {@code SMS_*}.
+     */
+    static final Map<String, List<String>> SECRETS_PAR_FOURNISSEUR = Map.of();
+
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
         verifier(environment);
+        verifierFournisseurSms(environment);
+    }
+
+    /**
+     * Fournisseur SMS (lot 1 / 1k, décision du 28/12) : valeur inconnue refusée partout ; en prod,
+     * le faux fournisseur est <b>refusé sans dérogation</b>, et un fournisseur réel exige ses secrets.
+     * Sans fournisseur réel ({@code aucun}, défaut en prod), l'application démarre.
+     */
+    static void verifierFournisseurSms(ConfigurableEnvironment environment) {
+        String fournisseur = environment.getProperty("sms.fournisseur", "factice").trim().toLowerCase(java.util.Locale.ROOT);
+        if (!FOURNISSEURS_SMS.contains(fournisseur)) {
+            throw new IllegalStateException("Démarrage refusé : fournisseur SMS inconnu (sms.fournisseur / SMS_FOURNISSEUR). "
+                    + "Valeurs admises : " + String.join(", ", FOURNISSEURS_SMS) + ".");
+        }
+        boolean prod = Arrays.stream(environment.getActiveProfiles()).anyMatch("prod"::equalsIgnoreCase);
+        if (!prod) {
+            return;
+        }
+        if ("factice".equals(fournisseur)) {
+            throw new IllegalStateException("Démarrage refusé (profil prod) : le faux fournisseur SMS (factice) "
+                    + "n'est pas admis en production. Laissez SMS_FOURNISSEUR vide ou à « aucun » tant que le "
+                    + "fournisseur réel n'est pas branché.");
+        }
+        List<String> manquants = SECRETS_PAR_FOURNISSEUR.getOrDefault(fournisseur, List.of()).stream()
+                .filter(nom -> {
+                    String valeur = environment.getProperty(nom);
+                    return valeur == null || valeur.isBlank();
+                })
+                .toList();
+        if (!manquants.isEmpty()) {
+            throw new IllegalStateException("Démarrage refusé (profil prod) : variable(s) du fournisseur SMS absente(s) "
+                    + "ou vide(s) : " + String.join(", ", manquants) + ".");
+        }
     }
 
     static void verifier(ConfigurableEnvironment environment) {

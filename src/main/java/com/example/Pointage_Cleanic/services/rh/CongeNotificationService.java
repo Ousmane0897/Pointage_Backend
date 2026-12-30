@@ -19,8 +19,9 @@ import java.util.Set;
  *       attendu, plus le demandeur.</li>
  * </ul>
  *
- * <p>⚠ Le ciblage se fait par <b>e-mail</b> : c'est le principal du JWT, donc la clé
- * utilisateur de {@code convertAndSendToUser}. Un ciblage par id n'arriverait jamais au front.
+ * <p>Les destinataires sont résolus par <b>e-mail</b> ({@link CongeDestinataireService}), puis
+ * convertis en identifiant de compte : depuis 1k, c'est le principal STOMP (D14). Les notifications
+ * des congés restent non persistées jusqu'à 1h (décision du 28/12).
  *
  * <p>Toute défaillance WebSocket est loggée sans casser la transaction métier.
  */
@@ -34,6 +35,7 @@ public class CongeNotificationService {
 
     private final SimpMessagingTemplate messagingTemplate;
     private final CongeDestinataireService destinataires;
+    private final com.example.Pointage_Cleanic.repositories.comptes.CompteRepository compteRepository;
 
     /**
      * Diffuse la transition et cible les personnes qui doivent agir (validateurs du niveau
@@ -76,8 +78,14 @@ public class CongeNotificationService {
         if (destinataireEmail == null || destinataireEmail.isBlank()) {
             return;
         }
+        String compteId = compteRepository
+                .findByIdentifiantsEmail(com.example.Pointage_Cleanic.entities.comptes.Compte.normaliserEmail(destinataireEmail))
+                .map(com.example.Pointage_Cleanic.entities.comptes.Compte::getId).orElse(null);
+        if (compteId == null) {
+            return;
+        }
         try {
-            messagingTemplate.convertAndSendToUser(destinataireEmail, QUEUE, dto);
+            messagingTemplate.convertAndSendToUser(compteId, QUEUE, dto);
         } catch (Exception e) {
             log.warn("Notification congé ciblée échouée ({}) : {}", destinataireEmail, e.getMessage());
         }

@@ -110,7 +110,8 @@ final class ComparaisonDecisions {
         CongeDestinataireService destinataires = ctx.getBean(CongeDestinataireService.class);
         List<OracleRoutes.Route> routes = OracleRoutes.routes(ctx, ctx.getBean(CatalogueListes.class));
 
-        Set<String> destinatairesBon = destinatairesBon(ctx.getBean(BonMailNotificationService.class));
+        Set<String> destinatairesBon = destinatairesBon(ctx.getBean(BonMailNotificationService.class),
+                ctx.getBean(com.example.Pointage_Cleanic.repositories.comptes.CompteRepository.class));
         Set<String> destinatairesRh = destinataires.rh();
         Set<String> destinatairesDg = destinataires.directionGenerale();
 
@@ -168,10 +169,19 @@ final class ComparaisonDecisions {
         }
     }
 
-    @SuppressWarnings("unchecked")
-    private static Set<String> destinatairesBon(BonMailNotificationService service) throws Exception {
-        Method m = BonMailNotificationService.class.getDeclaredMethod("destinataires");
-        m.setAccessible(true);
-        return Set.copyOf((Collection<String>) m.invoke(service));
+    /**
+     * Adresses qui reçoivent le mail de création d'un bon. Depuis 1k (D14), le service rend les comptes
+     * destinataires (une notification chacun, canal EMAIL à l'adresse de connexion) : on lit leur e-mail,
+     * la décision comparée reste la même.
+     */
+    private static Set<String> destinatairesBon(BonMailNotificationService service,
+                                                com.example.Pointage_Cleanic.repositories.comptes.CompteRepository comptes) {
+        Set<String> emails = new java.util.TreeSet<>();
+        comptes.findAllById(service.gestionnaires()).forEach(c -> {
+            if (c.email() != null && !c.email().isBlank()) {
+                emails.add(c.email().trim().toLowerCase(java.util.Locale.ROOT));
+            }
+        });
+        return emails;
     }
 }

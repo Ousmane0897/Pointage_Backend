@@ -15,6 +15,17 @@ public final class TypesEvenement {
     /** Sortie d'un employé (statut SORTI, lot 1 / 1g, F010) : payload {@code employeId}, {@code dateSortie}. */
     public static final String EMPLOYE_SORTI = "EMPLOYE_SORTI";
 
+    /** Alertes Terrain (lot 1 / 1k) : payload {@code destinataireId}, {@code niveau}, {@code titre}, {@code message}. */
+    public static final String ALERTE_TERRAIN_OUVERTE = "ALERTE_TERRAIN_OUVERTE";
+    public static final String ALERTE_TERRAIN_ESCALADEE = "ALERTE_TERRAIN_ESCALADEE";
+    public static final String ALERTE_TERRAIN_RESOLUE = "ALERTE_TERRAIN_RESOLUE";
+
+    /**
+     * Une notification à servir sur un canal (lot 1 / 1k, D14) : un événement par notification et par
+     * canal, donc un nouvel essai propre à chacun. Payload {@code canal}.
+     */
+    public static final String NOTIFICATION_CREEE = "NOTIFICATION_CREEE";
+
     private TypesEvenement() {
     }
 }

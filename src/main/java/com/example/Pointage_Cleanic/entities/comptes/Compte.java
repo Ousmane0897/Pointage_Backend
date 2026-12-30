@@ -101,7 +101,11 @@ public class Compte {
     public static class Identifiants {
         /** E-mail normalisé (minuscules, sans espaces). */
         private String email;
-        /** Téléphone E.164 (agents, 1m). */
+        /**
+         * Téléphone E.164 : numéro du second facteur (1k, propre au compte), identifiant des agents
+         * (1m). Masqué dans le journal d'audit.
+         */
+        @Sensible
         private String telephone;
     }
 

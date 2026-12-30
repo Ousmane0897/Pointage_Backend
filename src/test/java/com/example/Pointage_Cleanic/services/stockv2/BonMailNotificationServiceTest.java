@@ -12,17 +12,15 @@ import com.example.Pointage_Cleanic.Enum.comptes.NiveauDroit;
 import com.example.Pointage_Cleanic.Enum.comptes.TypeCompte;
 import com.example.Pointage_Cleanic.services.comptes.ServiceDroits;
 import com.example.Pointage_Cleanic.services.comptes.ServiceDroits.DroitsEffectifs;
+import com.example.Pointage_Cleanic.entities.notifications.Notification;
 import com.example.Pointage_Cleanic.entities.stockv2.BonEntree;
 import com.example.Pointage_Cleanic.entities.stockv2.BonSortie;
 import com.example.Pointage_Cleanic.entities.stockv2.DestinataireBon;
 import com.example.Pointage_Cleanic.entities.stockv2.EntreeHistorique;
 import com.example.Pointage_Cleanic.entities.stockv2.LigneBon;
-import com.example.Pointage_Cleanic.services.EmailService;
-import jakarta.mail.MessagingException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -35,27 +33,18 @@ import java.util.Set;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Notification e-mail à la création d'un bon (7.4) : destinataires, contenu, et surtout
- * tolérance aux pannes — un incident SMTP ne doit jamais remonter à l'appelant.
+ * Mail de création d'un bon (7.4) : destinataires et contenu. Depuis 1k (D14), le service ne fait
+ * plus l'envoi : il construit le courriel et la liste des comptes ; l'envoi, son échec et son nouvel
+ * essai sont ceux du canal EMAIL ({@code CanalEmailConsommateur}, {@code PanneSmtpIT}).
  */
 @ExtendWith(MockitoExtension.class)
 class BonMailNotificationServiceTest {
 
     private static final String FRONT = "http://localhost:4200";
 
-    @Mock
-    private EmailService emailService;
     @Mock
     private ServiceDroits serviceDroits;
 
@@ -141,55 +130,19 @@ class BonMailNotificationServiceTest {
     // ------------------------------------------------------------------
 
     @Test
-    void envoieUnMailParDestinataire() throws MessagingException {
-        when(serviceDroits.comptesActifs()).thenReturn(List.of(gestionnaire("boss@cleanic.sn"), gestionnaire("ctrl1@cleanic.sn"), gestionnaire("ctrl2@cleanic.sn"), magasinier("magasinier@cleanic.sn")));
+    void lesDestinatairesSontLesGestionnairesDuWorkflow() {
+        when(serviceDroits.comptesActifs()).thenReturn(List.of(gestionnaire("boss@cleanic.sn"), gestionnaire("ctrl1@cleanic.sn"),
+                gestionnaire("ctrl2@cleanic.sn"), magasinier("magasinier@cleanic.sn")));
 
-        service.notifierCreationSortie(bonSortie());
-
-        ArgumentCaptor<String> destinataires = ArgumentCaptor.forClass(String.class);
-        verify(emailService, times(3)).sendHtmlEmail(destinataires.capture(), anyString(), anyString());
-        assertThat(destinataires.getAllValues())
-                .containsExactlyInAnyOrder("boss@cleanic.sn", "ctrl1@cleanic.sn", "ctrl2@cleanic.sn");
+        assertThat(service.gestionnaires())
+                .containsExactlyInAnyOrder("id-boss@cleanic.sn", "id-ctrl1@cleanic.sn", "id-ctrl2@cleanic.sn");
     }
 
     @Test
-    void leGabaritPorteLIdentiteLueDansLesParametres() throws MessagingException {
-        when(serviceDroits.comptesActifs()).thenReturn(List.of(gestionnaire("boss@exemple.test"), magasinier("magasinier@cleanic.sn")));
-
-        service.notifierCreationSortie(bonSortie());
-
-        ArgumentCaptor<String> corps = ArgumentCaptor.forClass(String.class);
-        verify(emailService).sendHtmlEmail(anyString(), anyString(), corps.capture());
-        assertThat(corps.getValue())
-                .contains("L&#39;équipe Exemple", "support@exemple.test", "<a href=\"https://exemple.test\"", "dans PointIC")
-                .doesNotContainIgnoringCase("cleanic");
-    }
-
-    @Test
-    void dedoublonneLesAdressesQuelleQueSoitLaCasse() throws MessagingException {
-        when(serviceDroits.comptesActifs()).thenReturn(List.of(gestionnaire("Boss@Cleanic.SN"), gestionnaire(" boss@cleanic.sn "), magasinier("magasinier@cleanic.sn")));
-
-        service.notifierCreationSortie(bonSortie());
-
-        verify(emailService, times(1)).sendHtmlEmail(anyString(), anyString(), anyString());
-    }
-
-    @Test
-    void ignoreLesAdressesVides() throws MessagingException {
-        when(serviceDroits.comptesActifs()).thenReturn(List.of(gestionnaire(null), gestionnaire("   "), gestionnaire("ctrl@cleanic.sn"), magasinier("magasinier@cleanic.sn")));
-
-        service.notifierCreationSortie(bonSortie());
-
-        verify(emailService, times(1)).sendHtmlEmail(anyString(), anyString(), anyString());
-    }
-
-    @Test
-    void nEnvoieRienSansDestinataire() throws MessagingException {
+    void aucunGestionnaireAucunDestinataire() {
         when(serviceDroits.comptesActifs()).thenReturn(List.of(magasinier("magasinier@cleanic.sn")));
 
-        service.notifierCreationSortie(bonSortie());
-
-        verify(emailService, never()).sendHtmlEmail(anyString(), anyString(), anyString());
+        assertThat(service.gestionnaires()).isEmpty();
     }
 
     // ------------------------------------------------------------------
@@ -197,108 +150,54 @@ class BonMailNotificationServiceTest {
     // ------------------------------------------------------------------
 
     @Test
-    void corpsSortieContientLeRecapitulatifEtLeLien() throws MessagingException {
-        when(serviceDroits.comptesActifs()).thenReturn(List.of(gestionnaire("boss@cleanic.sn"), magasinier("magasinier@cleanic.sn")));
+    void leGabaritPorteLIdentiteLueDansLesParametres() {
+        assertThat(service.courrielCreationSortie(bonSortie()).getCorpsHtml())
+                .contains("L&#39;équipe Exemple", "support@exemple.test", "<a href=\"https://exemple.test\"", "dans PointIC")
+                .doesNotContainIgnoringCase("cleanic");
+    }
 
-        service.notifierCreationSortie(bonSortie());
+    @Test
+    void corpsSortieContientLeRecapitulatifEtLeLien() {
+        Notification.Courriel c = service.courrielCreationSortie(bonSortie());
 
-        ArgumentCaptor<String> sujet = ArgumentCaptor.forClass(String.class);
-        ArgumentCaptor<String> corps = ArgumentCaptor.forClass(String.class);
-        verify(emailService).sendHtmlEmail(anyString(), sujet.capture(), corps.capture());
-
-        assertThat(sujet.getValue()).isEqualTo("Nouveau bon de sortie BS-20260729-003");
-        assertThat(corps.getValue())
+        assertThat(c.getSujet()).isEqualTo("Nouveau bon de sortie BS-20260729-003");
+        assertThat(c.getCorpsHtml())
                 .contains("BS-20260729-003")
                 .contains("Dépôt Dakar")
                 .contains("Chantier Almadies")
-                .contains("125 000 FCFA")
+                .contains("125\u00A0000\u00A0FCFA")
                 .contains("Ousmane Diouf")
                 .contains("Distribution chantier")
                 .contains(FRONT + "/admin/stock-v2/controle-mouvements/bons-sortie/64f0");
     }
 
     @Test
-    void corpsEntreeContientFournisseurEtLienEntree() throws MessagingException {
-        when(serviceDroits.comptesActifs()).thenReturn(List.of(gestionnaire("boss@cleanic.sn"), magasinier("magasinier@cleanic.sn")));
+    void corpsEntreeContientFournisseurEtLienEntree() {
+        Notification.Courriel c = service.courrielCreationEntree(bonEntree());
 
-        service.notifierCreationEntree(bonEntree());
-
-        ArgumentCaptor<String> sujet = ArgumentCaptor.forClass(String.class);
-        ArgumentCaptor<String> corps = ArgumentCaptor.forClass(String.class);
-        verify(emailService).sendHtmlEmail(anyString(), sujet.capture(), corps.capture());
-
-        assertThat(sujet.getValue()).isEqualTo("Nouveau bon d'entrée BE-20260729-001");
-        assertThat(corps.getValue())
+        assertThat(c.getSujet()).isEqualTo("Nouveau bon d'entrée BE-20260729-001");
+        assertThat(c.getCorpsHtml())
                 .contains("SENCHIMIE")
-                .contains("50 000 FCFA")
+                .contains("50\u00A0000\u00A0FCFA")
                 .contains(FRONT + "/admin/stock-v2/controle-mouvements/bons-entree/64f1");
     }
 
     @Test
-    void ometLeLienSiUrlFrontNonConfiguree() throws MessagingException {
+    void ometLeLienSiUrlFrontNonConfiguree() {
         ReflectionTestUtils.setField(service, "frontendBaseUrl", "");
-        when(serviceDroits.comptesActifs()).thenReturn(List.of(gestionnaire("boss@cleanic.sn"), magasinier("magasinier@cleanic.sn")));
 
-        service.notifierCreationSortie(bonSortie());
-
-        ArgumentCaptor<String> corps = ArgumentCaptor.forClass(String.class);
-        verify(emailService).sendHtmlEmail(anyString(), anyString(), corps.capture());
-        assertThat(corps.getValue())
+        assertThat(service.courrielCreationSortie(bonSortie()).getCorpsHtml())
                 .doesNotContain("Ouvrir le bon")
                 .contains("BS-20260729-003");
     }
 
     @Test
-    void echappeLeHtmlDesValeursMetier() throws MessagingException {
-        when(serviceDroits.comptesActifs()).thenReturn(List.of(gestionnaire("boss@cleanic.sn"), magasinier("magasinier@cleanic.sn")));
+    void echappeLeHtmlDesValeursMetier() {
         BonEntree bon = bonEntree();
         bon.setFournisseur("<script>alert(1)</script>");
 
-        service.notifierCreationEntree(bon);
-
-        ArgumentCaptor<String> corps = ArgumentCaptor.forClass(String.class);
-        verify(emailService).sendHtmlEmail(anyString(), anyString(), corps.capture());
-        assertThat(corps.getValue())
+        assertThat(service.courrielCreationEntree(bon).getCorpsHtml())
                 .doesNotContain("<script>")
                 .contains("&lt;script&gt;");
-    }
-
-    // ------------------------------------------------------------------
-    // Tolérance aux pannes — le point critique
-    // ------------------------------------------------------------------
-
-    @Test
-    void uneErreurSmtpNeRemontePasALAppelant() throws MessagingException {
-        when(serviceDroits.comptesActifs()).thenReturn(List.of(gestionnaire("boss@cleanic.sn"), magasinier("magasinier@cleanic.sn")));
-        doThrow(new MessagingException("SMTP indisponible"))
-                .when(emailService).sendHtmlEmail(anyString(), anyString(), anyString());
-
-        assertThatCode(() -> service.notifierCreationSortie(bonSortie())).doesNotThrowAnyException();
-    }
-
-    @Test
-    void unDestinataireEnEchecNEmpechePasLesAutres() throws MessagingException {
-        when(serviceDroits.comptesActifs()).thenReturn(List.of(gestionnaire("boss@cleanic.sn"), gestionnaire("ctrl@cleanic.sn"), magasinier("magasinier@cleanic.sn")));
-        doThrow(new MessagingException("boîte pleine"))
-                .when(emailService).sendHtmlEmail(eq("boss@cleanic.sn"), anyString(), anyString());
-
-        service.notifierCreationSortie(bonSortie());
-
-        verify(emailService).sendHtmlEmail(eq("ctrl@cleanic.sn"), anyString(), anyString());
-    }
-
-    @Test
-    void unePanneDeBaseNeRemontePasALAppelant() {
-        when(serviceDroits.comptesActifs()).thenThrow(new RuntimeException("Mongo down"));
-
-        assertThatCode(() -> service.notifierCreationSortie(bonSortie())).doesNotThrowAnyException();
-    }
-
-    @Test
-    void bonNullEstIgnore() throws MessagingException {
-        service.notifierCreationSortie(null);
-        service.notifierCreationEntree(null);
-
-        verify(emailService, never()).sendHtmlEmail(any(), any(), any());
     }
 }

@@ -408,7 +408,15 @@ public class GestionComptesService {
                 ids.stream().map(profils::get).filter(Objects::nonNull).map(Profil::getCode).toList(),
                 c.getPerimetre() == null ? List.of() : c.getPerimetre().getSiteIds(),
                 c.isActif(), c.getMotifDesactivation(), c.getDateExpiration(), c.getDesactivationProgrammeeLe(),
-                c.getDerniereConnexion(), verrou, c.isARelier(), c.isMustChangePassword(), c.getVersion());
+                c.getDerniereConnexion(), verrou, c.isARelier(), c.isMustChangePassword(),
+                DeuxiemeFacteur.numeroDe(c), DeuxiemeFacteur.numeroDe(c) != null,
+                doubleAuthentificationExigee(c, profils), c.getVersion());
+    }
+
+    /** Un profil actif du compte exige le second facteur (calculé, comme à la connexion). */
+    private static boolean doubleAuthentificationExigee(Compte c, Map<String, Profil> profils) {
+        return c.getProfilIds() != null && c.getProfilIds().stream().map(profils::get)
+                .anyMatch(p -> p != null && p.isActif() && p.isDoubleAuthentification());
     }
 
     private static List<String> codes(List<Profil> profils) {

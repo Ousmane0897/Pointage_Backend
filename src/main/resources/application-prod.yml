@@ -53,6 +53,12 @@ securite:
   cookie:
     secure: true
 
+# Fournisseur SMS (lot 1 / 1k) : « aucun » tant que la Direction n'a pas choisi (Q3). L'application
+# démarre ; la double authentification et les SMS restent désactivés (message au démarrage).
+# « factice » refuse le démarrage (SecretsRequisVerificateur).
+sms:
+  fournisseur: ${SMS_FOURNISSEUR:aucun}
+
 server:
   # Derrière nginx/docker : l'IP cliente (limite de débit du pointage public) vient de
   # X-Forwarded-For uniquement si la requête arrive d'un mandataire interne (RemoteIpValve).

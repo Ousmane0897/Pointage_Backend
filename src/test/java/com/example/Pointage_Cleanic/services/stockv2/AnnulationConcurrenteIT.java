@@ -1,5 +1,6 @@
 package com.example.Pointage_Cleanic.services.stockv2;
 
+import com.example.Pointage_Cleanic.config.OutboxDeTest;
 import com.example.Pointage_Cleanic.Dto.stockv2.BonEntreePayload;
 import com.example.Pointage_Cleanic.Dto.stockv2.BonSortiePayload;
 import com.example.Pointage_Cleanic.Dto.stockv2.DestinatairePayload;
@@ -128,10 +129,16 @@ class AnnulationConcurrenteIT extends MongoTestContainer {
 
         assertThat(mongoTemplate.count(Query.query(Criteria.where("quantite").lt(0)), StockParSite.class))
                 .as("aucun solde négatif").isZero();
-        dispatcher.traiterLot();
-        dispatcher.traiterLot();
-        assertThat(mongoTemplate.count(Query.query(Criteria.where("statut").ne(StatutEvenement.TRAITE)),
+        OutboxDeTest.traiterJusquaEpuisement(dispatcher);
+        // 1k (D14) : le mail de création d'un bon est le canal EMAIL d'une notification ; sans serveur SMTP
+        // dans les tests, son envoi échoue et attend son nouvel essai (vérifié par PanneSmtpIT). Seuls ces
+        // événements de canal EMAIL peuvent rester à traiter, et aucun n'est EN_ERREUR.
+        assertThat(mongoTemplate.count(Query.query(new Criteria().andOperator(
+                        Criteria.where("statut").ne(StatutEvenement.TRAITE),
+                        new Criteria().norOperator(Criteria.where("type").is("NOTIFICATION_CREEE").and("payload.canal").is("EMAIL")))),
                 EvenementDomaine.class)).as("tous les événements traités, aucun EN_ERREUR").isZero();
+        assertThat(mongoTemplate.count(Query.query(Criteria.where("statut").is(StatutEvenement.EN_ERREUR)),
+                EvenementDomaine.class)).as("aucun EN_ERREUR").isZero();
     }
 
     // ---- outils ----------------------------------------------------------------------------
